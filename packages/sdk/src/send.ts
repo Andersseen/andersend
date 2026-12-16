@@ -36,8 +36,7 @@ export interface SendMessage {
 
 const MAX_BODY = 500_000;
 const MAX_SUBJECT = 998;
-const BARE_ADDRESS =
-  /^[^\s<>,;"()[\]\\]+@[^\s<>,;"()[\]\\@]+\.[^\s<>,;"()[\]\\@]+$/;
+const BARE_ADDRESS = /^[^\s<>,;"()[\]\\]+@[^\s<>,;"()[\]\\@]+\.[^\s<>,;"()[\]\\@]+$/;
 const NAMED_ADDRESS = /^[^<>\r\n]+<[^\s<>,;]+@[^\s<>,;@]+\.[^\s<>,;@]+>$/;
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
@@ -47,8 +46,7 @@ function validate(message: SendMessage, defaultFrom?: string): string[] {
   const m = message as Partial<Record<keyof SendMessage, unknown>>;
   const str = (v: unknown): v is string => typeof v === "string";
 
-  if (!str(m.to) || m.to.length > 320 || !BARE_ADDRESS.test(m.to.trim()))
-    bad.push("to");
+  if (!str(m.to) || m.to.length > 320 || !BARE_ADDRESS.test(m.to.trim())) bad.push("to");
   if (
     !str(m.subject) ||
     !m.subject.trim() ||
@@ -57,10 +55,8 @@ function validate(message: SendMessage, defaultFrom?: string): string[] {
   ) {
     bad.push("subject");
   }
-  if (!str(m.text) || !m.text.trim() || m.text.length > MAX_BODY)
-    bad.push("text");
-  if (m.html !== undefined && (!str(m.html) || m.html.length > MAX_BODY))
-    bad.push("html");
+  if (!str(m.text) || !m.text.trim() || m.text.length > MAX_BODY) bad.push("text");
+  if (m.html !== undefined && (!str(m.html) || m.html.length > MAX_BODY)) bad.push("html");
   for (const field of ["from", "replyTo"] as const) {
     const value = field === "from" ? (m.from ?? defaultFrom) : m.replyTo;
     if (value === undefined) continue;
@@ -86,8 +82,7 @@ function validate(message: SendMessage, defaultFrom?: string): string[] {
 }
 
 function requestIdOf(body: unknown): string | undefined {
-  const id = (body as { error?: { requestId?: unknown } } | null)?.error
-    ?.requestId;
+  const id = (body as { error?: { requestId?: unknown } } | null)?.error?.requestId;
   return typeof id === "string" ? id : undefined;
 }
 
@@ -103,18 +98,14 @@ export function createSend(
   return async (message: SendMessage) => {
     const invalid = validate(message, options.defaultFrom);
     if (invalid.length > 0) {
-      throw new AndersendInvalidInputError(
-        `Invalid message: ${invalid.join(", ")}`,
-        invalid,
-      );
+      throw new AndersendInvalidInputError(`Invalid message: ${invalid.join(", ")}`, invalid);
     }
 
     const headers = new Headers({
       Authorization: `Bearer ${options.apiKey}`,
       "Content-Type": "application/json",
     });
-    if (message.idempotencyKey)
-      headers.set("Idempotency-Key", message.idempotencyKey);
+    if (message.idempotencyKey) headers.set("Idempotency-Key", message.idempotencyKey);
 
     const from = message.from ?? options.defaultFrom;
     const body = JSON.stringify({
@@ -136,14 +127,9 @@ export function createSend(
       });
     } catch {
       // The cause is dropped on purpose: it can echo the URL or request details.
-      throw new AndersendProviderError(
-        0,
-        "network_error",
-        "Could not reach the Andersend API",
-        {
-          retryable: true,
-        },
-      );
+      throw new AndersendProviderError(0, "network_error", "Could not reach the Andersend API", {
+        retryable: true,
+      });
     }
 
     if (response.ok) {
@@ -176,11 +162,7 @@ export function createSend(
     if (status === 401 || status === 403 || status === 404) {
       throw new AndersendAuthError(
         status,
-        status === 404
-          ? "not_found"
-          : status === 401
-            ? "unauthorized"
-            : "forbidden",
+        status === 404 ? "not_found" : status === 401 ? "unauthorized" : "forbidden",
         status === 404
           ? "API endpoint not found; check baseUrl"
           : "API key rejected; check the key and its project",
@@ -199,11 +181,6 @@ export function createSend(
       );
     }
     // Remaining 4xx (400/409/422...): the API rejected the input itself.
-    throw new AndersendInvalidInputError(
-      "The API rejected the message",
-      [],
-      status,
-      requestId,
-    );
+    throw new AndersendInvalidInputError("The API rejected the message", [], status, requestId);
   };
 }

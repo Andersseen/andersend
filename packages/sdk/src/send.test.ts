@@ -15,11 +15,7 @@ const message = {
   text: "Code: 482913",
 };
 
-function reply(
-  body: unknown,
-  status: number,
-  headers: Record<string, string> = {},
-) {
+function reply(body: unknown, status: number, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json", ...headers },
@@ -30,9 +26,7 @@ const errBody = (code: string) => ({
 });
 
 function setup(
-  fetchMock = vi
-    .fn()
-    .mockResolvedValue(reply({ id: "email_1", status: "queued" }, 202)),
+  fetchMock = vi.fn().mockResolvedValue(reply({ id: "email_1", status: "queued" }, 202)),
 ) {
   const client = createAndersendClient({
     apiKey: SECRET_KEY,
@@ -50,9 +44,7 @@ describe("client.send", () => {
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://api.test/v1/emails");
-    expect(new Headers(init.headers).get("Authorization")).toBe(
-      `Bearer ${SECRET_KEY}`,
-    );
+    expect(new Headers(init.headers).get("Authorization")).toBe(`Bearer ${SECRET_KEY}`);
     expect(JSON.parse(init.body as string)).toEqual({
       to: ["user@example.com"],
       subject: "Your code",
@@ -61,9 +53,7 @@ describe("client.send", () => {
   });
 
   it("supports text-only mail and passes optional fields, defaultFrom and idempotency key", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(reply({ id: "e2", status: "queued" }, 202));
+    const fetchMock = vi.fn().mockResolvedValue(reply({ id: "e2", status: "queued" }, 202));
     const client = createAndersendClient({
       apiKey: SECRET_KEY,
       fetch: fetchMock,
@@ -92,25 +82,18 @@ describe("client.send", () => {
     ["text", { text: "" }],
     ["from", { from: "a@b.co\nBcc: x@y.co" }],
     ["replyTo", { replyTo: "nope" }],
-  ])(
-    "rejects invalid %s locally without calling the network",
-    async (field, patch) => {
-      const { client, fetchMock } = setup();
-      const error = await client
-        .send({ ...message, ...patch })
-        .catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(AndersendInvalidInputError);
-      expect(error).toBeInstanceOf(AndersendApiError);
-      expect((error as AndersendInvalidInputError).fields).toContain(field);
-      expect(fetchMock).not.toHaveBeenCalled();
-    },
-  );
+  ])("rejects invalid %s locally without calling the network", async (field, patch) => {
+    const { client, fetchMock } = setup();
+    const error = await client.send({ ...message, ...patch }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AndersendInvalidInputError);
+    expect(error).toBeInstanceOf(AndersendApiError);
+    expect((error as AndersendInvalidInputError).fields).toContain(field);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 
   it("maps 401/403/404 to AndersendAuthError (not retryable)", async () => {
     for (const status of [401, 403, 404]) {
-      const { client } = setup(
-        vi.fn().mockResolvedValue(reply(errBody("unauthorized"), status)),
-      );
+      const { client } = setup(vi.fn().mockResolvedValue(reply(errBody("unauthorized"), status)));
       const error = await client.send(message).catch((e: unknown) => e);
       expect(error).toBeInstanceOf(AndersendAuthError);
       expect(error).toMatchObject({
@@ -123,9 +106,7 @@ describe("client.send", () => {
   });
 
   it("maps 422 to AndersendInvalidInputError", async () => {
-    const { client } = setup(
-      vi.fn().mockResolvedValue(reply(errBody("validation_error"), 422)),
-    );
+    const { client } = setup(vi.fn().mockResolvedValue(reply(errBody("validation_error"), 422)));
     await expect(client.send(message)).rejects.toMatchObject({
       kind: "invalid_input",
       status: 422,
@@ -134,9 +115,7 @@ describe("client.send", () => {
   });
 
   it("maps 429 to AndersendRateLimitError with Retry-After", async () => {
-    const { client } = setup(
-      vi.fn().mockResolvedValue(reply({}, 429, { "Retry-After": "30" })),
-    );
+    const { client } = setup(vi.fn().mockResolvedValue(reply({}, 429, { "Retry-After": "30" })));
     const error = await client.send(message).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(AndersendRateLimitError);
     expect(error).toMatchObject({
@@ -147,23 +126,15 @@ describe("client.send", () => {
   });
 
   it("maps 5xx and network failures to a retryable AndersendProviderError", async () => {
-    const five = setup(
-      vi.fn().mockResolvedValue(reply(errBody("internal_error"), 503)),
-    );
-    await expect(five.client.send(message)).rejects.toBeInstanceOf(
-      AndersendProviderError,
-    );
+    const five = setup(vi.fn().mockResolvedValue(reply(errBody("internal_error"), 503)));
+    await expect(five.client.send(message)).rejects.toBeInstanceOf(AndersendProviderError);
     await expect(five.client.send(message)).rejects.toMatchObject({
       kind: "provider",
       retryable: true,
     });
 
     const net = setup(
-      vi
-        .fn()
-        .mockRejectedValue(
-          new TypeError("fetch failed https://api.test user@example.com"),
-        ),
+      vi.fn().mockRejectedValue(new TypeError("fetch failed https://api.test user@example.com")),
     );
     await expect(net.client.send(message)).rejects.toMatchObject({
       kind: "provider",
@@ -173,9 +144,7 @@ describe("client.send", () => {
   });
 
   it("treats an unreadable success body as a non-retryable provider error", async () => {
-    const { client } = setup(
-      vi.fn().mockResolvedValue(reply({ nope: true }, 202)),
-    );
+    const { client } = setup(vi.fn().mockResolvedValue(reply({ nope: true }, 202)));
     await expect(client.send(message)).rejects.toMatchObject({
       kind: "provider",
       retryable: false,
@@ -183,31 +152,22 @@ describe("client.send", () => {
   });
 
   it("never leaks the API key, recipient, subject or code into error messages, or logs anything", async () => {
-    const spies = (["log", "info", "warn", "error", "debug"] as const).map(
-      (m) => vi.spyOn(console, m),
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((m) =>
+      vi.spyOn(console, m),
     );
     const cases = [
       vi.fn().mockResolvedValue(reply(errBody("unauthorized"), 401)),
       vi.fn().mockResolvedValue(reply(errBody("internal_error"), 500)),
       vi.fn().mockResolvedValue(reply({}, 429)),
       vi.fn().mockResolvedValue(reply(errBody("validation_error"), 422)),
-      vi
-        .fn()
-        .mockRejectedValue(
-          new Error(`boom ${SECRET_KEY} user@example.com 482913`),
-        ),
+      vi.fn().mockRejectedValue(new Error(`boom ${SECRET_KEY} user@example.com 482913`)),
     ];
     for (const fetchMock of cases) {
       const error = (await setup(fetchMock)
         .client.send(message)
         .catch((e: unknown) => e)) as Error;
       const text = `${error.message} ${error.stack?.split("\n")[0]} ${JSON.stringify(error)}`;
-      for (const secret of [
-        SECRET_KEY,
-        "user@example.com",
-        "482913",
-        "Your code",
-      ])
+      for (const secret of [SECRET_KEY, "user@example.com", "482913", "Your code"])
         expect(text).not.toContain(secret);
     }
     const bad = (await setup()
@@ -223,20 +183,14 @@ describe("Workers compatibility", () => {
   // Vite-only API (statically replaced, so it must be spelled out); ts-ignore keeps the SDK free
   // of Vite/Node typings.
   // @ts-expect-error `glob` is not in the SDK's ImportMeta typings
-  const raw: Record<string, string> = import.meta.glob(
-    ["./*.ts", "!./*.test.ts"],
-    {
-      query: "?raw",
-      import: "default",
-      eager: true,
-    },
-  );
+  const raw: Record<string, string> = import.meta.glob(["./*.ts", "!./*.test.ts"], {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  });
   const sources = Object.entries(raw).map(
     ([file, source]) =>
-      [file, source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")] as [
-        string,
-        string,
-      ],
+      [file, source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")] as [string, string],
   );
 
   it("runtime sources import no Node built-ins and use no Node-only globals", () => {
@@ -260,9 +214,7 @@ describe("Workers compatibility", () => {
   });
 
   it("works with only the global fetch (no injected fetch)", async () => {
-    const fetchSpy = vi
-      .fn()
-      .mockResolvedValue(reply({ id: "w1", status: "queued" }, 202));
+    const fetchSpy = vi.fn().mockResolvedValue(reply({ id: "w1", status: "queued" }, 202));
     vi.stubGlobal("fetch", fetchSpy);
     try {
       const client = createAndersendClient({ apiKey: SECRET_KEY });

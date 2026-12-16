@@ -16,11 +16,7 @@ export const paginationMetaSchema = z.object({
 
 export type PaginationMeta = z.infer<typeof paginationMetaSchema>;
 
-export function buildPaginationMeta(
-  page: number,
-  pageSize: number,
-  total: number,
-): PaginationMeta {
+export function buildPaginationMeta(page: number, pageSize: number, total: number): PaginationMeta {
   return {
     page,
     pageSize,

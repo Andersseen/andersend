@@ -12,8 +12,7 @@ export const SELECT_EMAIL_COLUMNS = `
   emails.failed_at, emails.created_at, emails.updated_at
 `;
 
-export const FROM_EMAILS =
-  "FROM emails LEFT JOIN templates ON templates.id = emails.template_id";
+export const FROM_EMAILS = "FROM emails LEFT JOIN templates ON templates.id = emails.template_id";
 
 export interface InsertEmailParams {
   id?: string;

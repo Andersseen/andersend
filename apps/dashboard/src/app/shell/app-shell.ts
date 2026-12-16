@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { RouterLink, RouterOutlet } from "@angular/router";
 import {
   VoltAvatar,
   VoltAvatarFallback,
@@ -8,17 +8,17 @@ import {
   VoltDrawerContent,
   VoltDrawerOverlay,
   VoltDrawerTitle,
-} from '@voltui/components';
-import { LmnBars3Icon } from 'lumen-icons/bars-3';
-import { AppApiStatusIndicator } from './api-status-indicator';
-import { AppNavList } from './nav-list';
-import { AppThemeSwitcher } from './theme-switcher';
+} from "@voltui/components";
+import { LmnBars3Icon } from "lumen-icons/bars-3";
+import { AppApiStatusIndicator } from "./api-status-indicator";
+import { AppNavList } from "./nav-list";
+import { AppThemeSwitcher } from "./theme-switcher";
 
 // eslint-disable-next-line turbo/no-undeclared-env-vars -- `DEV` is Vite's built-in flag, not a project env var.
-const ENVIRONMENT_LABEL = import.meta.env.DEV ? 'Local' : 'Production';
+const ENVIRONMENT_LABEL = import.meta.env.DEV ? "Local" : "Production";
 
 @Component({
-  selector: 'app-shell',
+  selector: "app-shell",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
@@ -48,7 +48,10 @@ const ENVIRONMENT_LABEL = import.meta.env.DEV ? 'Local' : 'Production';
         <aside
           class="sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-6 border-r border-border bg-surface p-4 md:flex"
         >
-          <a routerLink="/" class="flex items-center gap-2 px-2 py-1 text-lg font-semibold tracking-tight">
+          <a
+            routerLink="/"
+            class="flex items-center gap-2 px-2 py-1 text-lg font-semibold tracking-tight"
+          >
             <span
               class="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground"
               >A</span

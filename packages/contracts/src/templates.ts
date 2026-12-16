@@ -33,9 +33,7 @@ export const createTemplateInputSchema = z.object({
 
 export type CreateTemplateInput = z.infer<typeof createTemplateInputSchema>;
 
-export const updateTemplateInputSchema = createTemplateInputSchema
-  .omit({ slug: true })
-  .partial();
+export const updateTemplateInputSchema = createTemplateInputSchema.omit({ slug: true }).partial();
 
 export type UpdateTemplateInput = z.infer<typeof updateTemplateInputSchema>;
 
@@ -52,6 +50,4 @@ export const previewTemplateResponseSchema = z.object({
   missingVariables: z.array(z.string()),
 });
 
-export type PreviewTemplateResponse = z.infer<
-  typeof previewTemplateResponseSchema
->;
+export type PreviewTemplateResponse = z.infer<typeof previewTemplateResponseSchema>;

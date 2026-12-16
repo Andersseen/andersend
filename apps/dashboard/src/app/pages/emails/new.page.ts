@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from "@angular/core";
 import {
   FormControl,
   FormGroup,
@@ -7,9 +7,9 @@ import {
   Validators,
   type AbstractControl,
   type ValidationErrors,
-} from '@angular/forms';
-import { Router } from '@angular/router';
-import { DEFAULT_FROM_ADDRESS, type Template } from '@andersseen/contracts';
+} from "@angular/forms";
+import { Router } from "@angular/router";
+import { DEFAULT_FROM_ADDRESS, type Template } from "@andersseen/contracts";
 import {
   VoltButton,
   VoltCard,
@@ -27,9 +27,9 @@ import {
   VoltTabsList,
   VoltTabsTrigger,
   VoltTextarea,
-} from '@voltui/components';
-import { ApiClientService } from '../../core/api-client.service';
-import { ToastService } from '../../core/toast.service';
+} from "@voltui/components";
+import { ApiClientService } from "../../core/api-client.service";
+import { ToastService } from "../../core/toast.service";
 
 function parseRecipients(value: string): string[] {
   return value
@@ -39,12 +39,12 @@ function parseRecipients(value: string): string[] {
 }
 
 function sendFormValidator(control: AbstractControl): ValidationErrors | null {
-  const templateSlug = control.get('templateSlug')?.value as string;
+  const templateSlug = control.get("templateSlug")?.value as string;
   if (templateSlug) return null;
 
-  const subject = (control.get('subject')?.value as string) ?? '';
-  const html = (control.get('html')?.value as string) ?? '';
-  const text = (control.get('text')?.value as string) ?? '';
+  const subject = (control.get("subject")?.value as string) ?? "";
+  const html = (control.get("html")?.value as string) ?? "";
+  const text = (control.get("text")?.value as string) ?? "";
 
   if (!subject.trim()) return { contentRequired: true };
   if (!html.trim() && !text.trim()) return { contentRequired: true };
@@ -52,7 +52,7 @@ function sendFormValidator(control: AbstractControl): ValidationErrors | null {
 }
 
 @Component({
-  selector: 'app-send-email-page',
+  selector: "app-send-email-page",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     FormsModule,
@@ -99,7 +99,7 @@ function sendFormValidator(control: AbstractControl): ValidationErrors | null {
               [rows]="2"
               placeholder="user@example.com, another@example.com"
             />
-            @if (isInvalid('to')) {
+            @if (isInvalid("to")) {
               <volt-error>At least one recipient is required.</volt-error>
             } @else {
               <volt-hint>Separate multiple recipients with a comma.</volt-hint>
@@ -153,7 +153,7 @@ function sendFormValidator(control: AbstractControl): ValidationErrors | null {
               <volt-textarea id="text" formControlName="text" [rows]="4" />
             </volt-form-field>
 
-            @if (form.errors?.['contentRequired'] && form.touched) {
+            @if (form.errors?.["contentRequired"] && form.touched) {
               <p class="text-sm font-medium text-destructive" role="alert">
                 Provide a subject and HTML or plain-text content, or choose a template.
               </p>
@@ -161,14 +161,16 @@ function sendFormValidator(control: AbstractControl): ValidationErrors | null {
           }
 
           <volt-button type="submit" [disabled]="sending()">
-            {{ sending() ? 'Sending…' : 'Send email' }}
+            {{ sending() ? "Sending…" : "Send email" }}
           </volt-button>
         </form>
 
         <volt-card class="h-fit">
           <volt-card-header>
             <volt-card-title>Preview</volt-card-title>
-            <volt-card-description>{{ previewSubject() || 'Subject preview' }}</volt-card-description>
+            <volt-card-description>{{
+              previewSubject() || "Subject preview"
+            }}</volt-card-description>
           </volt-card-header>
           <volt-card-content>
             <volt-tabs value="html">
@@ -205,18 +207,18 @@ export default class SendEmailPage {
   protected readonly variableNames = signal<string[]>([]);
   protected readonly sending = signal(false);
 
-  protected readonly previewSubject = signal('');
-  protected readonly previewHtml = signal('');
-  protected readonly previewText = signal('');
+  protected readonly previewSubject = signal("");
+  protected readonly previewHtml = signal("");
+  protected readonly previewText = signal("");
 
   protected readonly form = new FormGroup(
     {
       from: new FormControl(DEFAULT_FROM_ADDRESS, { nonNullable: true }),
-      to: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
-      templateSlug: new FormControl('', { nonNullable: true }),
-      subject: new FormControl('', { nonNullable: true }),
-      html: new FormControl('', { nonNullable: true }),
-      text: new FormControl('', { nonNullable: true }),
+      to: new FormControl("", { nonNullable: true, validators: [Validators.required] }),
+      templateSlug: new FormControl("", { nonNullable: true }),
+      subject: new FormControl("", { nonNullable: true }),
+      html: new FormControl("", { nonNullable: true }),
+      text: new FormControl("", { nonNullable: true }),
     },
     { validators: sendFormValidator },
   );
@@ -250,7 +252,7 @@ export default class SendEmailPage {
     try {
       this.templates.set(await this.api.client.templates.list());
     } catch {
-      this.toast.error('Could not load templates from the API.');
+      this.toast.error("Could not load templates from the API.");
     }
   }
 
@@ -266,7 +268,7 @@ export default class SendEmailPage {
       for (const name of names) {
         this.variablesGroup.addControl(
           name,
-          new FormControl(String(template.variables[name] ?? ''), { nonNullable: true }),
+          new FormControl(String(template.variables[name] ?? ""), { nonNullable: true }),
         );
       }
       this.variablesGroup.valueChanges.subscribe(() => this.previewFromTemplate());
@@ -287,7 +289,10 @@ export default class SendEmailPage {
     if (!template) return;
 
     try {
-      const rendered = await this.api.client.templates.preview(template.id, this.variablesGroup.value as Record<string, string>);
+      const rendered = await this.api.client.templates.preview(
+        template.id,
+        this.variablesGroup.value as Record<string, string>,
+      );
       this.previewSubject.set(rendered.subject);
       this.previewHtml.set(rendered.html);
       this.previewText.set(rendered.text);
@@ -296,7 +301,7 @@ export default class SendEmailPage {
     }
   }
 
-  protected isInvalid(name: 'to'): boolean {
+  protected isInvalid(name: "to"): boolean {
     const control = this.form.controls[name];
     return control.invalid && (control.touched || control.dirty);
   }
@@ -320,10 +325,10 @@ export default class SendEmailPage {
         text: template ? undefined : value.text,
       });
 
-      this.toast.success(`Email queued (${response.status}).`, 'Sent');
-      await this.router.navigate(['/emails', response.id]);
+      this.toast.success(`Email queued (${response.status}).`, "Sent");
+      await this.router.navigate(["/emails", response.id]);
     } catch {
-      this.toast.error('Failed to send the email. Check the form and try again.');
+      this.toast.error("Failed to send the email. Check the form and try again.");
     } finally {
       this.sending.set(false);
     }

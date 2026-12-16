@@ -10,6 +10,7 @@ A minimal, Workers-compatible way to send one transactional email with the SDK.
 non-blank plain-text body, and resolve to `{ id }` when the API accepts the message.
 
 #### Scenario: Text-only message
+
 - **WHEN** `send` is called without `html`
 - **THEN** one `POST /v1/emails` with a single recipient is made and `{ id }` is returned
 
@@ -24,6 +25,7 @@ The package SHALL export `EmailSender`, and `AndersendClient` SHALL be assignabl
 contain the API key, recipient, subject or body, and the SDK SHALL NOT log.
 
 #### Scenario: Invalid input is rejected locally
+
 - **WHEN** `to` is a list, or `subject` contains a line break
 - **THEN** `AndersendInvalidInputError` is thrown and no request is made
 

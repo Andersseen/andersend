@@ -14,18 +14,13 @@ const SECRET_BYTES = 32;
 function randomId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(ID_LENGTH));
   // 256 % 36 bias is irrelevant for a lookup id; the secret carries the entropy.
-  return [...bytes]
-    .map((byte) => ID_ALPHABET[byte % ID_ALPHABET.length])
-    .join("");
+  return [...bytes].map((byte) => ID_ALPHABET[byte % ID_ALPHABET.length]).join("");
 }
 
 function base64Url(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 export interface GeneratedApiKey {
@@ -37,9 +32,7 @@ export interface GeneratedApiKey {
 
 export function generateApiKey(): GeneratedApiKey {
   const prefix = `${API_KEY_NAMESPACE}${randomId()}_`;
-  const secret = base64Url(
-    crypto.getRandomValues(new Uint8Array(SECRET_BYTES)),
-  );
+  const secret = base64Url(crypto.getRandomValues(new Uint8Array(SECRET_BYTES)));
   return { key: `${prefix}${secret}`, prefix };
 }
 
@@ -47,7 +40,6 @@ export function generateApiKey(): GeneratedApiKey {
 export function parseApiKeyPrefix(rawKey: string): string | null {
   if (!rawKey.startsWith(API_KEY_NAMESPACE)) return null;
   const separator = rawKey.indexOf("_", API_KEY_NAMESPACE.length);
-  if (separator <= API_KEY_NAMESPACE.length || separator === rawKey.length - 1)
-    return null;
+  if (separator <= API_KEY_NAMESPACE.length || separator === rawKey.length - 1) return null;
   return rawKey.slice(0, separator + 1);
 }

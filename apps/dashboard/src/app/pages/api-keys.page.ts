@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import type { ApiKey } from '@andersseen/contracts';
+import { ChangeDetectionStrategy, Component, inject, signal } from "@angular/core";
+import type { ApiKey } from "@andersseen/contracts";
 import {
   VoltBadge,
   VoltButton,
@@ -9,15 +9,15 @@ import {
   VoltCardHeader,
   VoltCardTitle,
   VoltSkeleton,
-} from '@voltui/components';
-import { LmnClipboardDocumentIcon } from 'lumen-icons/clipboard-document';
-import { TooltipDirective } from 'quartz-headless';
-import { ApiClientService } from '../core/api-client.service';
-import { ToastService } from '../core/toast.service';
-import { AppErrorState } from '../shared/error-state';
-import { formatDateTime } from '../shared/format';
+} from "@voltui/components";
+import { LmnClipboardDocumentIcon } from "lumen-icons/clipboard-document";
+import { TooltipDirective } from "quartz-headless";
+import { ApiClientService } from "../core/api-client.service";
+import { ToastService } from "../core/toast.service";
+import { AppErrorState } from "../shared/error-state";
+import { formatDateTime } from "../shared/format";
 
-const DEV_API_KEY_PLAINTEXT = 'and_dev_local';
+const DEV_API_KEY_PLAINTEXT = "and_dev_local";
 const SDK_EXAMPLE = `import { createAndersendClient } from '@andersseen/sdk';
 
 const andersend = createAndersendClient({
@@ -32,7 +32,7 @@ await andersend.emails.send({
 });`;
 
 @Component({
-  selector: 'app-api-keys-page',
+  selector: "app-api-keys-page",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     VoltBadge,
@@ -54,7 +54,9 @@ await andersend.emails.send({
         <p class="text-sm text-muted-foreground">Local development access to the Andersend API.</p>
       </div>
 
-      <div class="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-warning-foreground">
+      <div
+        class="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm text-warning-foreground"
+      >
         Full API key management (creating, rotating, and revoking keys) is not implemented yet. This
         page shows the single local development key seeded into D1.
       </div>
@@ -67,13 +69,17 @@ await andersend.emails.send({
         <volt-card>
           <volt-card-header>
             <volt-card-title>{{ key.name }}</volt-card-title>
-            <volt-card-description>Created {{ formatDateTime(key.createdAt) }}</volt-card-description>
+            <volt-card-description
+              >Created {{ formatDateTime(key.createdAt) }}</volt-card-description
+            >
           </volt-card-header>
           <volt-card-content class="flex flex-col gap-4">
             <div class="flex flex-col gap-1">
               <span class="text-xs font-medium text-muted-foreground">Key</span>
               <div class="flex items-center gap-2">
-                <code class="rounded-md bg-muted px-3 py-2 font-mono text-sm">{{ key.prefix }}••••••••••••</code>
+                <code class="rounded-md bg-muted px-3 py-2 font-mono text-sm"
+                  >{{ key.prefix }}••••••••••••</code
+                >
                 <volt-badge variant="outline">Masked</volt-badge>
               </div>
             </div>
@@ -85,7 +91,7 @@ await andersend.emails.send({
               </div>
               <div>
                 <p class="text-xs font-medium text-muted-foreground">Last used</p>
-                <p>{{ key.lastUsedAt ? formatDateTime(key.lastUsedAt) : 'Never' }}</p>
+                <p>{{ key.lastUsedAt ? formatDateTime(key.lastUsedAt) : "Never" }}</p>
               </div>
             </div>
           </volt-card-content>
@@ -94,7 +100,9 @@ await andersend.emails.send({
         <volt-card>
           <volt-card-header>
             <volt-card-title>Environment variable</volt-card-title>
-            <volt-card-description>Used by the API worker and the SDK in local development.</volt-card-description>
+            <volt-card-description
+              >Used by the API worker and the SDK in local development.</volt-card-description
+            >
           </volt-card-header>
           <volt-card-content>
             <div class="flex items-center justify-between gap-3 rounded-md bg-muted px-3 py-2">
@@ -115,7 +123,9 @@ await andersend.emails.send({
         <volt-card>
           <volt-card-header>
             <volt-card-title>SDK usage</volt-card-title>
-            <volt-card-description>Send an email from any Node.js or Workers project.</volt-card-description>
+            <volt-card-description
+              >Send an email from any Node.js or Workers project.</volt-card-description
+            >
           </volt-card-header>
           <volt-card-content>
             <div class="flex items-start justify-between gap-3 rounded-md bg-muted px-3 py-3">
@@ -160,7 +170,7 @@ export default class ApiKeysPage {
       const keys = await this.api.client.apiKeys.list();
       this.apiKey.set(keys[0] ?? null);
     } catch {
-      this.error.set('Could not load API keys from the API.');
+      this.error.set("Could not load API keys from the API.");
     } finally {
       this.loading.set(false);
     }
@@ -169,9 +179,9 @@ export default class ApiKeysPage {
   async copy(value: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(value);
-      this.toast.success('Copied to clipboard.');
+      this.toast.success("Copied to clipboard.");
     } catch {
-      this.toast.error('Could not copy to clipboard.');
+      this.toast.error("Could not copy to clipboard.");
     }
   }
 }

@@ -6,17 +6,12 @@ import {
 } from "@andersseen/database";
 import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import {
-  CompositeApiKeyAuthProvider,
-  DatabaseApiKeyAuthProvider,
-} from "../src/lib/auth-provider";
+import { CompositeApiKeyAuthProvider, DatabaseApiKeyAuthProvider } from "../src/lib/auth-provider";
 import { readJson } from "./helpers";
 
 const SECOND_PROJECT_ID = "proj_auth_test";
 
-async function insertKey(
-  options: { projectId?: string; revoked?: boolean } = {},
-) {
+async function insertKey(options: { projectId?: string; revoked?: boolean } = {}) {
   const projectId = options.projectId ?? DEV_PROJECT_ID;
   const now = new Date().toISOString();
   await env.DB.prepare(
@@ -51,9 +46,7 @@ function get(path: string, key: string) {
 
 describe("/v1/* authentication", () => {
   it("rejects a request with no Authorization header", async () => {
-    const response = await exports.default.fetch(
-      "https://example.com/v1/stats",
-    );
+    const response = await exports.default.fetch("https://example.com/v1/stats");
 
     expect(response.status).toBe(401);
     const body = await readJson(response);
@@ -106,9 +99,7 @@ describe("/v1/* authentication", () => {
 
     let lastUsedAt: string | null = null;
     for (let attempt = 0; attempt < 20 && !lastUsedAt; attempt += 1) {
-      const row = await env.DB.prepare(
-        "SELECT last_used_at FROM api_keys WHERE id = ?1",
-      )
+      const row = await env.DB.prepare("SELECT last_used_at FROM api_keys WHERE id = ?1")
         .bind(id)
         .first<{ last_used_at: string | null }>();
       lastUsedAt = row?.last_used_at ?? null;
@@ -123,25 +114,16 @@ describe("authentication in production", () => {
 
   it("still accepts minted keys", async () => {
     const { key } = await insertKey();
-    const result = await new CompositeApiKeyAuthProvider().authenticate(
-      key,
-      productionEnv,
-    );
+    const result = await new CompositeApiKeyAuthProvider().authenticate(key, productionEnv);
     expect(result).toMatchObject({ projectId: DEV_PROJECT_ID });
   });
 
   it("refuses the seeded dev key even though its row exists", async () => {
     expect(
-      await new DatabaseApiKeyAuthProvider().authenticate(
-        DEV_API_KEY_PLAINTEXT,
-        productionEnv,
-      ),
+      await new DatabaseApiKeyAuthProvider().authenticate(DEV_API_KEY_PLAINTEXT, productionEnv),
     ).toBeNull();
     expect(
-      await new CompositeApiKeyAuthProvider().authenticate(
-        DEV_API_KEY_PLAINTEXT,
-        productionEnv,
-      ),
+      await new CompositeApiKeyAuthProvider().authenticate(DEV_API_KEY_PLAINTEXT, productionEnv),
     ).toBeNull();
   });
 
@@ -151,10 +133,7 @@ describe("authentication in production", () => {
       ANDERSEND_API_KEY: "custom_env_key",
     } as Env;
     expect(
-      await new CompositeApiKeyAuthProvider().authenticate(
-        "custom_env_key",
-        withEnvKey,
-      ),
+      await new CompositeApiKeyAuthProvider().authenticate("custom_env_key", withEnvKey),
     ).toBeNull();
   });
 });

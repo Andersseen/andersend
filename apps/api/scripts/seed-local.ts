@@ -22,17 +22,23 @@ function toLiteralStatement(sql: string, params: unknown[]): string {
 
 async function main() {
   const statements = await buildSeedStatements();
-  const sql = statements.map((statement) => toLiteralStatement(statement.sql, statement.params)).join("\n");
+  const sql = statements
+    .map((statement) => toLiteralStatement(statement.sql, statement.params))
+    .join("\n");
 
   const dir = await mkdtemp(path.join(tmpdir(), "andersend-seed-"));
   const file = path.join(dir, "seed.sql");
   await writeFile(file, sql, "utf8");
 
   const apiDir = path.resolve(import.meta.dirname, "..");
-  const result = spawnSync("wrangler", ["d1", "execute", "andersend-db", "--local", "--file", file], {
-    stdio: "inherit",
-    cwd: apiDir,
-  });
+  const result = spawnSync(
+    "wrangler",
+    ["d1", "execute", "andersend-db", "--local", "--file", file],
+    {
+      stdio: "inherit",
+      cwd: apiDir,
+    },
+  );
 
   if (result.status !== 0) {
     process.exit(result.status ?? 1);

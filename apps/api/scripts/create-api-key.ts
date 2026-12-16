@@ -68,8 +68,7 @@ async function main() {
   }
   const projectName = values["project-name"]?.trim() || titleCase(projectSlug);
   // Keep the well-known id for the default project so local and remote data line up.
-  const newProjectId =
-    projectSlug === DEV_PROJECT_SLUG ? DEV_PROJECT_ID : createId("proj");
+  const newProjectId = projectSlug === DEV_PROJECT_SLUG ? DEV_PROJECT_ID : createId("proj");
 
   const { key, prefix } = generateApiKey();
   const now = new Date().toISOString();
@@ -83,9 +82,7 @@ async function main() {
   const file = path.join(dir, "create-api-key.sql");
   await writeFile(file, sql, "utf8");
 
-  const target = values.remote
-    ? ["--env", "production", "--remote"]
-    : ["--local"];
+  const target = values.remote ? ["--env", "production", "--remote"] : ["--local"];
   const apiDir = path.resolve(import.meta.dirname, "..");
   const result = spawnSync(
     "wrangler",

@@ -1,15 +1,20 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { injectToastContext } from 'ng-primitives/toast';
-import { VoltToast, VoltToastClose, VoltToastDescription, VoltToastTitle } from '@voltui/components';
+import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { injectToastContext } from "ng-primitives/toast";
+import {
+  VoltToast,
+  VoltToastClose,
+  VoltToastDescription,
+  VoltToastTitle,
+} from "@voltui/components";
 
 export interface ToastContext {
-  readonly type: 'success' | 'error';
+  readonly type: "success" | "error";
   readonly title?: string;
   readonly message: string;
 }
 
 @Component({
-  selector: 'app-toast-notification',
+  selector: "app-toast-notification",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [VoltToast, VoltToastTitle, VoltToastDescription, VoltToastClose],
   template: `

@@ -32,8 +32,7 @@ export function createApp() {
   app.use(
     "*",
     cors({
-      origin: (origin, c) =>
-        readCorsOrigins(c.env).includes(origin) ? origin : null,
+      origin: (origin, c) => (readCorsOrigins(c.env).includes(origin) ? origin : null),
       allowHeaders: ["Content-Type", "Authorization", "Idempotency-Key"],
       allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     }),

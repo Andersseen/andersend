@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { LmnComputerDesktopIcon } from 'lumen-icons/computer-desktop';
-import { LmnMoonIcon } from 'lumen-icons/moon';
-import { LmnSunIcon } from 'lumen-icons/sun';
-import { ThemeService } from '../core/theme.service';
+import { ChangeDetectionStrategy, Component, computed, inject } from "@angular/core";
+import { LmnComputerDesktopIcon } from "lumen-icons/computer-desktop";
+import { LmnMoonIcon } from "lumen-icons/moon";
+import { LmnSunIcon } from "lumen-icons/sun";
+import { ThemeService } from "../core/theme.service";
 
 @Component({
-  selector: 'app-theme-switcher',
+  selector: "app-theme-switcher",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [LmnSunIcon, LmnMoonIcon, LmnComputerDesktopIcon],
   template: `
@@ -17,10 +17,10 @@ import { ThemeService } from '../core/theme.service';
       (click)="theme.cyclePreference()"
     >
       @switch (theme.preference()) {
-        @case ('light') {
+        @case ("light") {
           <lmn-sun [size]="16" />
         }
-        @case ('dark') {
+        @case ("dark") {
           <lmn-moon [size]="16" />
         }
         @default {

@@ -48,7 +48,9 @@ describe("buildSeedStatements", () => {
       .split(")")[0]
       ?.split(", ")
       .indexOf("status");
-    const statuses = emailInserts.map((s) => (statusIndex !== undefined ? s.params[statusIndex] : undefined));
+    const statuses = emailInserts.map((s) =>
+      statusIndex !== undefined ? s.params[statusIndex] : undefined,
+    );
 
     expect(statuses).toContain("delivered");
     expect(statuses).toContain("failed");

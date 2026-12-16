@@ -259,10 +259,7 @@ import {
 } from "@andersseen/sdk";
 
 export default {
-  async fetch(
-    request: Request,
-    env: { ANDERSEND_API_KEY: string },
-  ): Promise<Response> {
+  async fetch(request: Request, env: { ANDERSEND_API_KEY: string }): Promise<Response> {
     const mail = createAndersendClient({
       apiKey: env.ANDERSEND_API_KEY, // wrangler secret, never a plain var
       defaultFrom: "ForgeCMS <login@forge.example.com>",

@@ -1,10 +1,10 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { LmnGithubIcon } from 'lumen-icons/github';
+import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { LmnGithubIcon } from "lumen-icons/github";
 
-const REPO_URL = 'https://github.com/Andersseen/andersend';
+const REPO_URL = "https://github.com/Andersseen/andersend";
 
 @Component({
-  selector: 'app-site-footer',
+  selector: "app-site-footer",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [LmnGithubIcon],
   template: `
@@ -13,7 +13,9 @@ const REPO_URL = 'https://github.com/Andersseen/andersend';
         class="mx-auto flex max-w-6xl flex-col items-center gap-4 px-4 py-10 text-center sm:flex-row sm:justify-between sm:px-6 sm:text-left"
       >
         <div>
-          <div class="flex items-center justify-center gap-2 text-sm font-semibold sm:justify-start">
+          <div
+            class="flex items-center justify-center gap-2 text-sm font-semibold sm:justify-start"
+          >
             <span
               class="flex h-6 w-6 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground"
               >A</span

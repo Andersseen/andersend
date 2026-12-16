@@ -8,7 +8,11 @@ export interface ApiKeysResource {
 export function createApiKeysResource(http: HttpClient): ApiKeysResource {
   return {
     async list() {
-      const response = await http.request("/v1/api-keys", { method: "GET" }, apiKeyListResponseSchema);
+      const response = await http.request(
+        "/v1/api-keys",
+        { method: "GET" },
+        apiKeyListResponseSchema,
+      );
       return response.data;
     },
   };

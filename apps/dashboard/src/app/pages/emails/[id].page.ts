@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import type { EmailEvent, EmailResponse } from '@andersseen/contracts';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from "@angular/core";
+import { ActivatedRoute, RouterLink } from "@angular/router";
+import type { EmailEvent, EmailResponse } from "@andersseen/contracts";
 import {
   VoltBadge,
   VoltCard,
@@ -13,19 +13,19 @@ import {
   VoltTabsContent,
   VoltTabsList,
   VoltTabsTrigger,
-} from '@voltui/components';
-import { LmnArrowLeftIcon } from 'lumen-icons/arrow-left';
-import { LmnCheckCircleIcon } from 'lumen-icons/check-circle';
-import { LmnClockIcon } from 'lumen-icons/clock';
-import { LmnArrowPathIcon } from 'lumen-icons/arrow-path';
-import { LmnXCircleIcon } from 'lumen-icons/x-circle';
-import { ApiClientService } from '../../core/api-client.service';
-import { AppErrorState } from '../../shared/error-state';
-import { formatDateTime } from '../../shared/format';
-import { AppStatusBadge } from '../../shared/status-badge';
+} from "@voltui/components";
+import { LmnArrowLeftIcon } from "lumen-icons/arrow-left";
+import { LmnCheckCircleIcon } from "lumen-icons/check-circle";
+import { LmnClockIcon } from "lumen-icons/clock";
+import { LmnArrowPathIcon } from "lumen-icons/arrow-path";
+import { LmnXCircleIcon } from "lumen-icons/x-circle";
+import { ApiClientService } from "../../core/api-client.service";
+import { AppErrorState } from "../../shared/error-state";
+import { formatDateTime } from "../../shared/format";
+import { AppStatusBadge } from "../../shared/status-badge";
 
 @Component({
-  selector: 'app-email-details-page',
+  selector: "app-email-details-page",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
@@ -50,7 +50,10 @@ import { AppStatusBadge } from '../../shared/status-badge';
   ],
   template: `
     <div class="flex flex-col gap-6">
-      <a routerLink="/emails" class="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <a
+        routerLink="/emails"
+        class="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      >
         <lmn-arrow-left [size]="16" />
         Back to emails
       </a>
@@ -63,14 +66,18 @@ import { AppStatusBadge } from '../../shared/status-badge';
       } @else if (email(); as email) {
         <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 class="text-2xl font-semibold tracking-tight">{{ email.subject || '(no subject)' }}</h1>
+            <h1 class="text-2xl font-semibold tracking-tight">
+              {{ email.subject || "(no subject)" }}
+            </h1>
             <p class="text-sm text-muted-foreground">{{ email.id }}</p>
           </div>
           <app-status-badge [status]="email.status" />
         </div>
 
-        @if (email.status === 'failed') {
-          <div class="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+        @if (email.status === "failed") {
+          <div
+            class="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
+          >
             <p class="font-medium">{{ email.errorCode }}</p>
             <p>{{ email.errorMessage }}</p>
           </div>
@@ -95,9 +102,10 @@ import { AppStatusBadge } from '../../shared/status-badge';
                   ></div>
                 </volt-tabs-content>
                 <volt-tabs-content value="text">
-                  <pre class="whitespace-pre-wrap rounded-lg border border-border bg-background p-4 text-sm">{{
-                    email.text
-                  }}</pre>
+                  <pre
+                    class="whitespace-pre-wrap rounded-lg border border-border bg-background p-4 text-sm"
+                    >{{ email.text }}</pre
+                  >
                 </volt-tabs-content>
               </volt-tabs>
             </volt-card-content>
@@ -114,25 +122,29 @@ import { AppStatusBadge } from '../../shared/status-badge';
               </div>
               <div class="flex justify-between gap-2">
                 <span class="text-muted-foreground">To</span>
-                <span class="truncate text-right">{{ email.to.join(', ') }}</span>
+                <span class="truncate text-right">{{ email.to.join(", ") }}</span>
               </div>
               @if (email.cc.length) {
                 <div class="flex justify-between gap-2">
                   <span class="text-muted-foreground">Cc</span>
-                  <span class="truncate text-right">{{ email.cc.join(', ') }}</span>
+                  <span class="truncate text-right">{{ email.cc.join(", ") }}</span>
                 </div>
               }
               <div class="flex justify-between gap-2">
                 <span class="text-muted-foreground">Template</span>
-                <span>{{ email.templateSlug ?? '—' }}</span>
+                <span>{{ email.templateSlug ?? "—" }}</span>
               </div>
               <div class="flex justify-between gap-2">
                 <span class="text-muted-foreground">Provider ID</span>
-                <span class="truncate text-right font-mono text-xs">{{ email.providerMessageId ?? '—' }}</span>
+                <span class="truncate text-right font-mono text-xs">{{
+                  email.providerMessageId ?? "—"
+                }}</span>
               </div>
               <div class="flex justify-between gap-2">
                 <span class="text-muted-foreground">Idempotency key</span>
-                <span class="truncate text-right font-mono text-xs">{{ email.idempotencyKey ?? '—' }}</span>
+                <span class="truncate text-right font-mono text-xs">{{
+                  email.idempotencyKey ?? "—"
+                }}</span>
               </div>
               <div class="flex justify-between gap-2">
                 <span class="text-muted-foreground">Created</span>
@@ -152,13 +164,13 @@ import { AppStatusBadge } from '../../shared/status-badge';
                 <li class="flex items-start gap-3">
                   <span class="mt-0.5" [class]="eventIconClass(event.type)">
                     @switch (event.type) {
-                      @case ('queued') {
+                      @case ("queued") {
                         <lmn-clock [size]="16" />
                       }
-                      @case ('processing') {
+                      @case ("processing") {
                         <lmn-arrow-path [size]="16" />
                       }
-                      @case ('failed') {
+                      @case ("failed") {
                         <lmn-x-circle [size]="16" />
                       }
                       @default {
@@ -168,7 +180,9 @@ import { AppStatusBadge } from '../../shared/status-badge';
                   </span>
                   <div>
                     <p class="text-sm font-medium capitalize">{{ event.type }}</p>
-                    <p class="text-xs text-muted-foreground">{{ formatDateTime(event.createdAt) }}</p>
+                    <p class="text-xs text-muted-foreground">
+                      {{ formatDateTime(event.createdAt) }}
+                    </p>
                   </div>
                 </li>
               }
@@ -197,7 +211,7 @@ export default class EmailDetailsPage {
   }
 
   async load(): Promise<void> {
-    const id = this.route.snapshot.paramMap.get('id');
+    const id = this.route.snapshot.paramMap.get("id");
     if (!id) return;
 
     clearTimeout(this.pollTimeoutId);
@@ -211,19 +225,19 @@ export default class EmailDetailsPage {
       this.email.set(email);
       this.events.set(events);
 
-      if (email.status === 'queued' || email.status === 'processing') {
+      if (email.status === "queued" || email.status === "processing") {
         this.pollTimeoutId = setTimeout(() => void this.load(), 2000);
       }
     } catch {
-      this.error.set('Could not load this email from the API.');
+      this.error.set("Could not load this email from the API.");
     } finally {
       this.loading.set(false);
     }
   }
 
-  protected eventIconClass(type: EmailEvent['type']): string {
-    if (type === 'failed') return 'text-destructive';
-    if (type === 'queued' || type === 'processing') return 'text-muted-foreground';
-    return 'text-success';
+  protected eventIconClass(type: EmailEvent["type"]): string {
+    if (type === "failed") return "text-destructive";
+    if (type === "queued" || type === "processing") return "text-muted-foreground";
+    return "text-success";
   }
 }

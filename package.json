@@ -19,6 +19,7 @@
     "db:migrate:remote": "pnpm --filter @andersseen/api db:migrate:remote",
     "api-key:create": "pnpm --filter @andersseen/api api-key:create",
     "setup:local": "pnpm install && pnpm db:migrate:local && pnpm db:seed:local",
+    "format:check": "prettier --check \"**/*.{ts,tsx,md,json}\" --ignore-unknown",
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\" --ignore-unknown"
   },
   "devDependencies": {

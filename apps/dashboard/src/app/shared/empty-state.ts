@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from "@angular/core";
 
 @Component({
-  selector: 'app-empty-state',
+  selector: "app-empty-state",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block' },
+  host: { class: "block" },
   template: `
     <div
       class="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-surface px-6 py-12 text-center"
@@ -17,6 +17,6 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   `,
 })
 export class AppEmptyState {
-  readonly title = input<string>('');
-  readonly description = input<string>('');
+  readonly title = input<string>("");
+  readonly description = input<string>("");
 }

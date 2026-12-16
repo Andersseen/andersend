@@ -4,10 +4,7 @@ import { mapTemplateRow } from "../mappers";
 import type { Template } from "@andersseen/contracts";
 import type { TemplateRow } from "../rows";
 
-export async function listTemplates(
-  db: D1Database,
-  projectId: string,
-): Promise<Template[]> {
+export async function listTemplates(db: D1Database, projectId: string): Promise<Template[]> {
   const result = await db
     .prepare("SELECT * FROM templates WHERE project_id = ?1 ORDER BY created_at DESC")
     .bind(projectId)

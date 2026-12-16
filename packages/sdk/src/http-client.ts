@@ -15,11 +15,7 @@ export interface AndersendClientOptions {
 export const DEFAULT_BASE_URL = "https://api.mail.andersseen.dev";
 
 export interface HttpClient {
-  request<T>(
-    path: string,
-    init: RequestInit,
-    schema: ZodType<T>,
-  ): Promise<T>;
+  request<T>(path: string, init: RequestInit, schema: ZodType<T>): Promise<T>;
 }
 
 interface ErrorResponseBody {

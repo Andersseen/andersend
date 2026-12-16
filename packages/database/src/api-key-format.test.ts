@@ -25,15 +25,10 @@ describe("parseApiKeyPrefix", () => {
     expect(parseApiKeyPrefix(DEV_API_KEY_PLAINTEXT)).toBe(DEV_API_KEY_PREFIX);
   });
 
-  it.each([
-    "",
-    "not-a-key",
-    "and_",
-    "and__secret",
-    "and_abc",
-    "and_abc_",
-    "re_abc_def",
-  ])("rejects %j", (value) => {
-    expect(parseApiKeyPrefix(value)).toBeNull();
-  });
+  it.each(["", "not-a-key", "and_", "and__secret", "and_abc", "and_abc_", "re_abc_def"])(
+    "rejects %j",
+    (value) => {
+      expect(parseApiKeyPrefix(value)).toBeNull();
+    },
+  );
 });

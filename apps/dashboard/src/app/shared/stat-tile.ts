@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { VoltCard, VoltCardContent } from '@voltui/components';
+import { ChangeDetectionStrategy, Component, input } from "@angular/core";
+import { VoltCard, VoltCardContent } from "@voltui/components";
 
 @Component({
-  selector: 'app-stat-tile',
+  selector: "app-stat-tile",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [VoltCard, VoltCardContent],
-  host: { class: 'block' },
+  host: { class: "block" },
   template: `
     <volt-card>
       <volt-card-content class="flex flex-col gap-1 p-5">
@@ -19,7 +19,7 @@ import { VoltCard, VoltCardContent } from '@voltui/components';
   `,
 })
 export class AppStatTile {
-  readonly label = input<string>('');
-  readonly value = input<string>('');
-  readonly hint = input<string>('');
+  readonly label = input<string>("");
+  readonly value = input<string>("");
+  readonly hint = input<string>("");
 }

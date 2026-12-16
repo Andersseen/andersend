@@ -33,11 +33,7 @@ export interface EmailProcessingStore {
     result: { status: "sent" | "delivered"; providerMessageId: string },
   ): Promise<void>;
   markFailed(emailId: string, error: { code: string; message: string }): Promise<void>;
-  recordEvent(
-    emailId: string,
-    type: EmailStatus,
-    payload?: Record<string, unknown>,
-  ): Promise<void>;
+  recordEvent(emailId: string, type: EmailStatus, payload?: Record<string, unknown>): Promise<void>;
 }
 
 export interface ProcessEmailJobOptions {

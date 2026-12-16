@@ -14,7 +14,9 @@ export function readEmailProvider(env: Env): string {
 export function createEmailProvider(env: Env): EmailProvider {
   if (readEmailProvider(env) === "cloudflare") {
     if (!env.EMAIL) {
-      throw new Error("EMAIL_PROVIDER=cloudflare requires the EMAIL send_email binding to be configured");
+      throw new Error(
+        "EMAIL_PROVIDER=cloudflare requires the EMAIL send_email binding to be configured",
+      );
     }
     return new CloudflareEmailProvider(env.EMAIL);
   }

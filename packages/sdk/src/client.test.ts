@@ -11,7 +11,9 @@ function jsonResponse(body: unknown, status = 200) {
 
 describe("createAndersendClient", () => {
   it("sends a Bearer token and JSON content type on emails.send", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: "email_1", status: "queued" }, 202));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ id: "email_1", status: "queued" }, 202));
     const client = createAndersendClient({
       apiKey: "and_dev_local",
       baseUrl: "https://api.mail.andersseen.dev",
@@ -36,7 +38,9 @@ describe("createAndersendClient", () => {
   });
 
   it("sends the Idempotency-Key header when provided", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: "email_1", status: "queued" }, 202));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ id: "email_1", status: "queued" }, 202));
     const client = createAndersendClient({ apiKey: "and_dev_local", fetch: fetchMock });
 
     await client.emails.send({
@@ -53,7 +57,11 @@ describe("createAndersendClient", () => {
   });
 
   it("serializes list query parameters", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: [], pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 } }));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse({ data: [], pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 } }),
+      );
     const client = createAndersendClient({ apiKey: "and_dev_local", fetch: fetchMock });
 
     await client.emails.list({ status: "delivered", page: 2 });
@@ -89,12 +97,14 @@ describe("createAndersendClient", () => {
   });
 
   it("throws AndersendApiError with the server's error envelope on failure", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse(
-        { error: { code: "unauthorized", message: "Invalid API key", requestId: "req_1" } },
-        401,
-      ),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse(
+          { error: { code: "unauthorized", message: "Invalid API key", requestId: "req_1" } },
+          401,
+        ),
+      );
     const client = createAndersendClient({ apiKey: "bad-key", fetch: fetchMock });
 
     await expect(client.templates.list()).rejects.toMatchObject({
@@ -118,9 +128,11 @@ describe("createAndersendClient", () => {
   });
 
   it("renders a template preview with default empty variables", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse({ subject: "Hi", html: "<p>Hi</p>", text: "Hi", missingVariables: [] }),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse({ subject: "Hi", html: "<p>Hi</p>", text: "Hi", missingVariables: [] }),
+      );
     const client = createAndersendClient({ apiKey: "and_dev_local", fetch: fetchMock });
 
     const result = await client.templates.preview("tmpl_1");
@@ -166,7 +178,13 @@ describe("createAndersendClient", () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({
         data: [
-          { id: "evt_1", emailId: "email_1", type: "queued", payload: null, createdAt: "2026-01-01T00:00:00.000Z" },
+          {
+            id: "evt_1",
+            emailId: "email_1",
+            type: "queued",
+            payload: null,
+            createdAt: "2026-01-01T00:00:00.000Z",
+          },
         ],
       }),
     );

@@ -1,6 +1,10 @@
 import { DEV_PROJECT_ID, getEmailById, insertEmail, listEmailEvents } from "@andersseen/database";
 import type { EmailJob } from "@andersseen/email-core";
-import { createExecutionContext, createMessageBatch, waitOnExecutionContext } from "cloudflare:test";
+import {
+  createExecutionContext,
+  createMessageBatch,
+  waitOnExecutionContext,
+} from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";

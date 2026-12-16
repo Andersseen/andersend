@@ -8,15 +8,10 @@ const authProvider = new CompositeApiKeyAuthProvider();
 
 export const authMiddleware = createMiddleware<AppEnv>(async (c, next) => {
   const header = c.req.header("Authorization");
-  const token = header?.startsWith("Bearer ")
-    ? header.slice("Bearer ".length).trim()
-    : null;
+  const token = header?.startsWith("Bearer ") ? header.slice("Bearer ".length).trim() : null;
 
   if (!token) {
-    throw new AppError(
-      "unauthorized",
-      "Missing or malformed Authorization header",
-    );
+    throw new AppError("unauthorized", "Missing or malformed Authorization header");
   }
 
   const result = await authProvider.authenticate(token, c.env);

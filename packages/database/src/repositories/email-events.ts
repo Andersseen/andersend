@@ -22,10 +22,7 @@ export async function insertEmailEvent(
   return { id, emailId, type, payload: payload ?? null, createdAt: now };
 }
 
-export async function listEmailEvents(
-  db: D1Database,
-  emailId: string,
-): Promise<EmailEvent[]> {
+export async function listEmailEvents(db: D1Database, emailId: string): Promise<EmailEvent[]> {
   const result = await db
     .prepare("SELECT * FROM email_events WHERE email_id = ?1 ORDER BY created_at ASC")
     .bind(emailId)

@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import type { Template } from '@andersseen/contracts';
-import { renderTemplate } from '@andersseen/email-core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from "@angular/core";
+import { ActivatedRoute, RouterLink } from "@angular/router";
+import type { Template } from "@andersseen/contracts";
+import { renderTemplate } from "@andersseen/email-core";
 import {
   VoltButton,
   VoltCard,
@@ -19,14 +19,14 @@ import {
   VoltTabsList,
   VoltTabsTrigger,
   VoltTextarea,
-} from '@voltui/components';
-import { LmnArrowLeftIcon } from 'lumen-icons/arrow-left';
-import { ApiClientService } from '../../core/api-client.service';
-import { ToastService } from '../../core/toast.service';
-import { AppErrorState } from '../../shared/error-state';
+} from "@voltui/components";
+import { LmnArrowLeftIcon } from "lumen-icons/arrow-left";
+import { ApiClientService } from "../../core/api-client.service";
+import { ToastService } from "../../core/toast.service";
+import { AppErrorState } from "../../shared/error-state";
 
 @Component({
-  selector: 'app-template-details-page',
+  selector: "app-template-details-page",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
@@ -70,7 +70,7 @@ import { AppErrorState } from '../../shared/error-state';
             <p class="text-sm text-muted-foreground">Slug: {{ template()!.slug }}</p>
           </div>
           <volt-button (click)="save()" [disabled]="saving()">
-            {{ saving() ? 'Saving…' : 'Save changes' }}
+            {{ saving() ? "Saving…" : "Save changes" }}
           </volt-button>
         </div>
 
@@ -89,12 +89,22 @@ import { AppErrorState } from '../../shared/error-state';
 
             <volt-form-field>
               <volt-label htmlFor="html">HTML body</volt-label>
-              <volt-textarea id="html" [rows]="10" [value]="html()" (valueChange)="html.set($event)" />
+              <volt-textarea
+                id="html"
+                [rows]="10"
+                [value]="html()"
+                (valueChange)="html.set($event)"
+              />
             </volt-form-field>
 
             <volt-form-field>
               <volt-label htmlFor="text">Plain-text body</volt-label>
-              <volt-textarea id="text" [rows]="6" [value]="text()" (valueChange)="text.set($event)" />
+              <volt-textarea
+                id="text"
+                [rows]="6"
+                [value]="text()"
+                (valueChange)="text.set($event)"
+              />
             </volt-form-field>
 
             @if (variableNames().length) {
@@ -103,9 +113,11 @@ import { AppErrorState } from '../../shared/error-state';
                 <div class="flex flex-col gap-3 rounded-lg border border-border p-3">
                   @for (name of variableNames(); track name) {
                     <div class="flex flex-col gap-1">
-                      <label [attr.for]="'var-' + name" class="text-xs font-medium text-muted-foreground">{{
-                        name
-                      }}</label>
+                      <label
+                        [attr.for]="'var-' + name"
+                        class="text-xs font-medium text-muted-foreground"
+                        >{{ name }}</label
+                      >
                       <volt-input
                         [id]="'var-' + name"
                         [value]="variableValues()[name] ?? ''"
@@ -137,14 +149,15 @@ import { AppErrorState } from '../../shared/error-state';
                   ></div>
                 </volt-tabs-content>
                 <volt-tabs-content value="text">
-                  <pre class="whitespace-pre-wrap rounded-lg border border-border bg-background p-4 text-sm">{{
-                    preview().text
-                  }}</pre>
+                  <pre
+                    class="whitespace-pre-wrap rounded-lg border border-border bg-background p-4 text-sm"
+                    >{{ preview().text }}</pre
+                  >
                 </volt-tabs-content>
               </volt-tabs>
               @if (preview().missingVariables.length) {
                 <p class="mt-3 text-xs text-warning">
-                  Missing values for: {{ preview().missingVariables.join(', ') }}
+                  Missing values for: {{ preview().missingVariables.join(", ") }}
                 </p>
               }
             </volt-card-content>
@@ -164,10 +177,10 @@ export default class TemplateDetailsPage {
   protected readonly error = signal<string | null>(null);
   protected readonly template = signal<Template | null>(null);
 
-  protected readonly name = signal('');
-  protected readonly subject = signal('');
-  protected readonly html = signal('');
-  protected readonly text = signal('');
+  protected readonly name = signal("");
+  protected readonly subject = signal("");
+  protected readonly html = signal("");
+  protected readonly text = signal("");
   protected readonly variableValues = signal<Record<string, string>>({});
   protected readonly variableNames = computed(() => Object.keys(this.variableValues()));
 
@@ -183,7 +196,7 @@ export default class TemplateDetailsPage {
   }
 
   async load(): Promise<void> {
-    const id = this.route.snapshot.paramMap.get('id');
+    const id = this.route.snapshot.paramMap.get("id");
     if (!id) return;
 
     this.loading.set(true);
@@ -196,10 +209,12 @@ export default class TemplateDetailsPage {
       this.html.set(template.html);
       this.text.set(template.text);
       this.variableValues.set(
-        Object.fromEntries(Object.entries(template.variables).map(([key, value]) => [key, String(value)])),
+        Object.fromEntries(
+          Object.entries(template.variables).map(([key, value]) => [key, String(value)]),
+        ),
       );
     } catch {
-      this.error.set('Could not load this template from the API.');
+      this.error.set("Could not load this template from the API.");
     } finally {
       this.loading.set(false);
     }
@@ -223,9 +238,9 @@ export default class TemplateDetailsPage {
         variables: this.variableValues(),
       });
       this.template.set(updated);
-      this.toast.success('Template saved.', 'Saved');
+      this.toast.success("Template saved.", "Saved");
     } catch {
-      this.toast.error('Failed to save the template.');
+      this.toast.error("Failed to save the template.");
     } finally {
       this.saving.set(false);
     }
