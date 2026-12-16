@@ -20,7 +20,11 @@ describe("POST /v1/emails", () => {
       body: JSON.stringify({
         to: ["user@example.com"],
         template: "welcome",
-        variables: { name: "Andrii", projectName: "Andersseen Personal", actionUrl: "https://mail.andersseen.dev" },
+        variables: {
+          name: "Andrii",
+          projectName: "Andersseen Personal",
+          actionUrl: "https://mail.andersseen.dev",
+        },
       }),
     });
 
@@ -104,7 +108,9 @@ describe("POST /v1/emails", () => {
       `/v1/emails?${new URLSearchParams({ q: "Idempotent send", pageSize: "100" }).toString()}`,
     );
     const list = await readJson(listResponse);
-    const matches = list.data.filter((email: { subject: string }) => email.subject === "Idempotent send");
+    const matches = list.data.filter(
+      (email: { subject: string }) => email.subject === "Idempotent send",
+    );
     expect(matches).toHaveLength(1);
   });
 });

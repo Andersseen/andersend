@@ -1,8 +1,8 @@
-import { bootstrapApplication } from '@angular/platform-browser';
+import { bootstrapApplication } from "@angular/platform-browser";
 
-import { App } from './app/app';
-import { appConfig } from './app/app.config';
+import { App } from "./app/app";
+import { appConfig } from "./app/app.config";
 
 bootstrapApplication(App, appConfig).catch((error: unknown) => {
-  console.error('Failed to bootstrap Andersend dashboard', error);
+  console.error("Failed to bootstrap Andersend dashboard", error);
 });

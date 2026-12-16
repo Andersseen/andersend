@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import type { DashboardStats } from '@andersseen/contracts';
+import { ChangeDetectionStrategy, Component, inject, signal } from "@angular/core";
+import { RouterLink } from "@angular/router";
+import type { DashboardStats } from "@andersseen/contracts";
 import {
   VoltBadge,
   VoltButton,
@@ -11,18 +11,18 @@ import {
   VoltCardTitle,
   VoltSkeleton,
   buttonVariants,
-} from '@voltui/components';
-import { MoveEnterDirective, MoveStaggerDirective } from 'angular-movement';
-import { LmnPaperAirplaneIcon } from 'lumen-icons/paper-airplane';
-import { ApiClientService } from '../core/api-client.service';
-import { AppActivityChart } from '../shared/activity-chart';
-import { AppErrorState } from '../shared/error-state';
-import { formatDateTime } from '../shared/format';
-import { AppStatTile } from '../shared/stat-tile';
-import { AppStatusBadge } from '../shared/status-badge';
+} from "@voltui/components";
+import { MoveEnterDirective, MoveStaggerDirective } from "angular-movement";
+import { LmnPaperAirplaneIcon } from "lumen-icons/paper-airplane";
+import { ApiClientService } from "../core/api-client.service";
+import { AppActivityChart } from "../shared/activity-chart";
+import { AppErrorState } from "../shared/error-state";
+import { formatDateTime } from "../shared/format";
+import { AppStatTile } from "../shared/stat-tile";
+import { AppStatusBadge } from "../shared/status-badge";
 
 @Component({
-  selector: 'app-overview-page',
+  selector: "app-overview-page",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
@@ -125,7 +125,9 @@ import { AppStatusBadge } from '../shared/status-badge';
           <volt-card-header class="flex flex-row items-center justify-between">
             <div>
               <volt-card-title>Recent emails</volt-card-title>
-              <volt-card-description>The last 5 emails sent from this project.</volt-card-description>
+              <volt-card-description
+                >The last 5 emails sent from this project.</volt-card-description
+              >
             </div>
             <a [routerLink]="['/emails']" class="text-sm font-medium text-primary hover:underline">
               View all
@@ -146,7 +148,7 @@ import { AppStatusBadge } from '../shared/status-badge';
                         {{ email.subject }}
                       </a>
                       <p class="truncate text-xs text-muted-foreground">
-                        {{ email.to.join(', ') }} &middot; {{ formatDateTime(email.createdAt) }}
+                        {{ email.to.join(", ") }} &middot; {{ formatDateTime(email.createdAt) }}
                       </p>
                     </div>
                     <app-status-badge [status]="email.status" />
@@ -166,8 +168,8 @@ export default class OverviewPage {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly stats = signal<DashboardStats | null>(null);
-  protected readonly providerLabel = signal('Mock provider');
-  protected readonly quickSendClass = buttonVariants({ variant: 'solid' });
+  protected readonly providerLabel = signal("Mock provider");
+  protected readonly quickSendClass = buttonVariants({ variant: "solid" });
   protected readonly formatDateTime = formatDateTime;
 
   constructor() {
@@ -178,11 +180,16 @@ export default class OverviewPage {
     this.loading.set(true);
     this.error.set(null);
     try {
-      const [stats, health] = await Promise.all([this.api.client.stats.get(), this.api.client.health.get()]);
+      const [stats, health] = await Promise.all([
+        this.api.client.stats.get(),
+        this.api.client.health.get(),
+      ]);
       this.stats.set(stats);
-      this.providerLabel.set(health.provider === 'cloudflare' ? 'Cloudflare Email Service' : 'Mock provider');
+      this.providerLabel.set(
+        health.provider === "cloudflare" ? "Cloudflare Email Service" : "Mock provider",
+      );
     } catch {
-      this.error.set('Could not load dashboard statistics from the API.');
+      this.error.set("Could not load dashboard statistics from the API.");
     } finally {
       this.loading.set(false);
     }

@@ -1,4 +1,4 @@
-export type NavIconName = 'home' | 'inbox' | 'document' | 'key' | 'cog';
+export type NavIconName = "home" | "inbox" | "document" | "key" | "cog";
 
 export interface NavItem {
   label: string;
@@ -7,9 +7,9 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { label: 'Overview', path: '/', icon: 'home' },
-  { label: 'Emails', path: '/emails', icon: 'inbox' },
-  { label: 'Templates', path: '/templates', icon: 'document' },
-  { label: 'API Keys', path: '/api-keys', icon: 'key' },
-  { label: 'Settings', path: '/settings', icon: 'cog' },
+  { label: "Overview", path: "/", icon: "home" },
+  { label: "Emails", path: "/emails", icon: "inbox" },
+  { label: "Templates", path: "/templates", icon: "document" },
+  { label: "API Keys", path: "/api-keys", icon: "key" },
+  { label: "Settings", path: "/settings", icon: "cog" },
 ];

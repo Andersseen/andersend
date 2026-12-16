@@ -25,12 +25,20 @@ export interface TemplatesResource {
 export function createTemplatesResource(http: HttpClient): TemplatesResource {
   return {
     async list() {
-      const response = await http.request("/v1/templates", { method: "GET" }, templateListResponseSchema);
+      const response = await http.request(
+        "/v1/templates",
+        { method: "GET" },
+        templateListResponseSchema,
+      );
       return response.data;
     },
 
     async get(id) {
-      return http.request(`/v1/templates/${encodeURIComponent(id)}`, { method: "GET" }, templateSchema);
+      return http.request(
+        `/v1/templates/${encodeURIComponent(id)}`,
+        { method: "GET" },
+        templateSchema,
+      );
     },
 
     async create(input) {

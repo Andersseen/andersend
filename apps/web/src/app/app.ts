@@ -1,15 +1,15 @@
-import { Component } from '@angular/core';
-import { AppSiteFooter } from './shared/site-footer';
-import { AppSiteHeader } from './shared/site-header';
-import { AppFeatures } from './sections/features';
-import { AppFinalCta } from './sections/final-cta';
-import { AppHero } from './sections/hero';
-import { AppHonesty } from './sections/honesty';
-import { AppHowItWorks } from './sections/how-it-works';
-import { AppTechStack } from './sections/tech-stack';
+import { Component } from "@angular/core";
+import { AppSiteFooter } from "./shared/site-footer";
+import { AppSiteHeader } from "./shared/site-header";
+import { AppFeatures } from "./sections/features";
+import { AppFinalCta } from "./sections/final-cta";
+import { AppHero } from "./sections/hero";
+import { AppHonesty } from "./sections/honesty";
+import { AppHowItWorks } from "./sections/how-it-works";
+import { AppTechStack } from "./sections/tech-stack";
 
 @Component({
-  selector: 'app-root',
+  selector: "app-root",
   imports: [
     AppSiteHeader,
     AppHero,

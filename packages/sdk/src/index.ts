@@ -1,5 +1,14 @@
 export { createAndersendClient, type AndersendClient } from "./client";
-export { AndersendApiError } from "./errors";
+export {
+  AndersendApiError,
+  AndersendAuthError,
+  AndersendInvalidInputError,
+  AndersendProviderError,
+  AndersendRateLimitError,
+  AndersendSendError,
+  type SendErrorKind,
+} from "./errors";
+export type { EmailSender, SendMessage } from "./send";
 export type { AndersendClientOptions } from "./http-client";
 export type { EmailsResource, SendEmailInput } from "./emails";
 export type { TemplatesResource } from "./templates";

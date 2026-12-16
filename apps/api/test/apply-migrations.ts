@@ -12,4 +12,6 @@ await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
 // consistent, realistic starting dataset (one project, the dev API key, the
 // three built-in templates, and a week of sample emails).
 const seedStatements = await buildSeedStatements();
-await env.DB.batch(seedStatements.map((statement) => env.DB.prepare(statement.sql).bind(...statement.params)));
+await env.DB.batch(
+  seedStatements.map((statement) => env.DB.prepare(statement.sql).bind(...statement.params)),
+);

@@ -20,13 +20,10 @@ export const sendEmailRequestSchema = z
     message: "Either `template` or `subject` must be provided",
     path: ["subject"],
   })
-  .refine(
-    (value) => Boolean(value.template) || Boolean(value.html) || Boolean(value.text),
-    {
-      message: "Either `template` or `html`/`text` content must be provided",
-      path: ["html"],
-    },
-  );
+  .refine((value) => Boolean(value.template) || Boolean(value.html) || Boolean(value.text), {
+    message: "Either `template` or `html`/`text` content must be provided",
+    path: ["html"],
+  });
 
 export type SendEmailRequest = z.infer<typeof sendEmailRequestSchema>;
 
@@ -35,9 +32,7 @@ export const sendEmailAcceptedResponseSchema = z.object({
   status: emailStatusSchema,
 });
 
-export type SendEmailAcceptedResponse = z.infer<
-  typeof sendEmailAcceptedResponseSchema
->;
+export type SendEmailAcceptedResponse = z.infer<typeof sendEmailAcceptedResponseSchema>;
 
 export const emailResponseSchema = z.object({
   id: z.string(),

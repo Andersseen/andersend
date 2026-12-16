@@ -16,7 +16,9 @@ devRoute.post("/reset", async (c) => {
   }
 
   const statements = await buildSeedStatements();
-  const prepared = statements.map((statement) => c.env.DB.prepare(statement.sql).bind(...statement.params));
+  const prepared = statements.map((statement) =>
+    c.env.DB.prepare(statement.sql).bind(...statement.params),
+  );
   await c.env.DB.batch(prepared);
 
   return c.json({ status: "reseeded" });

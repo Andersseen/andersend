@@ -48,15 +48,11 @@ templatesRoute.delete("/:id", async (c) => {
   return c.body(null, 204);
 });
 
-templatesRoute.post(
-  "/:id/preview",
-  validate("json", previewTemplateInputSchema),
-  async (c) => {
-    const template = await getTemplateById(c.env.DB, c.get("projectId"), c.req.param("id"));
-    if (!template) throw new AppError("not_found", "Template not found");
+templatesRoute.post("/:id/preview", validate("json", previewTemplateInputSchema), async (c) => {
+  const template = await getTemplateById(c.env.DB, c.get("projectId"), c.req.param("id"));
+  if (!template) throw new AppError("not_found", "Template not found");
 
-    const { variables } = c.req.valid("json");
-    const rendered = renderTemplate(template, { ...template.variables, ...variables });
-    return c.json(rendered);
-  },
-);
+  const { variables } = c.req.valid("json");
+  const rendered = renderTemplate(template, { ...template.variables, ...variables });
+  return c.json(rendered);
+});

@@ -56,7 +56,11 @@ export function createEmailsResource(http: HttpClient): EmailsResource {
     },
 
     async get(id) {
-      return http.request(`/v1/emails/${encodeURIComponent(id)}`, { method: "GET" }, emailResponseSchema);
+      return http.request(
+        `/v1/emails/${encodeURIComponent(id)}`,
+        { method: "GET" },
+        emailResponseSchema,
+      );
     },
 
     async getEvents(id) {

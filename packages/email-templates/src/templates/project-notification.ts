@@ -14,13 +14,9 @@ export const projectNotificationTemplate: EmailTemplateDefinition = {
       </a>
     </p>
   `),
-  text: [
-    "{{eventTitle}}",
-    "",
-    "{{eventDescription}}",
-    "",
-    "View details: {{actionUrl}}",
-  ].join("\n"),
+  text: ["{{eventTitle}}", "", "{{eventDescription}}", "", "View details: {{actionUrl}}"].join(
+    "\n",
+  ),
   exampleVariables: {
     projectName: "Andersseen Personal",
     eventTitle: "Deployment succeeded",

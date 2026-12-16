@@ -27,9 +27,9 @@ describe("MockEmailProvider", () => {
   it("throws for the deterministic failure address", async () => {
     const provider = new MockEmailProvider();
 
-    await expect(
-      provider.send(message({ to: ["fail@example.com"] })),
-    ).rejects.toBeInstanceOf(EmailProviderError);
+    await expect(provider.send(message({ to: ["fail@example.com"] }))).rejects.toBeInstanceOf(
+      EmailProviderError,
+    );
   });
 
   it("detects the failure address in cc and bcc too", async () => {

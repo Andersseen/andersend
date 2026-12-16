@@ -1,8 +1,8 @@
-import { Component } from '@angular/core';
-import { AppShell } from './shell/app-shell';
+import { Component } from "@angular/core";
+import { AppShell } from "./shell/app-shell";
 
 @Component({
-  selector: 'app-root',
+  selector: "app-root",
   imports: [AppShell],
   template: `<app-shell />`,
 })

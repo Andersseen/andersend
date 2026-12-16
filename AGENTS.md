@@ -66,7 +66,8 @@ pnpm deploy:api          # wrangler deploy --env production for apps/api (manual
 pnpm db:migrate:remote   # apply D1 migrations to the production database
 pnpm api-key:create --name <consumer> [--remote]   # mint an API key; prints it once
 
-pnpm format              # prettier --write across ts/tsx/md/json
+pnpm format              # prettier --write across ts/tsx/md/json (printWidth 100)
+pnpm format:check        # prettier --check; run in CI before lint
 ```
 
 **Single test file** — Vitest workspaces don't take a root-level path filter, so `cd` into the

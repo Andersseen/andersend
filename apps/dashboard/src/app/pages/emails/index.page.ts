@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { EMAIL_STATUSES, type EmailResponse, type EmailStatus } from '@andersseen/contracts';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from "@angular/core";
+import { RouterLink } from "@angular/router";
+import { EMAIL_STATUSES, type EmailResponse, type EmailStatus } from "@andersseen/contracts";
 import {
   VoltButton,
   VoltInput,
@@ -15,18 +15,18 @@ import {
   VoltTableHeader,
   VoltTableRow,
   buttonVariants,
-} from '@voltui/components';
-import { LmnPaperAirplaneIcon } from 'lumen-icons/paper-airplane';
-import { ApiClientService } from '../../core/api-client.service';
-import { AppEmptyState } from '../../shared/empty-state';
-import { AppErrorState } from '../../shared/error-state';
-import { formatDateTime, truncate } from '../../shared/format';
-import { AppStatusBadge } from '../../shared/status-badge';
+} from "@voltui/components";
+import { LmnPaperAirplaneIcon } from "lumen-icons/paper-airplane";
+import { ApiClientService } from "../../core/api-client.service";
+import { AppEmptyState } from "../../shared/empty-state";
+import { AppErrorState } from "../../shared/error-state";
+import { formatDateTime, truncate } from "../../shared/format";
+import { AppStatusBadge } from "../../shared/status-badge";
 
 const PAGE_SIZE = 20;
 
 @Component({
-  selector: 'app-emails-page',
+  selector: "app-emails-page",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
@@ -52,7 +52,9 @@ const PAGE_SIZE = 20;
       <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 class="text-2xl font-semibold tracking-tight">Emails</h1>
-          <p class="text-sm text-muted-foreground">Search and filter every email sent from this project.</p>
+          <p class="text-sm text-muted-foreground">
+            Search and filter every email sent from this project.
+          </p>
         </div>
         <a routerLink="/emails/new" [class]="sendButtonClass">
           <lmn-paper-airplane [size]="16" />
@@ -93,7 +95,9 @@ const PAGE_SIZE = 20;
           title="No emails match your filters"
           description="Try clearing the search or status filter, or send your first email."
         >
-          <volt-button variant="outline" size="sm" (click)="clearFilters()">Clear filters</volt-button>
+          <volt-button variant="outline" size="sm" (click)="clearFilters()"
+            >Clear filters</volt-button
+          >
         </app-empty-state>
       } @else {
         <div class="overflow-x-auto rounded-xl border border-border">
@@ -112,9 +116,11 @@ const PAGE_SIZE = 20;
             <volt-table-body>
               @for (email of emails(); track email.id) {
                 <volt-table-row class="hover:bg-muted/50">
-                  <volt-table-cell class="max-w-40 truncate">{{ email.to.join(', ') }}</volt-table-cell>
+                  <volt-table-cell class="max-w-40 truncate">{{
+                    email.to.join(", ")
+                  }}</volt-table-cell>
                   <volt-table-cell class="max-w-56 truncate">{{ email.subject }}</volt-table-cell>
-                  <volt-table-cell>{{ email.templateSlug ?? '—' }}</volt-table-cell>
+                  <volt-table-cell>{{ email.templateSlug ?? "—" }}</volt-table-cell>
                   <volt-table-cell><app-status-badge [status]="email.status" /></volt-table-cell>
                   <volt-table-cell class="whitespace-nowrap text-muted-foreground">{{
                     formatDateTime(email.createdAt)
@@ -123,7 +129,10 @@ const PAGE_SIZE = 20;
                     truncateId(email.providerMessageId)
                   }}</volt-table-cell>
                   <volt-table-cell>
-                    <a [routerLink]="['/emails', email.id]" class="text-sm font-medium text-primary hover:underline">
+                    <a
+                      [routerLink]="['/emails', email.id]"
+                      class="text-sm font-medium text-primary hover:underline"
+                    >
                       View
                     </a>
                   </volt-table-cell>
@@ -148,8 +157,8 @@ export default class EmailsPage {
   private readonly api = inject(ApiClientService);
 
   protected readonly statuses = EMAIL_STATUSES;
-  protected readonly searchTerm = signal('');
-  protected readonly statusFilter = signal<EmailStatus | ''>('');
+  protected readonly searchTerm = signal("");
+  protected readonly statusFilter = signal<EmailStatus | "">("");
   protected readonly page = signal(1);
 
   protected readonly loading = signal(true);
@@ -159,7 +168,7 @@ export default class EmailsPage {
   protected readonly totalPages = signal(1);
 
   protected readonly formatDateTime = formatDateTime;
-  protected readonly sendButtonClass = buttonVariants({ variant: 'solid' });
+  protected readonly sendButtonClass = buttonVariants({ variant: "solid" });
 
   constructor() {
     effect(() => {
@@ -184,19 +193,19 @@ export default class EmailsPage {
       this.total.set(result.pagination.total);
       this.totalPages.set(result.pagination.totalPages);
     } catch {
-      this.error.set('Could not load emails from the API.');
+      this.error.set("Could not load emails from the API.");
     } finally {
       this.loading.set(false);
     }
   }
 
   clearFilters(): void {
-    this.searchTerm.set('');
-    this.statusFilter.set('');
+    this.searchTerm.set("");
+    this.statusFilter.set("");
     this.page.set(1);
   }
 
   truncateId(id: string | null): string {
-    return id ? truncate(id, 18) : '—';
+    return id ? truncate(id, 18) : "—";
   }
 }

@@ -1,13 +1,13 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { VoltBadge, buttonVariants } from '@voltui/components';
-import { LmnArrowTopRightOnSquareIcon } from 'lumen-icons/arrow-top-right-on-square';
-import { LmnGithubIcon } from 'lumen-icons/github';
-import { AppThemeSwitcher } from './theme-switcher';
+import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { VoltBadge, buttonVariants } from "@voltui/components";
+import { LmnArrowTopRightOnSquareIcon } from "lumen-icons/arrow-top-right-on-square";
+import { LmnGithubIcon } from "lumen-icons/github";
+import { AppThemeSwitcher } from "./theme-switcher";
 
-const REPO_URL = 'https://github.com/Andersseen/andersend';
+const REPO_URL = "https://github.com/Andersseen/andersend";
 
 @Component({
-  selector: 'app-site-header',
+  selector: "app-site-header",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [VoltBadge, AppThemeSwitcher, LmnGithubIcon, LmnArrowTopRightOnSquareIcon],
   template: `
@@ -33,12 +33,7 @@ const REPO_URL = 'https://github.com/Andersseen/andersend';
 
         <div class="flex items-center gap-2">
           <app-theme-switcher />
-          <a
-            [href]="repoUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            [class]="sourceButtonClass"
-          >
+          <a [href]="repoUrl" target="_blank" rel="noopener noreferrer" [class]="sourceButtonClass">
             <lmn-github [size]="16" />
             <span class="hidden sm:inline">View source</span>
             <lmn-arrow-top-right-on-square [size]="14" class="hidden sm:inline" />
@@ -50,5 +45,5 @@ const REPO_URL = 'https://github.com/Andersseen/andersend';
 })
 export class AppSiteHeader {
   protected readonly repoUrl = REPO_URL;
-  protected readonly sourceButtonClass = buttonVariants({ variant: 'outline', size: 'sm' });
+  protected readonly sourceButtonClass = buttonVariants({ variant: "outline", size: "sm" });
 }

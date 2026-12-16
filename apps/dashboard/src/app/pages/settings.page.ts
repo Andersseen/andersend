@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import type { HealthResponse } from '@andersseen/contracts';
+import { ChangeDetectionStrategy, Component, inject, signal } from "@angular/core";
+import type { HealthResponse } from "@andersseen/contracts";
 import {
   VoltBadge,
   VoltCard,
@@ -8,19 +8,19 @@ import {
   VoltCardHeader,
   VoltCardTitle,
   VoltSkeleton,
-} from '@voltui/components';
-import { ApiClientService } from '../core/api-client.service';
-import { ThemeService, type ThemePreference } from '../core/theme.service';
-import { AppErrorState } from '../shared/error-state';
+} from "@voltui/components";
+import { ApiClientService } from "../core/api-client.service";
+import { ThemeService, type ThemePreference } from "../core/theme.service";
+import { AppErrorState } from "../shared/error-state";
 
 const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'system', label: 'System' },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "system", label: "System" },
 ];
 
 @Component({
-  selector: 'app-settings-page',
+  selector: "app-settings-page",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     VoltBadge,
@@ -36,7 +36,9 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
     <div class="flex flex-col gap-6">
       <div>
         <h1 class="text-2xl font-semibold tracking-tight">Settings</h1>
-        <p class="text-sm text-muted-foreground">Project configuration for this local environment.</p>
+        <p class="text-sm text-muted-foreground">
+          Project configuration for this local environment.
+        </p>
       </div>
 
       <volt-card>
@@ -80,7 +82,7 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
             <div class="flex items-center justify-between">
               <span class="text-muted-foreground">Active email provider</span>
               <volt-badge variant="secondary">{{
-                health.provider === 'cloudflare' ? 'Cloudflare Email Service' : 'Mock provider'
+                health.provider === "cloudflare" ? "Cloudflare Email Service" : "Mock provider"
               }}</volt-badge>
             </div>
             <div class="flex items-center justify-between">
@@ -96,7 +98,9 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
       <volt-card>
         <volt-card-header>
           <volt-card-title>Cloudflare resources</volt-card-title>
-          <volt-card-description>All resources run locally via Miniflare in this iteration.</volt-card-description>
+          <volt-card-description
+            >All resources run locally via Miniflare in this iteration.</volt-card-description
+          >
         </volt-card-header>
         <volt-card-content class="flex flex-col gap-3 text-sm">
           <div class="flex items-center justify-between">
@@ -161,7 +165,7 @@ export default class SettingsPage {
     try {
       this.health.set(await this.api.client.health.get());
     } catch {
-      this.error.set('Could not load environment information from the API.');
+      this.error.set("Could not load environment information from the API.");
     } finally {
       this.loading.set(false);
     }

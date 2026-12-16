@@ -1,11 +1,11 @@
-import { ChangeDetectionStrategy, Component, output } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
-import { MoveStaggerDirective, MoveEnterDirective } from 'angular-movement';
-import { AppNavIcon } from '../shared/nav-icon';
-import { NAV_ITEMS } from './nav-items';
+import { ChangeDetectionStrategy, Component, output } from "@angular/core";
+import { RouterLink, RouterLinkActive } from "@angular/router";
+import { MoveStaggerDirective, MoveEnterDirective } from "angular-movement";
+import { AppNavIcon } from "../shared/nav-icon";
+import { NAV_ITEMS } from "./nav-items";
 
 @Component({
-  selector: 'app-nav-list',
+  selector: "app-nav-list",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, RouterLinkActive, AppNavIcon, MoveStaggerDirective, MoveEnterDirective],
   template: `

@@ -1,0 +1,11 @@
+node_modules
+dist
+.turbo
+.angular
+.analog
+.wrangler
+pnpm-lock.yaml
+# Generated or tool-owned
+worker-configuration.d.ts
+.claude
+openspec/config.yaml

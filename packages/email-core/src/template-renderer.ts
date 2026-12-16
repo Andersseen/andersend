@@ -75,9 +75,7 @@ export function renderTemplate(
   const html = interpolate(template.html, variables, { escape: true });
   const text = interpolate(template.text, variables, { escape: false });
 
-  const missingVariables = [
-    ...new Set([...subject.missing, ...html.missing, ...text.missing]),
-  ];
+  const missingVariables = [...new Set([...subject.missing, ...html.missing, ...text.missing])];
 
   return {
     subject: subject.result,

@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import type { Template } from '@andersseen/contracts';
+import { ChangeDetectionStrategy, Component, inject, signal } from "@angular/core";
+import { RouterLink } from "@angular/router";
+import type { Template } from "@andersseen/contracts";
 import {
   VoltBadge,
   VoltCard,
@@ -9,14 +9,14 @@ import {
   VoltCardHeader,
   VoltCardTitle,
   VoltSkeleton,
-} from '@voltui/components';
-import { MoveEnterDirective, MoveStaggerDirective } from 'angular-movement';
-import { ApiClientService } from '../../core/api-client.service';
-import { AppEmptyState } from '../../shared/empty-state';
-import { AppErrorState } from '../../shared/error-state';
+} from "@voltui/components";
+import { MoveEnterDirective, MoveStaggerDirective } from "angular-movement";
+import { ApiClientService } from "../../core/api-client.service";
+import { AppEmptyState } from "../../shared/empty-state";
+import { AppErrorState } from "../../shared/error-state";
 
 @Component({
-  selector: 'app-templates-page',
+  selector: "app-templates-page",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
@@ -36,7 +36,9 @@ import { AppErrorState } from '../../shared/error-state';
     <div class="flex flex-col gap-6">
       <div>
         <h1 class="text-2xl font-semibold tracking-tight">Templates</h1>
-        <p class="text-sm text-muted-foreground">Manage the built-in transactional email templates.</p>
+        <p class="text-sm text-muted-foreground">
+          Manage the built-in transactional email templates.
+        </p>
       </div>
 
       @if (error()) {
@@ -62,7 +64,9 @@ import { AppErrorState } from '../../shared/error-state';
                     <volt-card-title>{{ template.name }}</volt-card-title>
                     <volt-badge variant="secondary">{{ template.slug }}</volt-badge>
                   </div>
-                  <volt-card-description class="truncate">{{ template.subject }}</volt-card-description>
+                  <volt-card-description class="truncate">{{
+                    template.subject
+                  }}</volt-card-description>
                 </volt-card-header>
                 <volt-card-content class="text-sm text-muted-foreground">
                   {{ variableSummary(template) }}
@@ -92,7 +96,7 @@ export default class TemplatesPage {
     try {
       this.templates.set(await this.api.client.templates.list());
     } catch {
-      this.error.set('Could not load templates from the API.');
+      this.error.set("Could not load templates from the API.");
     } finally {
       this.loading.set(false);
     }
@@ -100,6 +104,6 @@ export default class TemplatesPage {
 
   protected variableSummary(template: Template): string {
     const names = Object.keys(template.variables);
-    return names.length ? `Variables: ${names.join(', ')}` : 'No variables';
+    return names.length ? `Variables: ${names.join(", ")}` : "No variables";
   }
 }

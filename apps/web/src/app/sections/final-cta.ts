@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { buttonVariants } from '@voltui/components';
-import { MoveEnterDirective } from 'angular-movement';
-import { LmnGithubIcon } from 'lumen-icons/github';
+import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { buttonVariants } from "@voltui/components";
+import { MoveEnterDirective } from "angular-movement";
+import { LmnGithubIcon } from "lumen-icons/github";
 
-const REPO_URL = 'https://github.com/Andersseen/andersend';
+const REPO_URL = "https://github.com/Andersseen/andersend";
 
 const QUICKSTART = `git clone https://github.com/Andersseen/andersend.git
 cd andersend
@@ -12,7 +12,7 @@ pnpm setup:local   # migrate + seed the local D1 database
 pnpm dev           # API on :8787, dashboard on :5173`;
 
 @Component({
-  selector: 'app-final-cta',
+  selector: "app-final-cta",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MoveEnterDirective, LmnGithubIcon],
   template: `
@@ -22,8 +22,8 @@ pnpm dev           # API on :8787, dashboard on :5173`;
           <div>
             <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">Run it yourself.</h2>
             <p class="mt-4 max-w-md text-muted-foreground">
-              Everything runs locally with no Cloudflare account required — a mock email
-              provider, a seeded database, and a dashboard with a week of sample activity.
+              Everything runs locally with no Cloudflare account required — a mock email provider, a
+              seeded database, and a dashboard with a week of sample activity.
             </p>
             <div class="mt-6">
               <a [class]="ctaClass" [href]="repoUrl" target="_blank" rel="noopener noreferrer">
@@ -44,5 +44,5 @@ pnpm dev           # API on :8787, dashboard on :5173`;
 export class AppFinalCta {
   protected readonly repoUrl = REPO_URL;
   protected readonly quickstart = QUICKSTART;
-  protected readonly ctaClass = buttonVariants({ variant: 'solid' });
+  protected readonly ctaClass = buttonVariants({ variant: "solid" });
 }
