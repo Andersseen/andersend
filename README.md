@@ -246,6 +246,94 @@ const response = await fetch("https://api.mail.andersseen.dev/v1/emails", {
 API (e.g. the deployed dashboard) must be listed in `CORS_ORIGINS`; server-to-server callers don't
 need to be.
 
+### Use from a Cloudflare Worker
+
+`@andersseen/sdk` needs only `fetch` (no Node built-ins, no sockets), so it runs unchanged in a
+Worker. `client.send()` is the minimal "send one transactional email" call:
+
+```ts
+import {
+  createAndersendClient,
+  AndersendRateLimitError,
+  AndersendSendError,
+} from "@andersseen/sdk";
+
+export default {
+  async fetch(
+    request: Request,
+    env: { ANDERSEND_API_KEY: string },
+  ): Promise<Response> {
+    const mail = createAndersendClient({
+      apiKey: env.ANDERSEND_API_KEY, // wrangler secret, never a plain var
+      defaultFrom: "ForgeCMS <login@forge.example.com>",
+    });
+
+    try {
+      const { id } = await mail.send({
+        to: "user@example.com",
+        subject: "Your login code",
+        text: "Your code is 482913. It expires in 10 minutes.", // text is mandatory, html optional
+        idempotencyKey: crypto.randomUUID(), // makes retrying a transient failure safe
+      });
+      return Response.json({ id });
+    } catch (error) {
+      if (error instanceof AndersendRateLimitError)
+        return new Response("Slow down", { status: 429 });
+      if (error instanceof AndersendSendError && error.retryable)
+        return new Response("Try again", { status: 503 });
+      throw error;
+    }
+  },
+};
+```
+
+Consumers that don't want to import the library can depend on this structural type; the client
+satisfies it:
+
+```ts
+interface EmailSender {
+  send(message: {
+    to: string;
+    subject: string;
+    text: string;
+    html?: string;
+  }): Promise<{ id: string }>;
+}
+```
+
+`send()` resolves with `{ id }` once the API has **accepted and queued** the message (status
+`queued`); delivery to the provider happens afterwards, so a provider rejection shows up as status
+`failed` on `GET /v1/emails/:id`, not as a thrown error.
+
+**Errors** all extend `AndersendSendError` (itself an `AndersendApiError`) with `kind`, `retryable`,
+`status` (`0` when there was no HTTP response) and `requestId`:
+
+| Class                        | `kind`          | When                                                                | Retry? |
+| ---------------------------- | --------------- | ------------------------------------------------------------------- | ------ |
+| `AndersendInvalidInputError` | `invalid_input` | Bad address/subject/text, or API 400/409/422 (`fields` lists names) | No     |
+| `AndersendAuthError`         | `auth_config`   | 401/403 (bad or revoked key), 404 (wrong `baseUrl`)                 | No     |
+| `AndersendRateLimitError`    | `rate_limit`    | 429 (`retryAfterSeconds` from `Retry-After`)                        | Yes    |
+| `AndersendProviderError`     | `provider`      | 5xx, 408, network failure, unreadable response                      | Mostly |
+
+Error messages are fixed strings: they never contain the API key, recipients, subject or body, and
+the SDK never logs anything and never retries by itself. Don't log the `text` you pass in either —
+for login codes, treat it as a secret. Note the API stores each email's body in D1 (visible in the
+dashboard and `GET /v1/emails/:id`) like any other message.
+
+**Sender domain (SPF / DKIM / DMARC).** Mail is only deliverable from a domain onboarded to
+Cloudflare Email Sending (`npx wrangler email sending enable <domain>`, or the dashboard). That step
+adds the SPF and DKIM records Cloudflare generates for the domain; copy them as shown rather than
+writing them by hand. Add a DMARC record yourself, e.g. `_dmarc.<domain>` TXT
+`v=DMARC1; p=quarantine; rua=mailto:dmarc-reports@<domain>` (start with `p=none` while checking
+reports if you also send mail from that domain elsewhere). Use a recognisable sender name, always
+send the plain-text part, and send only to real addresses while testing.
+
+What `send()` validates: `to` is exactly one plain address (no lists, no display name), `subject` is
+non-empty with no line breaks (header injection), `text` is non-blank, bodies are at most 500 000
+characters, `from`/`replyTo` are well-formed addresses without control characters. What it does
+**not** check: that DNS is configured or that the `from` domain is onboarded — the provider decides
+that later, and a failure surfaces as status `failed` on the email.
+
 ## Package compatibility notes
 
 - Angular is pinned to `^21.2.0` across the dashboard because Volt UI, Quartz Headless, Angular

@@ -8,7 +8,11 @@ export interface AndersendClientOptions {
   baseUrl?: string;
   /** Override for testing; defaults to the global `fetch`. */
   fetch?: typeof fetch;
+  /** Sender used by `client.send()` when a message has no `from`. */
+  defaultFrom?: string;
 }
+
+export const DEFAULT_BASE_URL = "https://api.mail.andersseen.dev";
 
 export interface HttpClient {
   request<T>(
@@ -23,7 +27,7 @@ interface ErrorResponseBody {
 }
 
 export function createHttpClient(options: AndersendClientOptions): HttpClient {
-  const baseUrl = options.baseUrl ?? "https://api.mail.andersseen.dev";
+  const baseUrl = options.baseUrl ?? DEFAULT_BASE_URL;
   const fetchImpl = options.fetch ?? fetch;
 
   return {
