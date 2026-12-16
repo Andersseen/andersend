@@ -5,7 +5,7 @@ changes it. This is the "what's true today" doc; `ROADMAP.md` is "where we're he
 `context.md` is "why we built it this way." Don't let this file go stale — a wrong STATE.md is worse
 than none, since the next session will trust it.
 
-**Last updated:** 2026-11-20
+**Last updated:** 2026-12-16
 
 ## Current phase
 
@@ -28,6 +28,10 @@ started.** See `ROADMAP.md` Phase 1 for the remaining steps.
   `pnpm dlx @fission-ai/openspec@1.7.0` — not installed as a dependency), `ROADMAP.md`, this file.
 
 ## In flight / not yet committed
+
+- `feat/sdk-send-api` (PR #6, OpenSpec change `sdk-send-api`): `client.send()`, the `EmailSender`
+  type and typed send errors in `@andersseen/sdk`, for ForgeCMS login codes. The SDK is still
+  `private` / unpublished; distribution is an open question.
 
 - `feat/api-deployment`: the `api-production-deployment` OpenSpec change (proposal, specs, design,
   tasks under `openspec/changes/`) and its implementation. To archive once merged and deployed.
