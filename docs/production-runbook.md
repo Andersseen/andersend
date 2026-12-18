@@ -206,11 +206,95 @@ Persistence failure after provider acceptance logs `persistence_failed` with `pr
 - DNS: never delete/replace SPF/DKIM/DMARC to "roll back"; remove only records you added, one at a
   time.
 
-## Known remaining risks (next security increment)
+## Security & sensitive data
 
-Full email bodies (including verification codes) are stored in D1 and readable via
-`GET /v1/emails/:id` with any key of the same project; no retention policy; no per-key scopes; no
-rate limiting; no delivery/bounce webhooks (`sent` is the ceiling, so `delivery_unknown` needs a
-human); exactly-once delivery is impossible with this provider (no idempotency); recovery depends on
-the Cron Trigger being deployed; Cloudflare Queues without a DLQ drop a message after `max_retries`
-(recovered from state, but not archived).
+### Permissions matrix
+
+Every `/v1` route declares a scope; a key without it gets `403 forbidden` (typed envelope), an
+unknown or missing key stays `401`. Scopes are stored per key (`api_keys.scopes`) and never taken
+from the request.
+
+| Endpoint                            | Scope             | `sender` | `reader` | `admin` |
+| ----------------------------------- | ----------------- | :------: | :------: | :-----: |
+| `POST /v1/emails`                   | `emails:send`     |   yes    |    -     |   yes   |
+| `GET /v1/emails/:id/status`         | `emails:status`   |   yes    |   yes    |   yes   |
+| `GET /v1/emails`, `/:id`, `/events` | `emails:read`     |    -     |   yes    |   yes   |
+| `GET /v1/emails/:id/content`        | `emails:content`  |    -     |    -     |   yes   |
+| `GET /v1/templates`                 | `templates:read`  |    -     |   yes    |   yes   |
+| `POST/PUT/DELETE /v1/templates`     | `templates:write` |    -     |    -     |   yes   |
+| `GET /v1/api-keys`                  | `api-keys:read`   |    -     |    -     |   yes   |
+| `GET /v1/stats`                     | `stats:read`      |    -     |   yes    |   yes   |
+| `/v1/dev/*` (non-production only)   | `dev:reset`       |    -     |    -     |    -    |
+
+`sender` is the default for new keys. Sensitive messages' content is **never** returned by any
+scope. Idempotent replay of `POST /v1/emails` works with `emails:send` alone.
+
+### Key configuration for consumers
+
+- Portfolio / FalcoTech contact form and Estética PM / ForgeCMS: **`sender`** keys.
+- Owner/operator key (`falcotech` today): upgrade explicitly, never implicitly.
+
+```bash
+pnpm api-key:create --name portfolio --preset sender --remote   # prints the key once
+pnpm api-key:scopes list --remote                                # scopes per key
+pnpm api-key:scopes set --name falcotech --preset admin --remote # dry run
+pnpm api-key:scopes set --name falcotech --preset admin --remote --apply
+```
+
+### Sensitive messages (auth codes, recovery links)
+
+```ts
+await client.send({
+  to: "user@example.com",
+  from: "auth@andersseen.dev",
+  subject: "Your sign-in code",
+  html: `<p>Your code is <b>${code}</b></p>`,
+  sensitive: true, // default expiry 900 s
+  expiresInSeconds: 600, // optional; sensitive max 86400, others 30–604800
+});
+```
+
+Behavior: the subject is not searchable and is shown as "Sensitive message"; template variables are
+not stored; the body is erased in the same transaction that settles the email (`sent`, `failed`,
+`delivery_unknown`, `expired`, retries exhausted), leaving status, timestamps and event metadata.
+The deadline is checked at claim, immediately before the provider call, before retry scheduling,
+during dispatcher recovery/reconciliation and in operator resend. An expired message is never sent:
+`failed` + `message_expired` (a never-started claim) or it stays `delivery_unknown` if a provider
+call may already have started. A sensitive or purged message can not be resent by `queue:recovery`.
+There is no auto-detection of sensitive content.
+
+### Retention
+
+| Variable                   | Default                | Meaning                                               |
+| -------------------------- | ---------------------- | ----------------------------------------------------- |
+| `RETENTION_MODE`           | `report` outside local | `enforce` deletes; anything else only reports         |
+| `RETENTION_CONTENT_DAYS`   | `30`                   | settled email body/variables purged after N days      |
+| `RETENTION_RECIPIENT_DAYS` | `90`                   | recipient columns cleared after N days (`0` disables) |
+
+Runs in the existing 1-minute scheduled handler, bounded to 50 rows per category per run, using
+partial indexes; records and lifecycle metadata are kept (full-record deletion is not automated).
+Production ships `report`. Cloudflare D1 backups / Time Travel are not erased by this.
+Preview without deleting: `pnpm queue:recovery retention --project <slug> --remote`.
+
+### Rollout (owner-gated; nothing here has been executed)
+
+1. Review the PR, merge.
+2. Apply migration **before** deploying the Worker: `pnpm --filter @andersseen/api exec wrangler d1
+migrations apply andersend-db --remote --env production` (0007 first if not yet applied).
+   Existing keys become `sender`; the `falcotech` key then needs `api-key:scopes set ... --apply`
+   if it must read/inspect.
+3. Deploy (manual workflow or `pnpm deploy:api`); check `/health` shows `readiness`.
+4. Run `pnpm email:smoke --allow-production-send` with a **sender** key (it only uses `/status`).
+5. Watch retention report counts, then set `RETENTION_MODE=enforce` in `wrangler.jsonc` and deploy.
+
+Rollback: redeploy the previous Worker version; migration 0008 columns are additive and ignored by
+old code (old code would, however, not enforce scopes).
+
+## Known remaining risks
+
+Queued/processing sensitive content is plaintext in D1 and the Worker until it settles (no
+application-level encryption); D1 backups/Time Travel are not erased; no rate limiting; no
+delivery/bounce webhooks (`sent` is the ceiling, so `delivery_unknown` needs a human); exactly-once
+delivery is impossible with this provider; recovery depends on the Cron Trigger being deployed;
+Cloudflare Queues without a DLQ drop a message after `max_retries` (recovered from state); the
+legacy backlog is only purged once `RETENTION_MODE=enforce`; keys are managed by CLI only.

@@ -235,3 +235,26 @@ the exact commands):
   not pointed at it yet — that needs a dashboard login so no key ships in a static bundle.
 - Everything else — contracts, the queue-processing logic, the provider abstraction, the schema —
   was already production-shaped; deployment was a configuration change, not a rewrite.
+
+## Authorization, sensitive data and retention (`security-sensitive-data`)
+
+- **Scopes**: `api_keys.scopes` (JSON, migration 0008) is parsed fail-closed
+  (`packages/contracts/src/scopes.ts`: NULL → sender preset, corrupt → none, unknown dropped).
+  `authMiddleware` puts `{projectId, keyId, scopes}` on the context; each route is wrapped by
+  `requireScope()` (`apps/api/src/middleware/authorize.ts`) and a test fails if a route lacks a guard.
+  Project and scopes never come from the request.
+- **Read contracts**: list/detail return metadata only (`contentState: stored | sensitive | purged`,
+  `expiresAt`); `/status` is a minimal projection; `/content` is the only body path and filters
+  sensitive/purged rows in SQL. Event payloads pass an allow-list.
+- **Expiry**: `emails.expires_at` is enforced by the guarded claim, the guarded send marker (SQL),
+  retry scheduling, the `expireDueEmails` maintenance step, stale-claim reconciliation, re-dispatch
+  exclusion and the operator resend guard. Clocks are injectable.
+- **Erase on settle**: the settling D1 batch also nulls body/variables for sensitive emails and
+  records a `content_purged` event, so there is no window where a settled sensitive message keeps
+  content.
+- **Retention**: `packages/database/src/repositories/retention.ts`, run at the end of the scheduled
+  handler after reconcile → expire → redispatch → dispatch; guarded `[event INSERT…SELECT, UPDATE]`
+  batches over partial indexes (`idx_emails_content_retention`, `idx_emails_recipient_retention`,
+  `idx_emails_sensitive_stored`, `idx_emails_expiring`).
+- **Errors/logs**: the global handler logs only error name/code; validation failures return only
+  path/code/message; malformed JSON is a 4xx, not a 500.
