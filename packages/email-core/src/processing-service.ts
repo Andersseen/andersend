@@ -1,17 +1,15 @@
-import type { EmailStatus } from "@andersseen/contracts";
 import { EmailProviderError } from "./errors";
 import type { EmailProvider } from "./provider";
 
 export interface EmailJob {
   emailId: string;
   projectId: string;
-  /** Request ID of the HTTP call that queued the email, for log correlation. Optional: older queued messages lack it. */
+  /** Request ID of the HTTP call that accepted the email, for log correlation. Optional: older messages lack it. */
   requestId?: string;
 }
 
 export interface EmailRecordForProcessing {
   id: string;
-  status: EmailStatus;
   from: string;
   to: string[];
   cc: string[];
@@ -20,102 +18,251 @@ export interface EmailRecordForProcessing {
   subject: string;
   html: string | null;
   text: string | null;
+  /** Provider calls already started for this email before the current claim. */
+  sendAttempts: number;
 }
 
+/** Proof of ownership of one processing attempt. Every write after the claim must present it. */
+export interface ProcessingClaim {
+  emailId: string;
+  token: string;
+}
+
+export type ClaimResult =
+  | { kind: "claimed"; email: EmailRecordForProcessing }
+  | {
+      kind: "skipped";
+      reason: "missing" | "terminal" | "in_progress" | "not_due" | "claims_exhausted";
+      status?: string;
+    };
+
 /**
- * Persistence port the processing service depends on. `apps/api` implements
- * this against `@andersseen/database`, keeping email-core provider- and
- * storage-independent.
+ * Persistence port. `apps/api` implements it on D1; email-core stays storage-independent.
+ *
+ * Contract for implementors: `claim` is atomic (of N concurrent callers at most one gets
+ * `claimed`), and every other method is a conditional write that applies ONLY IF the claim token
+ * is still the current owner, returning `false` (not throwing) when it is not. Status change and
+ * lifecycle event must commit together.
  */
 export interface EmailProcessingStore {
-  getEmail(emailId: string): Promise<EmailRecordForProcessing | null>;
-  markProcessing(emailId: string): Promise<void>;
-  markSucceeded(
-    emailId: string,
+  claim(job: EmailJob, token: string): Promise<ClaimResult>;
+  /** Durable "provider call is about to start" marker. `false` => do NOT send. */
+  markSendStarted(claim: ProcessingClaim): Promise<boolean>;
+  completeAccepted(
+    claim: ProcessingClaim,
     result: { status: "sent" | "delivered"; providerMessageId: string },
-  ): Promise<void>;
-  markFailed(emailId: string, error: { code: string; message: string }): Promise<void>;
-  recordEvent(emailId: string, type: EmailStatus, payload?: Record<string, unknown>): Promise<void>;
+  ): Promise<boolean>;
+  completeRejected(
+    claim: ProcessingClaim,
+    error: { code: string; message: string },
+  ): Promise<boolean>;
+  scheduleRetry(
+    claim: ProcessingClaim,
+    retry: { code: string; attempt: number; retryAt: Date },
+  ): Promise<boolean>;
+  completeUnknown(claim: ProcessingClaim, reason: { code: string }): Promise<boolean>;
+}
+
+export interface RetryPolicy {
+  /** Total provider calls allowed per email, including the first. */
+  maxSendAttempts: number;
+  baseDelayMs: number;
+  maxDelayMs: number;
+}
+
+export const DEFAULT_RETRY_POLICY: RetryPolicy = {
+  maxSendAttempts: 3,
+  baseDelayMs: 30_000,
+  maxDelayMs: 15 * 60_000,
+};
+
+export function retryDelayMs(policy: RetryPolicy, attempt: number): number {
+  return Math.min(policy.maxDelayMs, policy.baseDelayMs * 2 ** (attempt - 1));
 }
 
 export interface ProcessEmailJobOptions {
   provider: EmailProvider;
   store: EmailProcessingStore;
-  /** `delivered` for the mock provider (spec: mock mode marks emails delivered directly), `sent` for real providers pending an async delivery webhook. */
+  /** `delivered` for the mock provider (mock mode marks emails delivered directly), `sent` for real providers pending an async delivery webhook. */
   successStatus: "sent" | "delivered";
+  retry?: RetryPolicy;
+  /** Provider calls slower than this are treated as an UNKNOWN outcome (they are not cancelled). */
+  providerTimeoutMs?: number;
+  /** Bounded immediate re-attempts of the outcome write after the provider call returned. */
+  persistAttempts?: number;
+  now?: () => Date;
+  newToken?: () => string;
 }
 
 export type ProcessEmailJobOutcome =
   | { outcome: "skipped_missing" }
-  | { outcome: "skipped_already_processed"; status: EmailStatus }
+  | { outcome: "skipped_already_processed"; status: string }
+  | { outcome: "skipped_in_progress" }
+  | { outcome: "skipped_not_due" }
+  | { outcome: "claims_exhausted" }
+  /** The claim was lost (lease reconciled) before the provider was called: nothing was sent. */
+  | { outcome: "lost_claim_before_send" }
   | { outcome: "succeeded"; status: "sent" | "delivered"; providerMessageId: string }
-  | { outcome: "failed"; code: string; message: string };
+  | { outcome: "failed"; code: string; message: string }
+  | { outcome: "retry_scheduled"; code: string; attempt: number; retryAt: Date }
+  | { outcome: "delivery_unknown"; code: string }
+  /** The provider call finished but a newer owner/reconciler already changed the email. */
+  | { outcome: "stale_claim"; providerOutcome: "accepted" | "rejected" | "unknown" }
+  /**
+   * The provider outcome could not be written (storage failure). The email keeps its claim; the
+   * reconciler will mark it `delivery_unknown` once the lease expires. NEVER reinterpreted as a
+   * provider failure and NEVER resent.
+   */
+  | {
+      outcome: "persistence_failed";
+      providerOutcome: "accepted" | "rejected" | "unknown";
+      providerMessageId?: string;
+    };
+
+class ProviderTimeoutError extends Error {}
+
+async function callProvider(
+  provider: EmailProvider,
+  email: EmailRecordForProcessing,
+  timeoutMs: number | undefined,
+) {
+  const call = provider.send({
+    from: email.from,
+    to: email.to,
+    cc: email.cc,
+    bcc: email.bcc,
+    replyTo: email.replyTo,
+    subject: email.subject,
+    html: email.html ?? "",
+    text: email.text ?? "",
+  });
+  if (!timeoutMs) return call;
+  call.catch(() => undefined); // a late rejection after the timeout must not become unhandled
+  let cancel: () => void = () => undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    const handle = setTimeout(() => reject(new ProviderTimeoutError()), timeoutMs);
+    cancel = () => clearTimeout(handle);
+  });
+  try {
+    return await Promise.race([call, timeout]);
+  } finally {
+    cancel();
+  }
+}
 
 /**
- * Loads the email, applies the provider, and records status transitions +
- * events. Safe to call multiple times for the same job: anything not in
- * `queued` status is left untouched, so redelivered queue messages are a
- * no-op rather than a duplicate send.
+ * Claims the email, performs AT MOST ONE provider call, and records the outcome.
+ *
+ * Guarantees (see openspec/changes/queue-reliability):
+ *  - only the holder of an atomic claim may send; duplicate/concurrent deliveries no-op;
+ *  - "send started" is persisted before the provider is called;
+ *  - provider execution and outcome persistence are separate steps: a storage failure after a
+ *    successful provider call is never turned into a provider rejection;
+ *  - only provider errors classified `retryable` are retried automatically (bounded, backed off);
+ *    `unknown` outcomes end in `delivery_unknown` and are never resent automatically.
  */
 export async function processEmailJob(
   job: EmailJob,
   options: ProcessEmailJobOptions,
 ): Promise<ProcessEmailJobOutcome> {
-  const email = await options.store.getEmail(job.emailId);
-  if (!email) {
-    return { outcome: "skipped_missing" };
-  }
-  if (email.status !== "queued") {
-    return { outcome: "skipped_already_processed", status: email.status };
+  const { store } = options;
+  const now = options.now ?? (() => new Date());
+  const policy = options.retry ?? DEFAULT_RETRY_POLICY;
+  const persistAttempts = Math.max(1, options.persistAttempts ?? 3);
+  const token = (options.newToken ?? (() => crypto.randomUUID()))();
+
+  const claimed = await store.claim(job, token);
+  if (claimed.kind === "skipped") {
+    switch (claimed.reason) {
+      case "missing":
+        return { outcome: "skipped_missing" };
+      case "terminal":
+        return { outcome: "skipped_already_processed", status: claimed.status ?? "unknown" };
+      case "in_progress":
+        return { outcome: "skipped_in_progress" };
+      case "not_due":
+        return { outcome: "skipped_not_due" };
+      case "claims_exhausted":
+        return { outcome: "claims_exhausted" };
+    }
   }
 
-  await options.store.markProcessing(email.id);
-  await options.store.recordEvent(email.id, "processing");
+  const { email } = claimed;
+  const claim: ProcessingClaim = { emailId: email.id, token };
 
+  // Any exception up to here happened BEFORE a send was started: safe for the queue to retry.
+  if (!(await store.markSendStarted(claim))) {
+    return { outcome: "lost_claim_before_send" };
+  }
+
+  /** Bounded re-attempts of one outcome write; resolves `null` when storage keeps failing. */
+  async function persist(write: () => Promise<boolean>): Promise<boolean | null> {
+    for (let attempt = 1; attempt <= persistAttempts; attempt++) {
+      try {
+        return await write();
+      } catch {
+        // Retry the write only. The provider is never called again from here.
+      }
+    }
+    return null;
+  }
+
+  let providerError: EmailProviderError | null = null;
+  let providerMessageId: string | null = null;
   try {
-    const result = await options.provider.send({
-      from: email.from,
-      to: email.to,
-      cc: email.cc,
-      bcc: email.bcc,
-      replyTo: email.replyTo,
-      subject: email.subject,
-      html: email.html ?? "",
-      text: email.text ?? "",
-    });
-
-    await options.store.markSucceeded(email.id, {
-      status: options.successStatus,
-      providerMessageId: result.providerMessageId,
-    });
-    await options.store.recordEvent(email.id, options.successStatus, {
-      providerMessageId: result.providerMessageId,
-    });
-
-    return {
-      outcome: "succeeded",
-      status: options.successStatus,
-      providerMessageId: result.providerMessageId,
-    };
+    providerMessageId = (await callProvider(options.provider, email, options.providerTimeoutMs))
+      .providerMessageId;
   } catch (error) {
-    const providerError =
+    providerError =
       error instanceof EmailProviderError
         ? error
         : new EmailProviderError(
-            "unknown_provider_error",
+            error instanceof ProviderTimeoutError ? "provider_timeout" : "unknown_provider_error",
             // Raw messages from unknown exceptions can contain recipients or internals.
             "Unexpected provider error",
+            "unknown",
           );
-
-    await options.store.markFailed(email.id, {
-      code: providerError.code,
-      message: providerError.message,
-    });
-    await options.store.recordEvent(email.id, "failed", {
-      code: providerError.code,
-      message: providerError.message,
-    });
-
-    return { outcome: "failed", code: providerError.code, message: providerError.message };
   }
+
+  if (providerMessageId !== null) {
+    const result = { status: options.successStatus, providerMessageId } as const;
+    const applied = await persist(() => store.completeAccepted(claim, result));
+    if (applied === null) {
+      return { outcome: "persistence_failed", providerOutcome: "accepted", providerMessageId };
+    }
+    if (!applied) return { outcome: "stale_claim", providerOutcome: "accepted" };
+    return { outcome: "succeeded", ...result };
+  }
+
+  const error = providerError!;
+  if (error.classification === "unknown") {
+    const applied = await persist(() => store.completeUnknown(claim, { code: error.code }));
+    if (applied === null) return { outcome: "persistence_failed", providerOutcome: "unknown" };
+    if (!applied) return { outcome: "stale_claim", providerOutcome: "unknown" };
+    return { outcome: "delivery_unknown", code: error.code };
+  }
+
+  const attempt = email.sendAttempts + 1;
+  if (error.classification === "retryable" && attempt < policy.maxSendAttempts) {
+    const retryAt = new Date(now().getTime() + retryDelayMs(policy, attempt));
+    const applied = await persist(() =>
+      store.scheduleRetry(claim, { code: error.code, attempt, retryAt }),
+    );
+    if (applied === null) return { outcome: "persistence_failed", providerOutcome: "rejected" };
+    if (!applied) return { outcome: "stale_claim", providerOutcome: "rejected" };
+    return { outcome: "retry_scheduled", code: error.code, attempt, retryAt };
+  }
+
+  // permanent, configuration, or retries exhausted: the provider did not accept the message.
+  const failure = {
+    code: error.code,
+    message:
+      error.classification === "retryable"
+        ? `${error.message} (gave up after ${attempt} attempts)`
+        : error.message,
+  };
+  const applied = await persist(() => store.completeRejected(claim, failure));
+  if (applied === null) return { outcome: "persistence_failed", providerOutcome: "rejected" };
+  if (!applied) return { outcome: "stale_claim", providerOutcome: "rejected" };
+  return { outcome: "failed", ...failure };
 }

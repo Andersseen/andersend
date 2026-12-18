@@ -21,6 +21,8 @@ export const EXIT = {
   providerFailed: 4,
   timeout: 5,
   unexpected: 6,
+  /** The provider outcome is uncertain: nothing was resent; resolve it with queue:recovery. */
+  deliveryUnknown: 7,
 } as const;
 
 export interface SmokeConfig {
@@ -240,7 +242,7 @@ export async function runSmoke(config: SmokeConfig, deps: SmokeDeps): Promise<nu
         say(`     status: ${lastStatus} -> ${email.data.status}`);
         lastStatus = email.data.status;
       }
-      if (["sent", "delivered", "failed"].includes(email.data.status)) {
+      if (["sent", "delivered", "failed", "delivery_unknown"].includes(email.data.status)) {
         finalStatus = email.data.status;
         providerMessageId = email.data.providerMessageId;
         errorCode = email.data.errorCode;
@@ -273,6 +275,12 @@ export async function runSmoke(config: SmokeConfig, deps: SmokeDeps): Promise<nu
   }
 
   await reportEvents();
+  if (finalStatus === "delivery_unknown") {
+    say(
+      `UNKNOWN: email ${emailId} reached delivery_unknown: the provider outcome could not be confirmed. Nothing was re-sent. Check the inbox for ${correlationId} and resolve with pnpm queue:recovery.`,
+    );
+    return EXIT.deliveryUnknown;
+  }
   if (finalStatus === "failed") {
     say(`FAIL provider: email ${emailId} failed with code ${errorCode ?? "unknown"}.`);
     return EXIT.providerFailed;

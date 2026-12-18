@@ -15,7 +15,8 @@
     "db:migrate:remote": "wrangler d1 migrations apply andersend-db --env production --remote",
     "db:seed:local": "tsx scripts/seed-local.ts",
     "api-key:create": "tsx scripts/create-api-key.ts",
-    "email:smoke": "tsx scripts/email-smoke.ts"
+    "email:smoke": "tsx scripts/email-smoke.ts",
+    "queue:recovery": "tsx scripts/queue-recovery.ts"
   },
   "dependencies": {
     "@andersseen/contracts": "workspace:*",

@@ -29,24 +29,29 @@ export interface InsertEmailParams {
   variables?: Record<string, unknown> | null;
   html: string | null;
   text: string | null;
+  /** Correlation id of the accepting HTTP request. */
+  requestId?: string | null;
+  /** Keyed fingerprint of the logical request (see apps/api `lib/idempotency.ts`). */
+  requestFingerprint?: string | null;
 }
 
-export async function insertEmail(
-  db: D1Database,
-  params: InsertEmailParams,
-): Promise<EmailResponse> {
+/** Builds the INSERT and the matching API response without executing anything. */
+export function buildInsertEmail(params: InsertEmailParams): {
+  id: string;
+  now: string;
+  statement: { sql: string; params: unknown[] };
+  email: EmailResponse;
+} {
   const id = params.id ?? createId("email");
   const now = new Date().toISOString();
 
-  await db
-    .prepare(
-      `INSERT INTO emails (
+  const statement = {
+    sql: `INSERT INTO emails (
          id, project_id, idempotency_key, from_address, to_addresses, cc_addresses,
          bcc_addresses, reply_to, subject, template_id, variables, html, text,
-         status, queued_at, created_at, updated_at
-       ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 'queued', ?14, ?14, ?14)`,
-    )
-    .bind(
+         status, queued_at, created_at, updated_at, request_id, request_fingerprint
+       ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 'queued', ?14, ?14, ?14, ?15, ?16)`,
+    params: [
       id,
       params.projectId,
       params.idempotencyKey ?? null,
@@ -61,10 +66,12 @@ export async function insertEmail(
       params.html,
       params.text,
       now,
-    )
-    .run();
+      params.requestId ?? null,
+      params.requestFingerprint ?? null,
+    ],
+  };
 
-  return {
+  const email: EmailResponse = {
     id,
     projectId: params.projectId,
     providerMessageId: null,
@@ -90,6 +97,20 @@ export async function insertEmail(
     createdAt: now,
     updatedAt: now,
   };
+
+  return { id, now, statement, email };
+}
+
+export async function insertEmail(
+  db: D1Database,
+  params: InsertEmailParams,
+): Promise<EmailResponse> {
+  const { statement, email } = buildInsertEmail(params);
+  await db
+    .prepare(statement.sql)
+    .bind(...statement.params)
+    .run();
+  return email;
 }
 
 export async function getEmailById(

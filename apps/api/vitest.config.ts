@@ -18,6 +18,8 @@ export default defineConfig(async () => {
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
         miniflare: {
+          // Second, empty D1 used by migration-upgrade.test.ts to replay the 0001-0006 schema.
+          d1Databases: ["LEGACY_DB"],
           bindings: {
             TEST_MIGRATIONS: migrations,
             // Local dev key, injected here rather than via committed `vars` —

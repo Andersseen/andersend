@@ -83,6 +83,20 @@ import { AppStatusBadge } from "../../shared/status-badge";
           </div>
         }
 
+        @if (email.status === "delivery_unknown") {
+          <div
+            class="rounded-lg border border-warning/30 bg-warning/5 p-4 text-sm text-warning"
+            role="status"
+          >
+            <p class="font-medium">Delivery outcome unknown</p>
+            <p>
+              The provider call started but its result could not be confirmed. The message may or
+              may not have been sent; Andersend will not resend it automatically. An operator can
+              resolve it with <code>pnpm queue:recovery</code>.
+            </p>
+          </div>
+        }
+
         <div class="grid gap-4 lg:grid-cols-3">
           <volt-card class="lg:col-span-2">
             <volt-card-header>
@@ -173,13 +187,19 @@ import { AppStatusBadge } from "../../shared/status-badge";
                       @case ("failed") {
                         <lmn-x-circle [size]="16" />
                       }
+                      @case ("retry_scheduled") {
+                        <lmn-arrow-path [size]="16" />
+                      }
+                      @case ("delivery_unknown") {
+                        <lmn-clock [size]="16" />
+                      }
                       @default {
                         <lmn-check-circle [size]="16" />
                       }
                     }
                   </span>
                   <div>
-                    <p class="text-sm font-medium capitalize">{{ event.type }}</p>
+                    <p class="text-sm font-medium capitalize">{{ eventLabel(event.type) }}</p>
                     <p class="text-xs text-muted-foreground">
                       {{ formatDateTime(event.createdAt) }}
                     </p>
@@ -235,9 +255,16 @@ export default class EmailDetailsPage {
     }
   }
 
+  protected eventLabel(type: EmailEvent["type"]): string {
+    return type.replace(/_/g, " ");
+  }
+
   protected eventIconClass(type: EmailEvent["type"]): string {
     if (type === "failed") return "text-destructive";
-    if (type === "queued" || type === "processing") return "text-muted-foreground";
+    if (type === "delivery_unknown") return "text-warning";
+    if (type === "queued" || type === "processing" || type === "retry_scheduled") {
+      return "text-muted-foreground";
+    }
     return "text-success";
   }
 }

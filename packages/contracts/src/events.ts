@@ -1,6 +1,14 @@
 import { z } from "zod";
 
-export const EMAIL_EVENT_TYPES = ["queued", "processing", "sent", "delivered", "failed"] as const;
+export const EMAIL_EVENT_TYPES = [
+  "queued",
+  "processing",
+  "sent",
+  "delivered",
+  "failed",
+  "retry_scheduled",
+  "delivery_unknown",
+] as const;
 
 export const emailEventTypeSchema = z.enum(EMAIL_EVENT_TYPES);
 

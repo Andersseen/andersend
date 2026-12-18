@@ -41,6 +41,9 @@
       },
     ],
   },
+  // Cron Trigger: the dispatcher/recovery pass (outbox drain, stale-claim reconciliation,
+  // re-publication of lost queued emails). Required for recovery; see docs/production-runbook.md.
+  "triggers": { "crons": ["* * * * *"] },
   // Prepared for the Cloudflare Email Service adapter (see
   // packages/email-core/src/providers/cloudflare-provider.ts). Not used
   // locally: EMAIL_PROVIDER=mock is the local default and requires no real
@@ -64,6 +67,7 @@
         "CORS_ORIGINS": "",
       },
       "routes": [{ "pattern": "api.mail.andersseen.dev", "custom_domain": true }],
+      "triggers": { "crons": ["* * * * *"] },
       "d1_databases": [
         {
           "binding": "DB",

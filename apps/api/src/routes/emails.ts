@@ -1,25 +1,54 @@
 import {
   buildPaginationMeta,
   emailListQuerySchema,
+  isValidIdempotencyKey,
   sendEmailRequestSchema,
 } from "@andersseen/contracts";
 import {
-  getEmailByIdempotencyKey,
+  acceptEmail,
+  findIdempotentEmail,
   getEmailById,
   getTemplateBySlug,
-  insertEmail,
-  insertEmailEvent,
   listEmailEvents,
   listEmails,
 } from "@andersseen/database";
-import { renderTemplate, type EmailJob } from "@andersseen/email-core";
+import { renderTemplate } from "@andersseen/email-core";
 import { Hono } from "hono";
+import { dispatchAccepted } from "../lib/dispatcher";
 import { AppError } from "../lib/errors";
+import {
+  canonicalizeRequest,
+  fingerprintRequest,
+  fingerprintsEqual,
+  resolveFingerprintKey,
+} from "../lib/idempotency";
 import { resolveEmailConfig } from "../lib/config";
 import { validate } from "../lib/validation";
 import type { AppEnv } from "../types";
 
 export const emailsRoute = new Hono<AppEnv>();
+
+/**
+ * Looks up the email previously accepted under this key. Same fingerprint -> that email (the
+ * original id). Different fingerprint -> 409 with no message content. A row created before
+ * fingerprints existed cannot be compared, so it is treated as a replay (never a second send).
+ */
+async function resolveReplay(
+  db: D1Database,
+  projectId: string,
+  key: string,
+  fingerprint: string,
+): Promise<{ id: string; status: string } | null> {
+  const existing = await findIdempotentEmail(db, projectId, key);
+  if (!existing) return null;
+  if (existing.fingerprint !== null && !fingerprintsEqual(existing.fingerprint, fingerprint)) {
+    throw new AppError(
+      "conflict",
+      "This Idempotency-Key was already used with a different request",
+    );
+  }
+  return { id: existing.id, status: existing.status };
+}
 
 emailsRoute.post("/", validate("json", sendEmailRequestSchema), async (c) => {
   const projectId = c.get("projectId");
@@ -51,12 +80,28 @@ emailsRoute.post("/", validate("json", sendEmailRequestSchema), async (c) => {
     );
   }
 
-  const idempotencyKey = c.req.header("Idempotency-Key") ?? null;
+  const rawKey = c.req.header("Idempotency-Key");
+  if (rawKey !== undefined && !isValidIdempotencyKey(rawKey)) {
+    // Never echo the supplied value.
+    throw new AppError(
+      "validation_error",
+      "`Idempotency-Key` must be 1-255 visible ASCII characters without spaces",
+    );
+  }
+  const idempotencyKey = rawKey ?? null;
 
+  let requestFingerprint: string | null = null;
   if (idempotencyKey) {
-    const existing = await getEmailByIdempotencyKey(c.env.DB, projectId, idempotencyKey);
-    if (existing) {
-      return c.json({ id: existing.id, status: existing.status }, 202);
+    requestFingerprint = await fingerprintRequest(
+      resolveFingerprintKey(c.env),
+      projectId,
+      canonicalizeRequest(input, from),
+    );
+    // Replays are answered from the stored record: nothing is re-rendered or re-queued.
+    const replay = await resolveReplay(c.env.DB, projectId, idempotencyKey, requestFingerprint);
+    if (replay) {
+      c.header("Idempotent-Replayed", "true");
+      return c.json(replay, 202);
     }
   }
 
@@ -80,33 +125,50 @@ emailsRoute.post("/", validate("json", sendEmailRequestSchema), async (c) => {
     text = input.text ?? rendered.text;
   }
 
-  const email = await insertEmail(c.env.DB, {
-    projectId,
-    idempotencyKey,
-    from,
-    to: input.to,
-    cc: input.cc ?? [],
-    bcc: input.bcc ?? [],
-    replyTo: input.replyTo ?? null,
-    subject,
-    templateId,
-    templateSlug,
-    variables: input.variables ?? null,
-    html,
-    text,
-  });
+  const requestId = c.get("requestId");
+  let accepted;
+  try {
+    // One D1 transaction: email + first lifecycle event + the durable intent to publish its job.
+    accepted = await acceptEmail(c.env.DB, {
+      projectId,
+      idempotencyKey,
+      requestFingerprint,
+      requestId,
+      from,
+      to: input.to,
+      cc: input.cc ?? [],
+      bcc: input.bcc ?? [],
+      replyTo: input.replyTo ?? null,
+      subject,
+      templateId,
+      templateSlug,
+      variables: input.variables ?? null,
+      html,
+      text,
+    });
+  } catch (error) {
+    // A concurrent request with the same key won the unique index (the whole batch rolled back).
+    if (idempotencyKey && requestFingerprint) {
+      const replay = await resolveReplay(c.env.DB, projectId, idempotencyKey, requestFingerprint);
+      if (replay) {
+        c.header("Idempotent-Replayed", "true");
+        return c.json(replay, 202);
+      }
+    }
+    throw error;
+  }
+  const { email } = accepted;
 
-  await insertEmailEvent(c.env.DB, email.id, "queued");
-
-  const job: EmailJob = { emailId: email.id, projectId, requestId: c.get("requestId") };
-  await c.env.EMAIL_QUEUE.send(job);
+  // Best-effort immediate publication. If it fails or the Worker dies here, the outbox row stays
+  // pending and the scheduled dispatcher publishes it; 202 means durably accepted, nothing more.
+  await dispatchAccepted(c.env, accepted.dispatchId);
 
   // No recipients, subject or body in logs: IDs are enough to correlate with the stored record.
   console.log(
     JSON.stringify({
       level: "info",
-      message: "Email accepted and queued",
-      requestId: c.get("requestId"),
+      message: "Email accepted",
+      requestId,
       projectId,
       emailId: email.id,
       provider: config.provider,

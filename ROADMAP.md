@@ -47,6 +47,13 @@ inbox-confirmed smoke send (`docs/production-runbook.md`). Original list (README
 6. Wire an `apps/api` deploy job into CI (mirroring `deploy-dashboard`/`deploy-web`, `needs: build`,
    push to `main` only).
 
+## Phase 1b — Queue reliability (engineering done in PR; rollout pending)
+
+`queue-reliability`: transactional outbox, race-safe idempotency, atomic claims, bounded retries,
+`delivery_unknown` + operator recovery (`pnpm queue:recovery`). Rollout is owner-gated (migration
+0007, `IDEMPOTENCY_FINGERPRINT_KEY`, deploy with the Cron Trigger). It does not close the Phase 1
+gate: a real inbox-confirmed send is still outstanding.
+
 ## Phase 2 — API key lifecycle and dashboard login
 
 Database-backed authentication and a CLI to mint keys exist (Phase 1). Not yet implemented:
@@ -55,7 +62,10 @@ talk to the production API without baking a key into its static bundle.
 
 ## Later
 
-- Delivery/bounce webhooks so production emails move past `sent`.
+- Delivery/bounce webhooks so production emails move past `sent` (they would also let
+  `delivery_unknown` emails resolve automatically).
+- Body retention policy and per-key scopes (next security increment); a Dead Letter Queue only if
+  state-based recovery proves insufficient.
 - Per-key rate limiting.
 
 ## Explicitly not planned (revisit only if the project's scope changes)

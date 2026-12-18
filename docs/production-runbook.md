@@ -89,9 +89,12 @@ Sources: [Send emails](https://developers.cloudflare.com/email-service/get-start
 
 ## Status meanings
 
-`queued` accepted by Andersend · `processing` consumer working · `sent` accepted by Cloudflare
-(`messageId` stored) · `delivered` independently confirmed (no webhook exists yet; only the mock
-provider sets it) · `failed` established failure. Acceptance is never inbox delivery.
+`queued` durably accepted by Andersend (HTTP 202), awaiting or retrying processing · `processing`
+a consumer owns it · `sent` accepted by Cloudflare (`messageId` stored) · `delivered` independently
+confirmed (no webhook exists yet; only the mock provider sets it) · `failed` established failure
+(the provider, or Andersend's own policy, definitively did not send it) · `delivery_unknown` the
+provider call may or may not have been accepted; **not retried, not failed**, needs an operator.
+Acceptance is never inbox delivery.
 
 ## Failure diagnosis
 
@@ -103,18 +106,81 @@ provider sets it) · `failed` established failure. Acceptance is never inbox del
 | Email `failed`, `provider_misconfigured`                                                                | Config was invalid when the consumer ran; fix and send a **new** email (failed jobs are not replayed).                                             |
 | Email `failed`, `e_sender_domain_not_available` / `e_email_sending_not_ready` / `e_sender_not_verified` | Domain not onboarded/active, or binding sender allow-list mismatch (step 1/3).                                                                     |
 | Email `failed`, `e_recipient_plan_restricted` / `e_recipient_not_allowed`                               | Free plan or binding recipient restriction (step 2).                                                                                               |
-| Email `failed`, `e_rate_limit_exceeded`, `e_daily_limit_exceeded`, `e_internal_server_error`            | Transient/quota; currently not auto-retried — send a new email later.                                                                              |
-| Stuck `queued`/`processing`                                                                             | Consumer not running or crashed mid-job; check `wrangler tail --env production`. No automatic recovery yet (deferred).                             |
+| Email `failed`, `e_rate_limit_exceeded`, `e_email_sending_not_ready`                                    | Retried automatically up to 3 provider calls (30 s, 60 s backoff); `failed` means all were rejected — resubmit later with a new key.               |
+| Email `failed`, `e_daily_limit_exceeded`                                                                | Quota; resubmit after it resets.                                                                                                                   |
+| Email `delivery_unknown`, `e_internal_server_error` / `cloudflare_send_failed` / `provider_timeout`     | Ambiguous: Cloudflare may have accepted it. Check the inbox / `providerMessageId` in the logs, then `pnpm queue:recovery resolve` (below).         |
+| Email `failed`, `dispatch_exhausted`                                                                    | The queue was unreachable for ~35 min of retries; nothing was sent. Resubmit.                                                                      |
+| Email `failed`, `processing_attempts_exhausted`                                                         | A consumer crashed ≥ 10 times before sending; nothing was sent. Investigate the Worker, then resubmit.                                             |
+| Stuck `queued`                                                                                          | Normally self-heals within ~1–10 min via the cron dispatcher. If not: is the Cron Trigger deployed (`wrangler triggers`/dashboard)? run `inspect`. |
+| Stuck `processing`                                                                                      | Lease (5 min) not yet expired, or the cron is not running. After expiry the reconciler re-queues (no send started) or marks `delivery_unknown`.    |
 | `sent` but nothing in inbox                                                                             | Check spam, suppression list, DMARC/DKIM alignment, recipient server. Andersend cannot see further.                                                |
 
 Correlate in logs (`wrangler tail --env production --format json`): `requestId` (also returned in
 error bodies) → `emailId` → "Processed email job" line with `outcome`, `errorCode`, `durationMs`.
 Logs contain IDs and sanitized codes only — no recipients, subjects or bodies.
 
+## Queue reliability: rollout (owner-gated)
+
+Nothing below has been run against production by engineering. Order matters:
+
+1. **Review** the PR; confirm the production `wrangler.jsonc` still points at the intended D1.
+2. **Backup (recommended, optional for an additive migration):**
+   `wrangler d1 export andersend-db --env production --remote --output backup.sql`.
+3. **Migrate:** `pnpm db:migrate:remote` (applies `0007_queue_reliability.sql`: new columns, the
+   `email_dispatches` table, indexes; legacy `processing` rows get a 15-minute grace lease). The
+   migration is additive, so the **currently deployed Worker keeps working** after it.
+4. **Secret:** `wrangler secret put IDEMPOTENCY_FINGERPRINT_KEY --env production` with a random
+   value of ≥ 16 characters (`openssl rand -hex 32`). Without it, requests that send an
+   `Idempotency-Key` get 503 `provider_unavailable`; keyless requests are unaffected.
+5. **Deploy:** `pnpm deploy:api`. The deploy also installs the Cron Trigger (`* * * * *`) that runs
+   the dispatcher/reconciler; verify it exists. Deploy while the queue is quiet: an old and a new
+   consumer must not process the same message (the old one lacks atomic claims). A Worker version
+   rollout is atomic per request, so the window is seconds.
+6. **After deploy:** `curl https://api.mail.andersseen.dev/health`, then
+   `pnpm queue:recovery inspect --project <slug> --remote` should show no stale claims.
+   Emails accepted by the old Worker before step 5 have no outbox row; if their message was lost the
+   reconciler re-publishes them after 10 minutes. Legacy `processing` emails become
+   `delivery_unknown` after the grace period: **resolve them, do not assume they were sent or not.**
+7. **Rollback:** `wrangler rollback --env production` (the old Worker ignores the new schema). Resolve
+   any `delivery_unknown` emails first; the old dashboard does not know that status.
+
+## Queue reliability: operating and recovery
+
+```bash
+pnpm queue:recovery inspect --project <slug> --remote          # read-only
+pnpm queue:recovery resolve --project <slug> --email <email_id> --outcome failed --remote            # dry run
+pnpm queue:recovery resolve --project <slug> --email <email_id> --outcome failed --remote --apply
+```
+
+`inspect` lists, per project: pending dispatch intents (attempts, due time, last error code),
+exhausted intents, retrying emails (`send_attempts`, `next_attempt_at`), stale claims (with whether
+they will be re-queued or marked unknown), `delivery_unknown` emails and recent failures, all with
+`emailId` and `requestId` for log correlation, and **never** recipients, subjects, bodies, codes or
+keys. Without `--remote` it targets the local database.
+
+For a `delivery_unknown` email, decide from evidence outside Andersend (recipient inbox, the
+`providerMessageId` in the `Processed email job` log line, Cloudflare Email Sending logs), then:
+
+| Outcome                                     | When                                               | Effect                                          |
+| ------------------------------------------- | -------------------------------------------------- | ----------------------------------------------- |
+| `--outcome sent --provider-message-id <id>` | You confirmed Cloudflare accepted it               | `sent` (+ operator event)                       |
+| `--outcome failed`                          | You confirmed it was **not** sent                  | `failed`, code `operator_confirmed_not_sent`    |
+| `--outcome resend --accept-duplicate-risk`  | You accept that the recipient may receive it twice | back to `queued` via the outbox; counters reset |
+
+`resolve` touches exactly one email of exactly one project, only while it is `delivery_unknown`;
+without `--apply` it prints the SQL and changes nothing. `--remote` is required for production and
+wrangler asks for confirmation. The CLI runs the guarded statements in one `wrangler d1 execute`;
+unlike the Worker's D1 `batch()`, wrangler does not document that call as a single transaction,
+so re-run `inspect` afterwards (the guards make a re-run safe).
+
+Persistence failure after provider acceptance logs `persistence_failed` with `providerMessageId`
+(an ID, not content): use it as evidence when resolving.
+
 ## Rollback
 
 - Code: `wrangler rollback --env production` (previous Worker version), or redeploy the previous
-  commit. No schema change in this increment, so no DB rollback is needed.
+  commit. Migration 0007 is additive and is not rolled back (the old Worker ignores it); see
+  "Queue reliability: rollout".
 - Stop all sending quickly: revoke the key
   (`wrangler d1 execute andersend-db --env production --remote --command "UPDATE api_keys SET revoked_at = datetime('now') WHERE name = '<name>'"`).
 - Do **not** switch `EMAIL_PROVIDER` to `mock` in production: it is rejected by design (503).
@@ -125,5 +191,7 @@ Logs contain IDs and sanitized codes only — no recipients, subjects or bodies.
 
 Full email bodies (including verification codes) are stored in D1 and readable via
 `GET /v1/emails/:id` with any key of the same project; no retention policy; no per-key scopes; no
-rate limiting; no queue recovery or outbox; no delivery/bounce webhooks (`sent` is the ceiling);
-transient Cloudflare errors are final failures.
+rate limiting; no delivery/bounce webhooks (`sent` is the ceiling, so `delivery_unknown` needs a
+human); exactly-once delivery is impossible with this provider (no idempotency); recovery depends on
+the Cron Trigger being deployed; Cloudflare Queues without a DLQ drop a message after `max_retries`
+(recovered from state, but not archived).

@@ -7,6 +7,7 @@ const STATUS_CLASSES: Record<EmailStatus, string> = {
   sent: "border-info/40 bg-info/10 text-info",
   delivered: "border-success/40 bg-success/10 text-success",
   failed: "border-destructive/40 bg-destructive/10 text-destructive",
+  delivery_unknown: "border-warning/40 bg-warning/10 text-warning",
 };
 
 const STATUS_LABELS: Record<EmailStatus, string> = {
@@ -15,6 +16,7 @@ const STATUS_LABELS: Record<EmailStatus, string> = {
   sent: "Sent",
   delivered: "Delivered",
   failed: "Failed",
+  delivery_unknown: "Delivery unknown",
 };
 
 @Component({
