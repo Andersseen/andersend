@@ -1,8 +1,27 @@
 # Production runbook — first verified email delivery
 
 Scope: `apps/api` on Cloudflare (`andersend-api-production`, `https://api.mail.andersseen.dev`)
-sending through Cloudflare Email Service. Nothing here is automated; every mutating step needs the
-owner. Last reviewed: 2026-12-18.
+sending through Cloudflare Email Service. Every mutating step needs the owner, either directly or
+through the manually triggered deployment workflow. Last reviewed: 2026-12-18.
+
+## Manually triggered production deployment
+
+The workflow [.github/workflows/deploy-api-production.yml](../.github/workflows/deploy-api-production.yml)
+runs only from `main` when the owner explicitly checks the production confirmation input. It validates
+the code, checks that no email is queued or processing, applies pending D1 migrations using Wrangler,
+rechecks outstanding emails, deploys the Worker and verifies the public configuration readiness. Do
+not dispatch it while applications are submitting or processing email. The database checks are a
+guard, not a distributed lock.
+
+Before the first run, configure the GitHub environment `api-production` with its secret
+`CLOUDFLARE_API_DEPLOY_TOKEN` (an account-scoped token for deploying the API and applying D1
+migrations). The existing `CLOUDFLARE_ACCOUNT_ID` repository secret is reused. Keep the token separate
+from the dashboard and landing-page token. Configure the Worker secret
+`IDEMPOTENCY_FINGERPRINT_KEY` separately using the steps below.
+
+Review the pending migrations and ensure the intended production database, sending domain and
+queue are configured before dispatching. The workflow never sends a real message. A green run
+proves configuration readiness, not delivery; perform the inbox-confirmed smoke test below.
 
 ## Evidence legend
 
