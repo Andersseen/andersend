@@ -1,0 +1,98 @@
+name: Deploy API (production)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "Apply pending D1 migrations and deploy the API to production (queue must be quiet)"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: andersend-api-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Validate, migrate and deploy API
+    if: github.ref == 'refs/heads/main' && inputs.confirm_production == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: api-production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check formatting
+        run: pnpm format:check
+
+      - name: Lint, typecheck and test
+        run: |
+          pnpm lint
+          pnpm typecheck
+          pnpm test
+
+      - name: Validate production Worker bundle
+        run: pnpm --filter @andersseen/api exec wrangler deploy --env production --dry-run
+
+      - name: Verify queue has no outstanding email records and list migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          pnpm --filter @andersseen/api exec wrangler d1 execute andersend-db --env production --remote --json --command "SELECT COUNT(*) AS active FROM emails WHERE status IN ('queued', 'processing');" |
+            jq -e 'length == 1 and .[0].success == true and .[0].results[0].active == 0' >/dev/null
+          pnpm --filter @andersseen/api exec wrangler d1 migrations list andersend-db --env production --remote
+
+      - name: Apply pending production D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm db:migrate:remote
+
+      - name: Recheck outstanding email records before deployment
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          pnpm --filter @andersseen/api exec wrangler d1 execute andersend-db --env production --remote --json --command "SELECT COUNT(*) AS active FROM emails WHERE status IN ('queued', 'processing');" |
+            jq -e 'length == 1 and .[0].success == true and .[0].results[0].active == 0' >/dev/null
+
+      - name: Deploy production API
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_DEPLOY_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm deploy:api
+
+      - name: Verify public configuration readiness
+        run: |
+          set -euo pipefail
+          for attempt in {1..12}; do
+            if curl --silent --show-error --fail --max-time 10 https://api.mail.andersseen.dev/health |
+              jq -e '.status == "ok" and .provider == "cloudflare" and .readiness.configuration == "valid"'; then
+              echo "API configuration ready; inbox delivery still requires a separate smoke test."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::API readiness did not become valid; inspect Worker configuration and logs."
+          exit 1
