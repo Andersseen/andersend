@@ -80,3 +80,39 @@ export function conditionalDispatch(
     ],
   };
 }
+
+/** Statuses in which delivery is settled: no further automatic provider call will use the content. */
+export const SETTLED_STATUSES_SQL = "('sent', 'delivered', 'failed', 'delivery_unknown')";
+
+/** Column assignments that erase ALL stored message content. `?1` is the purge timestamp. */
+export const PURGE_CONTENT_SET = `subject = '', html = NULL, text = NULL, variables = NULL,
+  content_state = 'purged', content_purged_at = ?1`;
+
+/**
+ * Erases the content of ONE sensitive message that has settled, plus a `content_purged` event, in
+ * the same D1 batch as the transition that settled it (append these AFTER the guarded UPDATE:
+ * they match only a sensitive, still-stored, settled row, so a lost race changes nothing). Sensitive
+ * content is never needed once delivery is settled: `delivery_unknown` is never resent for sensitive
+ * messages, so there is no reason to keep it.
+ */
+export function scrubSensitiveStatements(
+  emailId: string,
+  projectId: string,
+  at: string,
+  reason: string,
+): Stmt[] {
+  const guard = `id = ?2 AND project_id = ?3 AND sensitive = 1 AND content_state = 'stored'
+                 AND status IN ${SETTLED_STATUSES_SQL}`;
+  return [
+    {
+      sql: `INSERT INTO email_events (id, email_id, type, payload, created_at)
+            SELECT ?4, ?2, 'content_purged', json_object('reason', ?5), ?1
+             WHERE EXISTS (SELECT 1 FROM emails WHERE ${guard})`,
+      params: [at, emailId, projectId, createId("evt"), reason],
+    },
+    {
+      sql: `UPDATE emails SET ${PURGE_CONTENT_SET} WHERE ${guard}`,
+      params: [at, emailId, projectId],
+    },
+  ];
+}

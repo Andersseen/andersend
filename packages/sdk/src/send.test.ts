@@ -252,3 +252,44 @@ describe("Workers compatibility", () => {
     }
   });
 });
+
+describe("client.send sensitive-message policy", () => {
+  it("sends `sensitive` and `expiresInSeconds` only when asked, keeping the default body unchanged", async () => {
+    const plain = setup();
+    await plain.client.send(message);
+    expect(
+      JSON.parse((plain.fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string),
+    ).not.toHaveProperty("sensitive");
+
+    const flagged = setup();
+    await flagged.client.send({ ...message, sensitive: true, expiresInSeconds: 600 });
+    expect(
+      JSON.parse((flagged.fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string),
+    ).toMatchObject({
+      sensitive: true,
+      expiresInSeconds: 600,
+    });
+  });
+
+  it("validates the policy locally with the same bounds as the API, naming fields only", async () => {
+    const { client, fetchMock } = setup();
+    for (const bad of [
+      { expiresInSeconds: 5 },
+      { expiresInSeconds: 1.5 },
+      { expiresInSeconds: 99_999_999 },
+      { sensitive: true, expiresInSeconds: 86_401 },
+      { sensitive: "yes" },
+    ]) {
+      const error = await client.send({ ...message, ...(bad as object) }).catch((e) => e);
+      expect(error).toBeInstanceOf(AndersendInvalidInputError);
+      expect(error.message).not.toContain("482913");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("still satisfies the structural EmailSender type", () => {
+    const { client } = setup();
+    const sender: EmailSender = client;
+    expect(typeof sender.send).toBe("function");
+  });
+});

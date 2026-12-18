@@ -1,3 +1,4 @@
+import { API_KEY_PRESETS, serializeScopes } from "@andersseen/contracts";
 import {
   DEV_API_KEY_PLAINTEXT,
   DEV_PROJECT_ID,
@@ -12,6 +13,8 @@ import { readJson } from "./helpers";
 const SECOND_PROJECT_ID = "proj_auth_test";
 
 async function insertKey(options: { projectId?: string; revoked?: boolean } = {}) {
+  // These tests exercise credential mechanics, so the key holds the admin preset; permission
+  // behaviour is covered in authorization.test.ts.
   const projectId = options.projectId ?? DEV_PROJECT_ID;
   const now = new Date().toISOString();
   await env.DB.prepare(
@@ -23,7 +26,7 @@ async function insertKey(options: { projectId?: string; revoked?: boolean } = {}
   const { key, prefix } = generateApiKey();
   const id = `key_${prefix}`;
   await env.DB.prepare(
-    "INSERT INTO api_keys (id, project_id, name, prefix, key_hash, last_used_at, created_at, revoked_at) VALUES (?1, ?2, ?3, ?4, ?5, NULL, ?6, ?7)",
+    "INSERT INTO api_keys (id, project_id, name, prefix, key_hash, scopes, last_used_at, created_at, revoked_at) VALUES (?1, ?2, ?3, ?4, ?5, ?8, NULL, ?6, ?7)",
   )
     .bind(
       id,
@@ -33,6 +36,7 @@ async function insertKey(options: { projectId?: string; revoked?: boolean } = {}
       await hashApiKey(key),
       now,
       options.revoked ? now : null,
+      serializeScopes(API_KEY_PRESETS.admin),
     )
     .run();
   return { id, key, prefix };

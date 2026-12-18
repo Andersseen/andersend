@@ -27,5 +27,10 @@ export const authMiddleware = createMiddleware<AppEnv>(async (c, next) => {
   }
 
   c.set("projectId", result.projectId);
+  c.set("auth", {
+    projectId: result.projectId,
+    apiKeyId: result.apiKeyId,
+    scopes: result.scopes,
+  });
   await next();
 });

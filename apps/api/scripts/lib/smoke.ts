@@ -3,12 +3,12 @@
  * injected so every branch is covered by mocked-HTTP tests (test/email-smoke.test.ts).
  *
  * Guarantees: sends at most ONE message per run (no automatic re-send on poll failure or
- * ambiguity); never prints the API key, Authorization header, message body, or raw provider
- * responses; provider acceptance (`sent`) is never reported as inbox delivery.
+ * ambiguity); needs ONLY a sender-preset key (`emails:send` + `emails:status`): it reads the narrow
+ * status projection, never message content, events or the email list; never prints the API key,
+ * Authorization header, message body, or raw provider responses; provider acceptance (`sent`) is never reported as inbox delivery.
  */
 import {
-  emailResponseSchema,
-  emailEventListResponseSchema,
+  emailStatusResponseSchema,
   healthResponseSchema,
   sendEmailAcceptedResponseSchema,
 } from "@andersseen/contracts";
@@ -196,7 +196,7 @@ export async function runSmoke(config: SmokeConfig, deps: SmokeDeps): Promise<nu
   }
   if (submitRes.status === 401 || submitRes.status === 403) {
     say(
-      `FAIL auth: HTTP ${submitRes.status}. The API key was rejected or the sender is not permitted.`,
+      `FAIL auth: HTTP ${submitRes.status}. The API key was rejected, lacks the emails:send/emails:status permissions, or the sender is not permitted.`,
     );
     return EXIT.auth;
   }
@@ -221,19 +221,20 @@ export async function runSmoke(config: SmokeConfig, deps: SmokeDeps): Promise<nu
   // 4. Bounded polling. No re-sends, ever.
   const deadline = deps.now() + config.timeoutMs;
   let finalStatus: string | null = null;
-  let providerMessageId: string | null = null;
   let errorCode: string | null = null;
   let lastStatus = accepted.data.status as string;
 
   while (deps.now() < deadline) {
-    const res = await call(`/v1/emails/${encodeURIComponent(emailId)}`, { headers: authHeaders });
+    const res = await call(`/v1/emails/${encodeURIComponent(emailId)}/status`, {
+      headers: authHeaders,
+    });
     if (!res) {
       say("WARN poll: network error; will retry polling (no message is re-sent).");
     } else if (res.status === 401 || res.status === 403) {
       say(`FAIL auth while polling: HTTP ${res.status}.`);
       return EXIT.auth;
     } else {
-      const email = emailResponseSchema.safeParse(await res.json().catch(() => null));
+      const email = emailStatusResponseSchema.safeParse(await res.json().catch(() => null));
       if (!email.success) {
         say(`FAIL poll: unexpected response format (HTTP ${res.status}).`);
         return EXIT.unexpected;
@@ -244,7 +245,6 @@ export async function runSmoke(config: SmokeConfig, deps: SmokeDeps): Promise<nu
       }
       if (["sent", "delivered", "failed", "delivery_unknown"].includes(email.data.status)) {
         finalStatus = email.data.status;
-        providerMessageId = email.data.providerMessageId;
         errorCode = email.data.errorCode;
         break;
       }
@@ -252,29 +252,13 @@ export async function runSmoke(config: SmokeConfig, deps: SmokeDeps): Promise<nu
     await deps.sleep(config.intervalMs);
   }
 
-  // 6. Events (types only; payloads may contain provider data).
-  async function reportEvents() {
-    const res = await call(`/v1/emails/${encodeURIComponent(emailId)}/events`, {
-      headers: authHeaders,
-    });
-    if (!res?.ok) return say("     events: unavailable");
-    const events = emailEventListResponseSchema.safeParse(await res.json().catch(() => null));
-    say(
-      events.success
-        ? `     events: ${events.data.data.map((event) => event.type).join(" -> ") || "none"}`
-        : "     events: unexpected format",
-    );
-  }
-
   if (finalStatus === null) {
-    await reportEvents();
     say(
-      `TIMEOUT: email ${emailId} is still "${lastStatus}" after ${config.timeoutMs / 1000}s. Outcome unknown; nothing was re-sent. Inspect it with GET /v1/emails/${emailId} and the Worker logs.`,
+      `TIMEOUT: email ${emailId} is still "${lastStatus}" after ${config.timeoutMs / 1000}s. Outcome unknown; nothing was re-sent. Inspect it with GET /v1/emails/${emailId}/status and the Worker logs.`,
     );
     return EXIT.timeout;
   }
 
-  await reportEvents();
   if (finalStatus === "delivery_unknown") {
     say(
       `UNKNOWN: email ${emailId} reached delivery_unknown: the provider outcome could not be confirmed. Nothing was re-sent. Check the inbox for ${correlationId} and resolve with pnpm queue:recovery.`,
@@ -285,9 +269,7 @@ export async function runSmoke(config: SmokeConfig, deps: SmokeDeps): Promise<nu
     say(`FAIL provider: email ${emailId} failed with code ${errorCode ?? "unknown"}.`);
     return EXIT.providerFailed;
   }
-  say(
-    `PASS provider acceptance: status=${finalStatus}${providerMessageId ? ` providerMessageId=${providerMessageId}` : ""}.`,
-  );
+  say(`PASS provider acceptance: status=${finalStatus}.`);
   say(
     "NOTE: this is acceptance by the provider, NOT proof of inbox delivery. Confirm independently that the message correlated with " +
       `${correlationId} arrived in ${maskAddress(config.to)} (check spam, and the Authentication-Results header for spf/dkim/dmarc).`,

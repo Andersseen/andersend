@@ -1,4 +1,10 @@
-import { isValidIdempotencyKey, sendEmailAcceptedResponseSchema } from "@andersseen/contracts";
+import {
+  MAX_EXPIRES_IN_SECONDS,
+  MAX_SENSITIVE_EXPIRES_IN_SECONDS,
+  MIN_EXPIRES_IN_SECONDS,
+  isValidIdempotencyKey,
+  sendEmailAcceptedResponseSchema,
+} from "@andersseen/contracts";
 import {
   AndersendAuthError,
   AndersendInvalidInputError,
@@ -37,6 +43,19 @@ export interface SendMessage {
    * creates a new email. Reusing a key with a different payload is rejected (HTTP 409).
    */
   idempotencyKey?: string;
+  /**
+   * Declare that the message carries secrets (one-time code, password-reset or verification link).
+   * The API then never exposes its content, keeps no template variables, gives it a bounded
+   * lifetime and erases it as soon as delivery settles. Andersend does NOT detect this: set it
+   * for every authentication-related message.
+   */
+  sensitive?: boolean;
+  /**
+   * The API refuses to send the message after this many seconds (30 to 604800; sensitive messages
+   * 30 to 86400, default 900). Pick the lifetime of the code/link so a delayed queue or retry can
+   * never deliver a code that is already dead.
+   */
+  expiresInSeconds?: number;
 }
 
 const MAX_BODY = 500_000;
@@ -72,6 +91,19 @@ function validate(message: SendMessage, defaultFrom?: string): string[] {
       !(BARE_ADDRESS.test(value.trim()) || NAMED_ADDRESS.test(value.trim()))
     ) {
       bad.push(field);
+    }
+  }
+  if (m.sensitive !== undefined && typeof m.sensitive !== "boolean") bad.push("sensitive");
+  if (m.expiresInSeconds !== undefined) {
+    const limit = m.sensitive === true ? MAX_SENSITIVE_EXPIRES_IN_SECONDS : MAX_EXPIRES_IN_SECONDS;
+    const seconds = m.expiresInSeconds;
+    if (
+      typeof seconds !== "number" ||
+      !Number.isInteger(seconds) ||
+      seconds < MIN_EXPIRES_IN_SECONDS ||
+      seconds > limit
+    ) {
+      bad.push("expiresInSeconds");
     }
   }
   // Same rule the API enforces (1-255 visible ASCII, no spaces), so a key the SDK accepts is
@@ -116,6 +148,10 @@ export function createSend(
       ...(message.html !== undefined ? { html: message.html } : {}),
       ...(from !== undefined ? { from } : {}),
       ...(message.replyTo !== undefined ? { replyTo: message.replyTo } : {}),
+      ...(message.sensitive === true ? { sensitive: true } : {}),
+      ...(message.expiresInSeconds !== undefined
+        ? { expiresInSeconds: message.expiresInSeconds }
+        : {}),
     });
 
     let response: Response;

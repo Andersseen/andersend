@@ -8,6 +8,7 @@ export const EMAIL_EVENT_TYPES = [
   "failed",
   "retry_scheduled",
   "delivery_unknown",
+  "content_purged",
 ] as const;
 
 export const emailEventTypeSchema = z.enum(EMAIL_EVENT_TYPES);

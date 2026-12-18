@@ -18,6 +18,7 @@
     "db:seed:local": "pnpm --filter @andersseen/api db:seed:local",
     "db:migrate:remote": "pnpm --filter @andersseen/api db:migrate:remote",
     "api-key:create": "pnpm --filter @andersseen/api api-key:create",
+    "api-key:scopes": "pnpm --filter @andersseen/api api-key:scopes",
     "email:smoke": "pnpm --filter @andersseen/api email:smoke",
     "queue:recovery": "pnpm --filter @andersseen/api queue:recovery",
     "setup:local": "pnpm install && pnpm db:migrate:local && pnpm db:seed:local",

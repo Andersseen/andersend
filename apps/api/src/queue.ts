@@ -127,7 +127,7 @@ function logOutcome(
   outcome: ProcessEmailJobOutcome,
   durationMs: number,
 ) {
-  const bad = ["failed", "delivery_unknown", "persistence_failed", "stale_claim"];
+  const bad = ["failed", "delivery_unknown", "persistence_failed", "stale_claim", "expired"];
   console.log(
     JSON.stringify({
       level: bad.includes(outcome.outcome) ? "error" : "info",

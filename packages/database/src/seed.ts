@@ -1,3 +1,4 @@
+import { ALL_API_SCOPES, serializeScopes } from "@andersseen/contracts";
 import { renderTemplate } from "@andersseen/email-core";
 import { BUILT_IN_EMAIL_TEMPLATES } from "@andersseen/email-templates";
 import {
@@ -266,6 +267,7 @@ export async function buildSeedStatements(now: Date = new Date()): Promise<SeedS
       name: "Local development key",
       prefix: DEV_API_KEY_PREFIX,
       key_hash: await hashApiKey(DEV_API_KEY_PLAINTEXT),
+      scopes: serializeScopes(ALL_API_SCOPES),
       last_used_at: null,
       created_at: nowIso,
       revoked_at: null,

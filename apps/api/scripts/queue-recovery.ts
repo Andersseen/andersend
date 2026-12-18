@@ -2,9 +2,12 @@
  * Operator tooling for stuck or uncertain emails. Repository-owned, explicit, project-scoped.
  *
  *   pnpm queue:recovery inspect --project <slug> [--remote] [--limit 50]
+ *   pnpm queue:recovery retention --project <slug> [--remote] [--content-days 30] [--recipient-days 90]
  *   pnpm queue:recovery resolve --project <slug> --email <email_id> --outcome sent|failed|resend
  *       [--provider-message-id <id>] [--apply] [--accept-duplicate-risk] [--remote]
  *
+ * `retention` is a read-only dry run: counts of what the retention policy would erase right now.
+ * Erasure itself only ever happens in the scheduled Worker (`RETENTION_MODE=enforce`), never here.
  * `inspect` is read-only and prints identifiers, statuses, counters and sanitised codes only (never
  * recipients, subjects, bodies or keys). `resolve` is a DRY RUN unless `--apply` is given, touches
  * exactly one `delivery_unknown` email of the named project, and records an operator event. Without
@@ -16,7 +19,10 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import {
   inspectStatements,
+  resendPreflightSql,
+  resendRefusal,
   resolveStatements,
+  retentionStatements,
   validateRecoveryArgs,
   type RecoveryArgs,
 } from "./lib/recovery";
@@ -54,15 +60,17 @@ function main() {
       outcome: { type: "string" },
       "provider-message-id": { type: "string" },
       limit: { type: "string", default: "50" },
+      "content-days": { type: "string", default: "30" },
+      "recipient-days": { type: "string", default: "90" },
       remote: { type: "boolean", default: false },
       apply: { type: "boolean", default: false },
       "accept-duplicate-risk": { type: "boolean", default: false },
     },
   });
   const command = positionals[0];
-  if (command !== "inspect" && command !== "resolve") {
+  if (command !== "inspect" && command !== "resolve" && command !== "retention") {
     console.error(
-      "Usage: queue:recovery inspect|resolve --project <slug> [options] (see file header)",
+      "Usage: queue:recovery inspect|resolve|retention --project <slug> [options] (see file header)",
     );
     process.exit(1);
   }
@@ -84,6 +92,30 @@ function main() {
   }
   const where = args.remote ? "PRODUCTION" : "local";
 
+  if (command === "retention") {
+    const policy = {
+      contentDays: Number(values["content-days"]),
+      recipientDays: Number(values["recipient-days"]),
+    };
+    if (
+      !Number.isInteger(policy.contentDays) ||
+      policy.contentDays < 1 ||
+      !Number.isInteger(policy.recipientDays) ||
+      policy.recipientDays < 0
+    ) {
+      console.error("--content-days must be >= 1 and --recipient-days >= 0 (integers).");
+      process.exit(1);
+    }
+    console.log(
+      `Retention dry run for project "${args.project}" (${where} database). Nothing is changed.\n`,
+    );
+    for (const [name, sql] of Object.entries(retentionStatements(args.project, policy))) {
+      const n = rowsOf(d1(sql, args.remote))[0]?.n;
+      console.log(`${name}: ${String(n ?? 0)}`);
+    }
+    return;
+  }
+
   if (command === "inspect") {
     console.log(`Recovery report for project "${args.project}" (${where} database)\n`);
     for (const [name, sql] of Object.entries(inspectStatements(args.project, args.limit))) {
@@ -102,6 +134,13 @@ function main() {
     console.log("DRY RUN: nothing was changed. Re-run with --apply to execute. Statements:\n");
     console.log(statements.join("\n"));
     return;
+  }
+  if (args.outcome === "resend") {
+    const refusal = resendRefusal(rowsOf(d1(resendPreflightSql(args), args.remote))[0], new Date());
+    if (refusal) {
+      console.error(`Refused: ${refusal} Nothing was changed.`);
+      process.exit(1);
+    }
   }
   d1(statements.join("\n"), args.remote);
   const after = rowsOf(

@@ -1,7 +1,12 @@
 import {
+  buildRetentionReport,
+  expireDueEmails,
   leaseDispatch,
   leaseDueDispatches,
   markDispatched,
+  purgeRecipients,
+  purgeRetainedContent,
+  purgeSettledSensitive,
   reconcileStaleClaims,
   recordDispatchFailure,
   redispatchStaleQueued,
@@ -9,6 +14,8 @@ import {
 } from "@andersseen/database";
 import type { EmailJob } from "@andersseen/email-core";
 import { PROCESSING_LIMITS } from "./processing-store";
+import { resolveRetentionConfig } from "./retention-config";
+import { safeErrorName } from "./safe-log";
 
 /** Bounds for every maintenance pass: one cron run never does unbounded work. */
 export const DISPATCH_LIMITS = {
@@ -117,13 +124,95 @@ export async function runDispatcher(env: Env, now: Date = new Date()): Promise<D
   return summary;
 }
 
-export interface MaintenanceSummary {
-  claims: Awaited<ReturnType<typeof reconcileStaleClaims>>;
-  redispatch: Awaited<ReturnType<typeof redispatchStaleQueued>>;
-  dispatch: DispatchSummary;
+export interface RetentionSummary {
+  mode: "enforce" | "report";
+  /** Rows whose content was erased this pass (enforce mode). */
+  purgedSensitive: number;
+  purgedContent: number;
+  purgedRecipients: number;
+  /** Rows currently eligible (report mode, sampled every 15 minutes). */
+  eligible?: Record<string, number>;
+  failed: boolean;
 }
 
-/** Scheduled pass: reconcile stale claims, re-arm lost queued emails, then drain the outbox. */
+/**
+ * Bounded retention pass. Counts and mode only: never message identifiers' content, subjects or
+ * addresses. Each category is independent, idempotent and uses atomic, state-guarded statements
+ * (see packages/database `retention.ts`), so overlapping cron runs and in-flight processing are safe.
+ */
+export async function runRetention(env: Env, now: Date): Promise<RetentionSummary> {
+  const config = resolveRetentionConfig(env);
+  const summary: RetentionSummary = {
+    mode: config.mode,
+    purgedSensitive: 0,
+    purgedContent: 0,
+    purgedRecipients: 0,
+    failed: false,
+  };
+  try {
+    if (config.mode === "report") {
+      // Counting is read-only; sample it rarely so a quiet minute costs nothing.
+      if (now.getUTCMinutes() % 15 === 0) {
+        const report = buildRetentionReport({
+          now,
+          policy: { contentDays: config.contentDays, recipientDays: config.recipientDays },
+        });
+        const eligible: Record<string, number> = {};
+        for (const [name, stmt] of Object.entries(report)) {
+          const row = await env.DB.prepare(stmt.sql)
+            .bind(...stmt.params)
+            .first<{ n: number }>();
+          eligible[name] = row?.n ?? 0;
+        }
+        summary.eligible = eligible;
+      }
+      return summary;
+    }
+    summary.purgedSensitive = (
+      await purgeSettledSensitive(env.DB, { now, limit: config.batchSize })
+    ).purged;
+    summary.purgedContent = (
+      await purgeRetainedContent(env.DB, {
+        now,
+        limit: config.batchSize,
+        contentDays: config.contentDays,
+      })
+    ).purged;
+    if (config.recipientDays > 0) {
+      summary.purgedRecipients = (
+        await purgeRecipients(env.DB, {
+          now,
+          limit: config.batchSize,
+          recipientDays: config.recipientDays,
+        })
+      ).purged;
+    }
+  } catch (error) {
+    summary.failed = true;
+    console.error(
+      JSON.stringify({
+        level: "error",
+        message: "Retention pass failed; will retry on the next run",
+        errorName: safeErrorName(error),
+      }),
+    );
+  }
+  return summary;
+}
+
+export interface MaintenanceSummary {
+  claims: Awaited<ReturnType<typeof reconcileStaleClaims>>;
+  expired: Awaited<ReturnType<typeof expireDueEmails>>;
+  redispatch: Awaited<ReturnType<typeof redispatchStaleQueued>>;
+  dispatch: DispatchSummary;
+  retention: RetentionSummary;
+}
+
+/**
+ * Scheduled pass: reconcile stale claims, fail expired queued messages, re-arm lost queued emails,
+ * drain the outbox, then apply content retention. Expiry runs BEFORE re-dispatch so a dead message
+ * is never re-published.
+ */
 export async function runMaintenance(
   env: Env,
   now: Date = new Date(),
@@ -133,6 +222,19 @@ export async function runMaintenance(
     limit: DISPATCH_LIMITS.batchSize,
     maxClaims: PROCESSING_LIMITS.maxClaims,
   });
+  // A failure here must not stop re-arming and publishing: log a sanitized name and carry on.
+  const expired = await expireDueEmails(env.DB, { now, limit: DISPATCH_LIMITS.batchSize }).catch(
+    (error: unknown) => {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          message: "Expiry pass failed; will retry on the next run",
+          errorName: safeErrorName(error),
+        }),
+      );
+      return { expired: 0 };
+    },
+  );
   const redispatch = await redispatchStaleQueued(env.DB, {
     now,
     limit: DISPATCH_LIMITS.batchSize,
@@ -140,7 +242,8 @@ export async function runMaintenance(
     maxDispatches: DISPATCH_LIMITS.maxDispatchesPerEmail,
   });
   const dispatch = await runDispatcher(env, now);
-  const summary = { claims, redispatch, dispatch };
+  const retention = await runRetention(env, now);
+  const summary = { claims, expired, redispatch, dispatch, retention };
   console.log(JSON.stringify({ level: "info", message: "Maintenance pass", ...summary }));
   return summary;
 }

@@ -19,6 +19,7 @@ import { AppActivityChart } from "../shared/activity-chart";
 import { AppErrorState } from "../shared/error-state";
 import { formatDateTime } from "../shared/format";
 import { AppStatTile } from "../shared/stat-tile";
+import { emailSubjectLabel } from "../shared/email-labels";
 import { AppStatusBadge } from "../shared/status-badge";
 
 @Component({
@@ -145,7 +146,7 @@ import { AppStatusBadge } from "../shared/status-badge";
                         [routerLink]="['/emails', email.id]"
                         class="block truncate text-sm font-medium text-foreground hover:underline"
                       >
-                        {{ email.subject }}
+                        {{ subjectLabel(email) }}
                       </a>
                       <p class="truncate text-xs text-muted-foreground">
                         {{ email.to.join(", ") }} &middot; {{ formatDateTime(email.createdAt) }}
@@ -171,6 +172,7 @@ export default class OverviewPage {
   protected readonly providerLabel = signal("Mock provider");
   protected readonly quickSendClass = buttonVariants({ variant: "solid" });
   protected readonly formatDateTime = formatDateTime;
+  protected readonly subjectLabel = emailSubjectLabel;
 
   constructor() {
     void this.load();

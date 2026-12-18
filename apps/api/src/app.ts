@@ -4,6 +4,7 @@ import { authMiddleware } from "./middleware/auth";
 import { errorHandler } from "./middleware/error";
 import { requestLoggerMiddleware } from "./middleware/logger";
 import { requestIdMiddleware } from "./middleware/request-id";
+import { privateNoStoreMiddleware } from "./middleware/security-headers";
 import { apiKeysRoute } from "./routes/api-keys";
 import { devRoute } from "./routes/dev";
 import { emailsRoute } from "./routes/emails";
@@ -41,6 +42,8 @@ export function createApp() {
 
   app.route("/health", healthRoute);
 
+  // Before auth, so 401/403 envelopes are uncacheable too.
+  app.use("/v1/*", privateNoStoreMiddleware);
   app.use("/v1/*", authMiddleware);
   app.route("/v1/stats", statsRoute);
   app.route("/v1/emails", emailsRoute);

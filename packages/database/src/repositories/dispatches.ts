@@ -1,7 +1,7 @@
 import type { EmailResponse } from "@andersseen/contracts";
 import { createId } from "../ids";
 import { buildInsertEmail, type InsertEmailParams } from "./emails";
-import { conditionalEvent, iso, prepare } from "./sql";
+import { conditionalEvent, iso, prepare, scrubSensitiveStatements } from "./sql";
 
 /**
  * Durable acceptance: the email, its first lifecycle event and the intent to publish its queue job
@@ -177,6 +177,9 @@ export async function recordDispatchFailure(
             WHERE id = ? AND status = 'pending' AND lock_token = ?`,
         )
         .bind(attempts, at, p.errorCode, p.job.id, p.token),
+      ...scrubSensitiveStatements(p.job.emailId, p.job.projectId, at, "sensitive_settled").map(
+        (stmt) => prepare(db, stmt),
+      ),
     ]);
     return (results[2]?.meta.changes ?? 0) > 0 ? "exhausted" : "lost";
   }

@@ -4,6 +4,7 @@ export async function readJson(response: Response): Promise<any> {
   return response.clone().json();
 }
 
+import { API_KEY_PRESETS, serializeScopes } from "@andersseen/contracts";
 import {
   DEV_PROJECT_ID,
   generateApiKey,
@@ -62,11 +63,14 @@ export type ProviderBehaviour = () => Promise<{ providerMessageId: string }>;
 /** Fake provider that counts every invocation. */
 export class FakeProvider implements EmailProvider {
   calls = 0;
+  /** Every message handed to the provider (tests assert on what WAS or was NOT sent). */
+  messages: RenderedEmail[] = [];
   constructor(
     public behaviour: ProviderBehaviour = async () => ({ providerMessageId: "pm_fake" }),
   ) {}
-  async send(_message: RenderedEmail) {
+  async send(message: RenderedEmail) {
     this.calls++;
+    this.messages.push(message);
     return this.behaviour();
   }
 }
@@ -172,6 +176,7 @@ export function queuedEmail(overrides: Partial<InsertEmailParams> = {}) {
 /** Creates a second project with its own API key and returns the plaintext key. */
 export async function createOtherProject(
   slug: string,
+  scopes: readonly string[] = API_KEY_PRESETS.admin,
 ): Promise<{ projectId: string; apiKey: string }> {
   const { key, prefix } = generateApiKey();
   const projectId = `proj_${slug}`;
@@ -181,8 +186,15 @@ export async function createOtherProject(
       "INSERT INTO projects (id, name, slug, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)",
     ).bind(projectId, slug, slug, now),
     env.DB.prepare(
-      "INSERT INTO api_keys (id, project_id, name, prefix, key_hash, created_at) VALUES (?1, ?2, 'test', ?3, ?4, ?5)",
-    ).bind(`key_${slug}`, projectId, prefix, await hashApiKey(key), now),
+      "INSERT INTO api_keys (id, project_id, name, prefix, key_hash, scopes, created_at) VALUES (?1, ?2, 'test', ?3, ?4, ?5, ?6)",
+    ).bind(
+      `key_${slug}`,
+      projectId,
+      prefix,
+      await hashApiKey(key),
+      serializeScopes(scopes as never),
+      now,
+    ),
   ]);
   return { projectId, apiKey: key };
 }
@@ -199,3 +211,34 @@ export async function rows<T>(sql: string, ...params: unknown[]): Promise<T[]> {
       .all<T>()
   ).results;
 }
+
+/** Mints a key for the seeded dev project holding exactly `scopes` (`null` = legacy, no metadata). */
+export async function mintKey(
+  scopes: readonly string[] | string | null,
+  options: { projectId?: string; revoked?: boolean } = {},
+): Promise<string> {
+  const { key, prefix } = generateApiKey();
+  const now = new Date().toISOString();
+  const stored =
+    scopes === null ? null : typeof scopes === "string" ? scopes : serializeScopes(scopes as never);
+  await env.DB.prepare(
+    "INSERT INTO api_keys (id, project_id, name, prefix, key_hash, scopes, created_at, revoked_at) VALUES (?1, ?2, 'minted', ?3, ?4, ?5, ?6, ?7)",
+  )
+    .bind(
+      `key_${prefix}`,
+      options.projectId ?? DEV_PROJECT_ID,
+      prefix,
+      await hashApiKey(key),
+      stored,
+      now,
+      options.revoked ? now : null,
+    )
+    .run();
+  return key;
+}
+
+export const SENDER_KEY_BODY = {
+  to: ["user@example.com"],
+  subject: "Hello",
+  text: "Hello there",
+};

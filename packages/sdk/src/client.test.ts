@@ -204,6 +204,7 @@ describe("createAndersendClient", () => {
             projectId: "proj_1",
             name: "Local development key",
             prefix: "and_dev_",
+            scopes: ["emails:send", "emails:status"],
             lastUsedAt: null,
             createdAt: "2026-01-01T00:00:00.000Z",
             revokedAt: null,
@@ -216,5 +217,44 @@ describe("createAndersendClient", () => {
     const keys = await client.apiKeys.list();
     expect(keys).toHaveLength(1);
     expect(keys[0]?.prefix).toBe("and_dev_");
+    expect(keys[0]?.scopes).toEqual(["emails:send", "emails:status"]);
+  });
+
+  it("reads the narrow status projection from /status and validates its shape", async () => {
+    const status = {
+      id: "email_1",
+      status: "sent",
+      sensitive: true,
+      expiresAt: "2026-01-01T00:10:00.000Z",
+      errorCode: null,
+      queuedAt: "2026-01-01T00:00:00.000Z",
+      sentAt: "2026-01-01T00:00:01.000Z",
+      deliveredAt: null,
+      failedAt: null,
+      updatedAt: "2026-01-01T00:00:01.000Z",
+    };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(status));
+    const client = createAndersendClient({ apiKey: "and_x_secret", fetch: fetchMock });
+
+    await expect(client.emails.getStatus("email_1")).resolves.toEqual(status);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toMatch(/\/v1\/emails\/email_1\/status$/);
+  });
+
+  it("surfaces content state for sensitive or purged messages instead of content", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        id: "email_1",
+        contentState: "sensitive",
+        subject: null,
+        html: null,
+        text: null,
+        variables: null,
+        idempotencyKey: null,
+      }),
+    );
+    const client = createAndersendClient({ apiKey: "and_x_secret", fetch: fetchMock });
+    const content = await client.emails.getContent("email_1");
+    expect(content.contentState).toBe("sensitive");
+    expect(content.text).toBeNull();
   });
 });

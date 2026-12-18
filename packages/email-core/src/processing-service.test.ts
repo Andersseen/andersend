@@ -23,6 +23,8 @@ class InMemoryStore implements EmailProcessingStore {
   sendAttempts = 0;
   events: string[] = [];
   retryAt: Date | null = null;
+  /** Deadline given to the claimed email (ISO), when a test needs one. */
+  expiresAt: string | null = null;
   /** Fault injection: make the named write throw (simulated storage outage). */
   failWrites = new Set<string>();
   /** Fault injection: runs right before the provider call finishes (e.g. a reconciler takeover). */
@@ -63,6 +65,7 @@ class InMemoryStore implements EmailProcessingStore {
         html: "<p>h</p>",
         text: "t",
         sendAttempts: this.sendAttempts,
+        expiresAt: this.expiresAt,
       },
     };
   }
@@ -96,6 +99,14 @@ class InMemoryStore implements EmailProcessingStore {
     this.token = null;
     this.retryAt = retry.retryAt;
     this.events.push("retry_scheduled");
+    return true;
+  }
+  async completeExpired(claim: ProcessingClaim) {
+    this.guard("completeExpired");
+    if (!this.owned(claim)) return false;
+    this.status = "failed";
+    this.token = null;
+    this.events.push("failed:message_expired");
     return true;
   }
   async completeUnknown(claim: ProcessingClaim) {
@@ -303,5 +314,83 @@ describe("processEmailJob", () => {
     });
     expect(store.status).toBe("processing");
     expect(store.events).toEqual(["processing"]);
+  });
+});
+
+describe("processEmailJob message expiry", () => {
+  const at = (iso: string) => ({ now: () => new Date(iso) });
+
+  it("never calls the provider for an already expired message and fails it as expired", async () => {
+    const store = new InMemoryStore();
+    store.expiresAt = "2026-01-01T00:10:00.000Z";
+    const provider = accepts();
+
+    const outcome = await run(store, provider, at("2026-01-01T00:10:00.000Z"));
+
+    expect(outcome).toEqual({ outcome: "expired" });
+    expect(provider.calls).toBe(0);
+    expect(store.sendStarted).toBe(false);
+    expect(store.status).toBe("failed");
+    expect(store.events).toEqual(["processing", "failed:message_expired"]);
+  });
+
+  it("sends a message that has not expired yet", async () => {
+    const store = new InMemoryStore();
+    store.expiresAt = "2026-01-01T00:10:00.000Z";
+    const provider = accepts();
+
+    const outcome = await run(store, provider, at("2026-01-01T00:09:59.999Z"));
+
+    expect(outcome.outcome).toBe("succeeded");
+    expect(provider.calls).toBe(1);
+  });
+
+  it("does not schedule a retry that could only run after the deadline", async () => {
+    const store = new InMemoryStore();
+    // The first retry is 30s away (DEFAULT_RETRY_POLICY); the deadline is 10s away.
+    store.expiresAt = "2026-01-01T00:00:10.000Z";
+    const provider = rejects("retryable", "E_RATE_LIMIT_EXCEEDED");
+
+    const outcome = await run(store, provider, at("2026-01-01T00:00:00.000Z"));
+
+    expect(outcome).toEqual({ outcome: "expired" });
+    expect(provider.calls).toBe(1);
+    expect(store.status).toBe("failed");
+    expect(store.retryAt).toBeNull();
+  });
+
+  it("still schedules a retry when it fits before the deadline", async () => {
+    const store = new InMemoryStore();
+    store.expiresAt = "2026-01-01T01:00:00.000Z";
+
+    const outcome = await run(store, rejects("retryable"), at("2026-01-01T00:00:00.000Z"));
+
+    expect(outcome.outcome).toBe("retry_scheduled");
+    expect(store.status).toBe("queued");
+  });
+
+  it("an ambiguous provider outcome stays delivery_unknown even past the deadline (never failed)", async () => {
+    const store = new InMemoryStore();
+    store.expiresAt = "2026-01-01T00:00:10.000Z";
+    let clock = new Date("2026-01-01T00:00:00.000Z");
+    const provider = new CountingProvider(async () => {
+      clock = new Date("2026-01-01T00:05:00.000Z"); // the call itself outlived the deadline
+      throw new EmailProviderError("E_X", "fixed", "unknown");
+    });
+
+    const outcome = await run(store, provider, { now: () => clock });
+
+    expect(outcome.outcome).toBe("delivery_unknown");
+    expect(store.status).toBe("delivery_unknown");
+    expect(provider.calls).toBe(1);
+  });
+
+  it("reports the store-level expiry skip without calling the provider", async () => {
+    const store = new InMemoryStore();
+    store.claim = async () => ({ kind: "skipped", reason: "expired" });
+    const provider = accepts();
+
+    expect(await run(store, provider)).toEqual({ outcome: "expired" });
+    expect(provider.calls).toBe(0);
   });
 });

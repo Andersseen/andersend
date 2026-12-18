@@ -1,13 +1,17 @@
 import type {
   ApiKey,
+  EmailContentResponse,
+  EmailContentState,
   EmailEvent,
   EmailEventType,
   EmailResponse,
   EmailStatus,
+  EmailStatusResponse,
   Template,
   TemplateVariables,
 } from "@andersseen/contracts";
-import type { ApiKeyRow, EmailEventRow, EmailRow, TemplateRow } from "./rows";
+import { parseStoredScopes } from "@andersseen/contracts";
+import type { ApiKeyRow, EmailContentRow, EmailEventRow, EmailRow, TemplateRow } from "./rows";
 
 function parseJsonArray(value: string | null): string[] {
   if (!value) return [];
@@ -44,12 +48,19 @@ export function mapTemplateRow(row: TemplateRow): Template {
   };
 }
 
+export function emailContentState(row: {
+  sensitive: number;
+  content_state: string;
+}): EmailContentState {
+  if (row.content_state === "purged") return "purged";
+  return row.sensitive === 1 ? "sensitive" : "stored";
+}
+
 export function mapEmailRow(row: EmailRow): EmailResponse {
   return {
     id: row.id,
     projectId: row.project_id,
     providerMessageId: row.provider_message_id,
-    idempotencyKey: row.idempotency_key,
     from: row.from_address,
     to: parseJsonArray(row.to_addresses),
     cc: parseJsonArray(row.cc_addresses),
@@ -58,10 +69,10 @@ export function mapEmailRow(row: EmailRow): EmailResponse {
     subject: row.subject,
     templateId: row.template_id,
     templateSlug: row.template_slug,
-    variables: parseJsonRecord(row.variables) as EmailResponse["variables"],
-    html: row.html,
-    text: row.text,
     status: row.status as EmailStatus,
+    sensitive: row.sensitive === 1,
+    contentState: emailContentState(row),
+    expiresAt: row.expires_at,
     errorCode: row.error_code,
     errorMessage: row.error_message,
     queuedAt: row.queued_at,
@@ -73,12 +84,68 @@ export function mapEmailRow(row: EmailRow): EmailResponse {
   };
 }
 
+export function mapEmailStatusRow(row: EmailRow): EmailStatusResponse {
+  return {
+    id: row.id,
+    status: row.status as EmailStatus,
+    sensitive: row.sensitive === 1,
+    expiresAt: row.expires_at,
+    errorCode: row.error_code,
+    queuedAt: row.queued_at,
+    sentAt: row.sent_at,
+    deliveredAt: row.delivered_at,
+    failedAt: row.failed_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function mapEmailContentRow(row: EmailContentRow): EmailContentResponse {
+  return {
+    id: row.id,
+    contentState: emailContentState(row),
+    subject: row.subject,
+    html: row.html,
+    text: row.text,
+    variables: parseJsonRecord(row.variables) as EmailContentResponse["variables"],
+    idempotencyKey: row.idempotency_key,
+  };
+}
+
+/**
+ * Event payloads are an allow-list projection, never a pass-through: only short scalar values under
+ * known operational keys survive, so no future writer can leak content through `payload`.
+ */
+const EVENT_PAYLOAD_KEYS = [
+  "code",
+  "reason",
+  "source",
+  "attempt",
+  "retryAt",
+  "providerMessageId",
+] as const;
+const MAX_PAYLOAD_VALUE_LENGTH = 200;
+
+export function sanitizeEventPayload(
+  payload: Record<string, unknown> | null,
+): Record<string, unknown> | null {
+  if (!payload) return null;
+  const safe: Record<string, unknown> = {};
+  for (const key of EVENT_PAYLOAD_KEYS) {
+    const value = payload[key];
+    if (typeof value === "number" || typeof value === "boolean") safe[key] = value;
+    else if (typeof value === "string" && value.length <= MAX_PAYLOAD_VALUE_LENGTH) {
+      safe[key] = value;
+    }
+  }
+  return Object.keys(safe).length > 0 ? safe : null;
+}
+
 export function mapEmailEventRow(row: EmailEventRow): EmailEvent {
   return {
     id: row.id,
     emailId: row.email_id,
     type: row.type as EmailEventType,
-    payload: parseJsonRecord(row.payload),
+    payload: sanitizeEventPayload(parseJsonRecord(row.payload)),
     createdAt: row.created_at,
   };
 }
@@ -89,6 +156,7 @@ export function mapApiKeyRow(row: ApiKeyRow): ApiKey {
     projectId: row.project_id,
     name: row.name,
     prefix: row.prefix,
+    scopes: parseStoredScopes(row.scopes),
     lastUsedAt: row.last_used_at,
     createdAt: row.created_at,
     revokedAt: row.revoked_at,

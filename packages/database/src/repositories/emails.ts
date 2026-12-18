@@ -1,13 +1,26 @@
-import type { EmailListQuery, EmailResponse, EmailStatus } from "@andersseen/contracts";
+import type {
+  EmailContentResponse,
+  EmailListQuery,
+  EmailResponse,
+  EmailStatus,
+  EmailStatusResponse,
+} from "@andersseen/contracts";
 import { createId } from "../ids";
-import { mapEmailRow } from "../mappers";
-import type { EmailRow } from "../rows";
+import { mapEmailContentRow, mapEmailRow, mapEmailStatusRow } from "../mappers";
+import type { EmailContentRow, EmailRow } from "../rows";
 
+/**
+ * Columns for every operational read. Body, template variables and the idempotency key are NOT
+ * selectable here, and the subject of a sensitive or purged message is nulled by the database
+ * itself, so no code path built on this list can return them.
+ */
 export const SELECT_EMAIL_COLUMNS = `
-  emails.id, emails.project_id, emails.provider_message_id, emails.idempotency_key,
+  emails.id, emails.project_id, emails.provider_message_id,
   emails.from_address, emails.to_addresses, emails.cc_addresses, emails.bcc_addresses,
-  emails.reply_to, emails.subject, emails.template_id, templates.slug AS template_slug,
-  emails.variables, emails.html, emails.text, emails.status, emails.error_code,
+  emails.reply_to,
+  CASE WHEN emails.sensitive = 1 OR emails.content_state = 'purged' THEN NULL ELSE emails.subject END AS subject,
+  emails.template_id, templates.slug AS template_slug,
+  emails.status, emails.sensitive, emails.content_state, emails.expires_at, emails.error_code,
   emails.error_message, emails.queued_at, emails.sent_at, emails.delivered_at,
   emails.failed_at, emails.created_at, emails.updated_at
 `;
@@ -33,6 +46,10 @@ export interface InsertEmailParams {
   requestId?: string | null;
   /** Keyed fingerprint of the logical request (see apps/api `lib/idempotency.ts`). */
   requestFingerprint?: string | null;
+  /** Consumer-declared sensitive message: no variables are persisted, content is erased once settled. */
+  sensitive?: boolean;
+  /** The message must never reach the provider at or after this ISO instant. */
+  expiresAt?: string | null;
 }
 
 /** Builds the INSERT and the matching API response without executing anything. */
@@ -49,8 +66,8 @@ export function buildInsertEmail(params: InsertEmailParams): {
     sql: `INSERT INTO emails (
          id, project_id, idempotency_key, from_address, to_addresses, cc_addresses,
          bcc_addresses, reply_to, subject, template_id, variables, html, text,
-         status, queued_at, created_at, updated_at, request_id, request_fingerprint
-       ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 'queued', ?14, ?14, ?14, ?15, ?16)`,
+         status, queued_at, created_at, updated_at, request_id, request_fingerprint, sensitive, expires_at
+       ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 'queued', ?14, ?14, ?14, ?15, ?16, ?17, ?18)`,
     params: [
       id,
       params.projectId,
@@ -62,32 +79,36 @@ export function buildInsertEmail(params: InsertEmailParams): {
       params.replyTo ?? null,
       params.subject,
       params.templateId ?? null,
-      params.variables ? JSON.stringify(params.variables) : null,
+      // Sensitive messages never persist their variables (codes live there); the rendered body is
+      // all delivery needs, and it is erased once delivery settles.
+      params.variables && !params.sensitive ? JSON.stringify(params.variables) : null,
       params.html,
       params.text,
       now,
       params.requestId ?? null,
       params.requestFingerprint ?? null,
+      params.sensitive ? 1 : 0,
+      params.expiresAt ?? null,
     ],
   };
 
+  const sensitive = params.sensitive === true;
   const email: EmailResponse = {
     id,
     projectId: params.projectId,
     providerMessageId: null,
-    idempotencyKey: params.idempotencyKey ?? null,
     from: params.from,
     to: params.to,
     cc: params.cc ?? [],
     bcc: params.bcc ?? [],
     replyTo: params.replyTo ?? null,
-    subject: params.subject,
+    subject: sensitive ? null : params.subject,
     templateId: params.templateId ?? null,
     templateSlug: params.templateSlug ?? null,
-    variables: (params.variables ?? null) as EmailResponse["variables"],
-    html: params.html,
-    text: params.text,
     status: "queued",
+    sensitive,
+    contentState: sensitive ? "sensitive" : "stored",
+    expiresAt: params.expiresAt ?? null,
     errorCode: null,
     errorMessage: null,
     queuedAt: now,
@@ -127,18 +148,43 @@ export async function getEmailById(
   return row ? mapEmailRow(row) : null;
 }
 
-export async function getEmailByIdempotencyKey(
+/** Sanitized lifecycle projection for `emails:status`: no recipients, subject or content. */
+export async function getEmailStatusById(
   db: D1Database,
   projectId: string,
-  idempotencyKey: string,
-): Promise<EmailResponse | null> {
+  id: string,
+): Promise<EmailStatusResponse | null> {
   const row = await db
     .prepare(
-      `SELECT ${SELECT_EMAIL_COLUMNS} ${FROM_EMAILS} WHERE emails.project_id = ?1 AND emails.idempotency_key = ?2`,
+      `SELECT ${SELECT_EMAIL_COLUMNS} ${FROM_EMAILS} WHERE emails.project_id = ?1 AND emails.id = ?2`,
     )
-    .bind(projectId, idempotencyKey)
+    .bind(projectId, id)
     .first<EmailRow>();
-  return row ? mapEmailRow(row) : null;
+  return row ? mapEmailStatusRow(row) : null;
+}
+
+/**
+ * Stored content of ONE message. Sensitive and purged content is filtered inside SQL, so the
+ * values never leave the database for such rows regardless of what the caller is authorized to do.
+ */
+export async function getEmailContentById(
+  db: D1Database,
+  projectId: string,
+  id: string,
+): Promise<EmailContentResponse | null> {
+  const row = await db
+    .prepare(
+      `SELECT id, sensitive, content_state,
+              CASE WHEN sensitive = 0 AND content_state = 'stored' THEN subject END AS subject,
+              CASE WHEN sensitive = 0 AND content_state = 'stored' THEN html END AS html,
+              CASE WHEN sensitive = 0 AND content_state = 'stored' THEN text END AS text,
+              CASE WHEN sensitive = 0 AND content_state = 'stored' THEN variables END AS variables,
+              CASE WHEN sensitive = 0 THEN idempotency_key END AS idempotency_key
+         FROM emails WHERE project_id = ?1 AND id = ?2`,
+    )
+    .bind(projectId, id)
+    .first<EmailContentRow>();
+  return row ? mapEmailContentRow(row) : null;
 }
 
 export interface ListEmailsResult {
@@ -171,7 +217,11 @@ export async function listEmails(
     idx++;
   }
   if (query.q) {
-    conditions.push(`(emails.subject LIKE ?${idx} OR emails.to_addresses LIKE ?${idx})`);
+    // Subjects of sensitive/purged messages are never searchable: a LIKE match would be an oracle
+    // for content the API refuses to return.
+    conditions.push(
+      `((emails.sensitive = 0 AND emails.content_state = 'stored' AND emails.subject LIKE ?${idx}) OR emails.to_addresses LIKE ?${idx})`,
+    );
     params.push(`%${query.q}%`);
     idx++;
   }

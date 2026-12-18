@@ -69,11 +69,14 @@ export function buildRecoveryReport(o: ReportOptions): Record<ReportSection, Stm
     },
     ambiguous_emails: {
       sql: `SELECT id AS emailId, project_id AS projectId, request_id AS requestId, error_code AS errorCode,
-                   send_attempts AS sendAttempts, updated_at AS since
+                   send_attempts AS sendAttempts, updated_at AS since, sensitive,
+                   content_state AS contentState, expires_at AS expiresAt,
+                   CASE WHEN content_state = 'stored' AND sensitive = 0
+                         AND (expires_at IS NULL OR expires_at > ?2) THEN 1 ELSE 0 END AS resendable
               FROM emails
              WHERE status = 'delivery_unknown' AND ${PROJECT_FILTER("project_id")}
-             ORDER BY updated_at LIMIT ?2`,
-      params: [slug, o.limit],
+             ORDER BY updated_at LIMIT ?3`,
+      params: [slug, now, o.limit],
     },
     recent_failures: {
       sql: `SELECT id AS emailId, project_id AS projectId, request_id AS requestId, error_code AS errorCode,
@@ -138,20 +141,37 @@ export function buildResolve(o: ResolveOptions): Stmt[] {
       },
     ];
   }
+  // A resend needs the stored content and an unexpired message. Expiry and purge are decided by
+  // the guard itself, so a replay of an expired authentication message, or of a message whose
+  // content was erased, changes nothing no matter what the operator asked for.
+  const resendGuard = `${guard} AND content_state = 'stored' AND sensitive = 0
+                       AND (expires_at IS NULL OR expires_at > ?)`;
+  const rp = [...gp, at];
   return [
-    event("retry_scheduled", { source: "operator", reason: "operator_resend" }),
+    {
+      sql: `INSERT INTO email_events (id, email_id, type, payload, created_at)
+            SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM emails WHERE ${resendGuard})`,
+      params: [
+        createId("evt"),
+        o.emailId,
+        "retry_scheduled",
+        JSON.stringify({ source: "operator", reason: "operator_resend" }),
+        at,
+        ...rp,
+      ],
+    },
     {
       sql: `INSERT INTO email_dispatches
               (id, email_id, project_id, request_id, status, reason, available_at, attempts, created_at)
-            SELECT ?, id, project_id, request_id, 'pending', 'operator', ?, 0, ? FROM emails WHERE ${guard}
+            SELECT ?, id, project_id, request_id, 'pending', 'operator', ?, 0, ? FROM emails WHERE ${resendGuard}
             ON CONFLICT(email_id) WHERE status = 'pending' DO NOTHING`,
-      params: [createId("disp"), at, at, ...gp],
+      params: [createId("disp"), at, at, ...rp],
     },
     {
       sql: `UPDATE emails SET status = 'queued', next_attempt_at = NULL, error_code = NULL,
                    error_message = NULL, claim_count = 0, send_attempts = 0, send_started_at = NULL,
-                   ${release}, updated_at = ? WHERE ${guard}`,
-      params: [at, ...gp],
+                   ${release}, updated_at = ? WHERE ${resendGuard}`,
+      params: [at, ...rp],
     },
   ];
 }

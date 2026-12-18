@@ -8,6 +8,8 @@ import { isProductionEnvironment } from "./config";
  *   - the EFFECTIVE sender (an omitted `from` equals an explicit default sender),
  *   - the to/cc/bcc recipient SETS (order-insensitive; omitted cc/bcc equal `[]`),
  *   - replyTo, subject, html, text exactly as supplied (omitted = null),
+ *   - the message policy (`sensitive`, `expiresInSeconds`) when set; omitted/false is not part of the
+ *     canonical form, so fingerprints stored before the policy existed remain valid,
  *   - for template sends: the template SLUG and the supplied variables - never the template's
  *     stored content or its rendered output, so editing a template between two retries does not
  *     turn a retry into a conflict, and a replay never re-renders.
@@ -28,6 +30,11 @@ export function canonicalizeRequest(input: SendEmailRequest, effectiveFrom: stri
     variables: input.variables ?? null,
     html: input.html ?? null,
     text: input.text ?? null,
+    // Message-policy fields are added ONLY when they differ from the defaults, so every request that
+    // predates them (or leaves them out) keeps exactly its v1 canonical form and its stored
+    // fingerprint still matches. No version bump is needed for additive optional fields.
+    ...(input.sensitive === true ? { sensitive: true } : {}),
+    ...(input.expiresInSeconds !== undefined ? { expiresInSeconds: input.expiresInSeconds } : {}),
   });
 }
 
