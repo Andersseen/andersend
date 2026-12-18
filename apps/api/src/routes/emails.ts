@@ -1,6 +1,5 @@
 import {
   buildPaginationMeta,
-  DEFAULT_FROM_ADDRESS,
   emailListQuerySchema,
   sendEmailRequestSchema,
 } from "@andersseen/contracts";
@@ -16,6 +15,7 @@ import {
 import { renderTemplate, type EmailJob } from "@andersseen/email-core";
 import { Hono } from "hono";
 import { AppError } from "../lib/errors";
+import { resolveEmailConfig } from "../lib/config";
 import { validate } from "../lib/validation";
 import type { AppEnv } from "../types";
 
@@ -24,6 +24,33 @@ export const emailsRoute = new Hono<AppEnv>();
 emailsRoute.post("/", validate("json", sendEmailRequestSchema), async (c) => {
   const projectId = c.get("projectId");
   const input = c.req.valid("json");
+
+  // Fail closed before persisting or queueing anything with unusable provider configuration.
+  const config = resolveEmailConfig(c.env);
+  if (!config.valid) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        message: "Rejecting send: email configuration invalid",
+        requestId: c.get("requestId"),
+        projectId,
+        issues: config.issues,
+      }),
+    );
+    throw new AppError("provider_unavailable", "Email sending is not available right now");
+  }
+
+  const from = input.from ?? config.defaultFrom;
+  const decision = config.senderPolicy.evaluate(from);
+  if (!decision.allowed) {
+    throw new AppError(
+      decision.reason === "malformed" ? "validation_error" : "forbidden",
+      decision.reason === "malformed"
+        ? "`from` is not a valid email address"
+        : "This sender address is not permitted for this deployment",
+    );
+  }
+
   const idempotencyKey = c.req.header("Idempotency-Key") ?? null;
 
   if (idempotencyKey) {
@@ -56,7 +83,7 @@ emailsRoute.post("/", validate("json", sendEmailRequestSchema), async (c) => {
   const email = await insertEmail(c.env.DB, {
     projectId,
     idempotencyKey,
-    from: input.from ?? DEFAULT_FROM_ADDRESS,
+    from,
     to: input.to,
     cc: input.cc ?? [],
     bcc: input.bcc ?? [],
@@ -71,8 +98,20 @@ emailsRoute.post("/", validate("json", sendEmailRequestSchema), async (c) => {
 
   await insertEmailEvent(c.env.DB, email.id, "queued");
 
-  const job: EmailJob = { emailId: email.id, projectId };
+  const job: EmailJob = { emailId: email.id, projectId, requestId: c.get("requestId") };
   await c.env.EMAIL_QUEUE.send(job);
+
+  // No recipients, subject or body in logs: IDs are enough to correlate with the stored record.
+  console.log(
+    JSON.stringify({
+      level: "info",
+      message: "Email accepted and queued",
+      requestId: c.get("requestId"),
+      projectId,
+      emailId: email.id,
+      provider: config.provider,
+    }),
+  );
 
   return c.json({ id: email.id, status: email.status }, 202);
 });

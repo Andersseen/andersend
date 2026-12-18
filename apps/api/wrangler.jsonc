@@ -5,14 +5,20 @@
   "compatibility_date": "2026-07-29",
   "compatibility_flags": ["nodejs_compat"],
   "observability": {
-    "enabled": true
+    "enabled": true,
   },
   "vars": {
     "ENVIRONMENT": "local",
     "EMAIL_PROVIDER": "mock",
+    // Optional default sender (`Name <addr>`); empty uses the built-in Andersend default.
+    "DEFAULT_FROM": "",
+    // Comma-separated sender allow-list: full addresses and/or `@domain` entries. Empty = no
+    // restriction, which is only accepted outside production. Being listed here does NOT mean
+    // Cloudflare has verified the domain.
+    "ALLOWED_SENDERS": "",
     // Comma-separated browser origins allowed by CORS. Server-to-server
     // callers (another project's backend) don't need to be listed.
-    "CORS_ORIGINS": "http://localhost:5173"
+    "CORS_ORIGINS": "http://localhost:5173",
   },
   "d1_databases": [
     {
@@ -21,8 +27,8 @@
       // Placeholder for local development. Replace with the id printed by
       // `wrangler d1 create andersend-db` before deploying for real.
       "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "../../packages/database/migrations"
-    }
+      "migrations_dir": "../../packages/database/migrations",
+    },
   ],
   "queues": {
     "producers": [{ "binding": "EMAIL_QUEUE", "queue": "andersend-emails" }],
@@ -31,9 +37,9 @@
         "queue": "andersend-emails",
         "max_batch_size": 10,
         "max_batch_timeout": 5,
-        "max_retries": 3
-      }
-    ]
+        "max_retries": 3,
+      },
+    ],
   },
   // Prepared for the Cloudflare Email Service adapter (see
   // packages/email-core/src/providers/cloudflare-provider.ts). Not used
@@ -49,9 +55,13 @@
       "vars": {
         "ENVIRONMENT": "production",
         "EMAIL_PROVIDER": "cloudflare",
+        "DEFAULT_FROM": "Andersend <no-reply@andersseen.dev>",
+        // Production is fail-closed: it refuses to send unless this is non-empty. Add addresses
+        // (or `@domain`) only after the domain is onboarded for Cloudflare Email Sending.
+        "ALLOWED_SENDERS": "no-reply@andersseen.dev",
         // Add the deployed dashboard's origin here once it is pointed at
         // this API. Empty falls back to http://localhost:5173.
-        "CORS_ORIGINS": ""
+        "CORS_ORIGINS": "",
       },
       "routes": [{ "pattern": "api.mail.andersseen.dev", "custom_domain": true }],
       "d1_databases": [
@@ -60,8 +70,8 @@
           "database_name": "andersend-db",
           // Production D1 (created with `wrangler d1 create andersend-db`, WEUR).
           "database_id": "7dc35b97-17d9-4e1f-98fc-167dce578e2a",
-          "migrations_dir": "../../packages/database/migrations"
-        }
+          "migrations_dir": "../../packages/database/migrations",
+        },
       ],
       "queues": {
         "producers": [{ "binding": "EMAIL_QUEUE", "queue": "andersend-emails" }],
@@ -70,11 +80,11 @@
             "queue": "andersend-emails",
             "max_batch_size": 10,
             "max_batch_timeout": 5,
-            "max_retries": 3
-          }
-        ]
+            "max_retries": 3,
+          },
+        ],
       },
-      "send_email": [{ "name": "EMAIL" }]
-    }
-  }
+      "send_email": [{ "name": "EMAIL" }],
+    },
+  },
 }

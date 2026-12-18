@@ -118,6 +118,12 @@ these decisions fit together and `README.md` for how to run everything.
 
 ## API
 
+- **Production never falls back to mock.** Provider/sender configuration is validated by one pure
+  function (`apps/api/src/lib/config.ts`); invalid config yields 503 on `/health` and
+  `POST /v1/emails`, and `failed`/`provider_misconfigured` in the consumer. Unknown `ENVIRONMENT`
+  values count as production. `sent` means provider acceptance only; `delivered` needs independent
+  confirmation (not built). `/health` reports configuration, never deliverability.
+
 - One Cloudflare Worker (`apps/api`) exports both `fetch` and `queue` — this is what the brief
   calls "one Worker handles HTTP and queue events initially."
 - Cloudflare's Email Service moved to a simpler JSON `env.EMAIL.send({...})` API sometime after

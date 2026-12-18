@@ -18,6 +18,11 @@ non-blank plain-text body, and resolve to `{ id }` when the API accepts the mess
 
 The package SHALL export `EmailSender`, and `AndersendClient` SHALL be assignable to it.
 
+#### Scenario: Consumer depends on the structural type
+
+- **WHEN** a consumer types a dependency as `EmailSender`
+- **THEN** an `AndersendClient` can be passed without a cast
+
 ### Requirement: Typed, non-leaking errors
 
 `send` SHALL throw `AndersendInvalidInputError`, `AndersendAuthError`, `AndersendRateLimitError` or
@@ -32,3 +37,8 @@ contain the API key, recipient, subject or body, and the SDK SHALL NOT log.
 ### Requirement: Workers compatibility
 
 The SDK runtime SHALL use only `fetch`/`Headers` and import no Node built-ins.
+
+#### Scenario: Worker runtime
+
+- **WHEN** the SDK runs in a Cloudflare Worker
+- **THEN** `send` works using only `fetch`

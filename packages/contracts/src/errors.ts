@@ -7,6 +7,7 @@ export const API_ERROR_CODES = [
   "validation_error",
   "conflict",
   "internal_error",
+  "provider_unavailable",
 ] as const;
 
 export const apiErrorCodeSchema = z.enum(API_ERROR_CODES);
@@ -31,4 +32,5 @@ export const API_ERROR_STATUS: Record<ApiErrorCode, number> = {
   validation_error: 422,
   conflict: 409,
   internal_error: 500,
+  provider_unavailable: 503,
 };

@@ -16,7 +16,7 @@ test("send an email end-to-end through the mock provider", async ({ page }) => {
   await page.getByRole("button", { name: /send email/i }).click();
 
   // The send form navigates straight to the new email's details page.
-  await expect(page).toHaveURL(/\/emails\/[^/]+$/, { timeout: 10_000 });
+  await expect(page).toHaveURL(/\/emails\/(?!new$)[^/]+$/, { timeout: 10_000 });
   const emailUrl = page.url();
 
   await page.goto("/emails");

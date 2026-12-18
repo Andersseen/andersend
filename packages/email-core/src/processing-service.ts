@@ -5,6 +5,8 @@ import type { EmailProvider } from "./provider";
 export interface EmailJob {
   emailId: string;
   projectId: string;
+  /** Request ID of the HTTP call that queued the email, for log correlation. Optional: older queued messages lack it. */
+  requestId?: string;
 }
 
 export interface EmailRecordForProcessing {
@@ -101,7 +103,8 @@ export async function processEmailJob(
         ? error
         : new EmailProviderError(
             "unknown_provider_error",
-            error instanceof Error ? error.message : "Unknown provider error",
+            // Raw messages from unknown exceptions can contain recipients or internals.
+            "Unexpected provider error",
           );
 
     await options.store.markFailed(email.id, {
