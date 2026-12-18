@@ -186,7 +186,11 @@ export default class OverviewPage {
       ]);
       this.stats.set(stats);
       this.providerLabel.set(
-        health.provider === "cloudflare" ? "Cloudflare Email Service" : "Mock provider",
+        health.provider === "cloudflare"
+          ? "Cloudflare Email Service"
+          : health.provider === "invalid"
+            ? "Misconfigured (see API health)"
+            : "Mock provider",
       );
     } catch {
       this.error.set("Could not load dashboard statistics from the API.");

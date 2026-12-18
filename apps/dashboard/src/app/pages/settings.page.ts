@@ -82,7 +82,11 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
             <div class="flex items-center justify-between">
               <span class="text-muted-foreground">Active email provider</span>
               <volt-badge variant="secondary">{{
-                health.provider === "cloudflare" ? "Cloudflare Email Service" : "Mock provider"
+                health.provider === "cloudflare"
+                  ? "Cloudflare Email Service"
+                  : health.provider === "invalid"
+                    ? "Misconfigured (see API health)"
+                    : "Mock provider"
               }}</volt-badge>
             </div>
             <div class="flex items-center justify-between">

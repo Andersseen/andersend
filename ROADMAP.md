@@ -27,12 +27,15 @@ directly — see `AGENTS.md`.
   just points to it), OpenSpec (`openspec/`) for spec-driven changes, `ROADMAP.md`/`STATE.md` for
   direction and live status.
 
-## Phase 1 — Real Cloudflare deployment for `apps/api` (code done, provisioning pending)
+## Phase 1 — Real Cloudflare deployment for `apps/api` (deployed; first verified send pending)
 
 Code side landed with the `api-production-deployment` OpenSpec change: `env.production` Wrangler
 environment (`EMAIL_PROVIDER=cloudflare`, custom domain `api.mail.andersseen.dev`),
 database-backed API keys, `CORS_ORIGINS`, `pnpm deploy:api` / `db:migrate:remote` /
-`api-key:create`. Remaining, in order (README "Production deployment (API)"):
+`api-key:create`. Production-readiness hardening (`production-email-readiness`: fail-closed config, sender policy,
+readiness health, smoke test, runbook) is in PR. Provisioning steps 1–2 and the migration/deploy/key
+steps below are reported done in STATE.md; the open gate is Email Sending activation and an
+inbox-confirmed smoke send (`docs/production-runbook.md`). Original list (README "Production deployment (API)"):
 
 1. `wrangler d1 create andersend-db` — paste the id into `env.production` in
    `apps/api/wrangler.jsonc`.

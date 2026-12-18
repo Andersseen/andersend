@@ -212,8 +212,28 @@ Then, from the repo root:
 pnpm db:migrate:remote                                   # apply D1 migrations to production
 pnpm deploy:api                                          # wrangler deploy --env production
 pnpm api-key:create --name falcotech --remote            # prints the key once
-curl https://api.mail.andersseen.dev/health              # provider should be "cloudflare"
+curl https://api.mail.andersseen.dev/health              # provider "cloudflare", readiness.configuration "valid"
 ```
+
+`/health` reports **configuration** readiness only (`readiness.deliveryVerification` is always
+`not_verified`). The API refuses to send (503) when the provider configuration is invalid — there is
+no mock fallback in production — and rejects any `from` not listed in `ALLOWED_SENDERS` (403).
+Listing a sender there does not verify it with Cloudflare; the domain must be onboarded for Email
+Sending separately.
+
+### Smoke test and delivery confirmation
+
+```bash
+ANDERSEND_API_KEY=<key> pnpm email:smoke --to you@example.com                 # local API, mock, no real email
+ANDERSEND_API_KEY=<key> pnpm email:smoke --api-url https://api.mail.andersseen.dev \
+  --to you@example.com --allow-production-send                                # sends ONE real email
+```
+
+It checks health, authenticates, submits one message, polls the status (bounded by `--timeout`) and
+prints the event types; it never re-sends and never prints keys or bodies. `sent` means Cloudflare
+**accepted** the message — receipt in the inbox must be confirmed independently. Full activation,
+diagnosis and rollback steps: [`docs/production-runbook.md`](docs/production-runbook.md).
+`client.send()` in the SDK likewise confirms acceptance by Andersend (HTTP 202), not delivery.
 
 `api-key:create` also takes `--project-slug` / `--project-name` (default project:
 `andersseen-personal`, created if missing) and works against the local database without

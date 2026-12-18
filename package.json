@@ -18,6 +18,7 @@
     "db:seed:local": "pnpm --filter @andersseen/api db:seed:local",
     "db:migrate:remote": "pnpm --filter @andersseen/api db:migrate:remote",
     "api-key:create": "pnpm --filter @andersseen/api api-key:create",
+    "email:smoke": "pnpm --filter @andersseen/api email:smoke",
     "setup:local": "pnpm install && pnpm db:migrate:local && pnpm db:seed:local",
     "format:check": "prettier --check \"**/*.{ts,tsx,md,json}\" --ignore-unknown",
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\" --ignore-unknown"

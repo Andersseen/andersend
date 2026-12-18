@@ -65,6 +65,7 @@ pnpm deploy:web          # build + wrangler pages deploy for apps/web (Cloudflar
 pnpm deploy:api          # wrangler deploy --env production for apps/api (manual, not in CI)
 pnpm db:migrate:remote   # apply D1 migrations to the production database
 pnpm api-key:create --name <consumer> [--remote]   # mint an API key; prints it once
+pnpm email:smoke --to <addr> [--api-url <url> --allow-production-send]   # one-send smoke test; REAL email when non-local
 
 pnpm format              # prettier --write across ts/tsx/md/json (printWidth 100)
 pnpm format:check        # prettier --check; run in CI before lint
@@ -150,7 +151,9 @@ Both are swapped purely via environment/config — never touch route or queue co
 - `EmailProvider` (`packages/email-core/src/provider.ts`): `MockEmailProvider` (default) fails
   deterministically when `fail@example.com` appears in `to`/`cc`/`bcc` (used by tests/seed data to
   exercise the failure path); `CloudflareEmailProvider` calls the `env.EMAIL.send()` binding.
-  Selected by `apps/api/src/lib/provider-factory.ts` from `EMAIL_PROVIDER`.
+  Selected by `apps/api/src/lib/provider-factory.ts` from `EMAIL_PROVIDER`, validated by
+  `apps/api/src/lib/config.ts` (fail-closed: no mock fallback, mock rejected in production;
+  `ALLOWED_SENDERS` restricts `from`). See `docs/production-runbook.md`.
 - `ApiKeyAuthProvider` (`apps/api/src/lib/auth-provider.ts`): `CompositeApiKeyAuthProvider` tries
   `DatabaseApiKeyAuthProvider` first (keys look like `and_<id8>_<secret>`; looked up by prefix,
   SHA-256 compared in constant time, revoked keys excluded, `last_used_at` touched via

@@ -1,3 +1,8 @@
 # Copy to `.dev.vars` (gitignored) for local development.
 # The dashboard and SDK examples use this exact value.
 ANDERSEND_API_KEY=and_dev_local
+
+# Sender policy and provider are set in wrangler.jsonc `vars` (ALLOWED_SENDERS, DEFAULT_FROM,
+# EMAIL_PROVIDER). Locally they default to the mock provider with no sender restriction.
+# For `pnpm email:smoke`, export ANDERSEND_API_KEY in your shell (the script reads the environment,
+# not this file) and never pass the key as an argument.

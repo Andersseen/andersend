@@ -5,7 +5,7 @@ changes it. This is the "what's true today" doc; `ROADMAP.md` is "where we're he
 `context.md` is "why we built it this way." Don't let this file go stale — a wrong STATE.md is worse
 than none, since the next session will trust it.
 
-**Last updated:** 2026-12-16
+**Last updated:** 2026-12-18
 
 ## Current phase
 
@@ -30,19 +30,32 @@ sends will fail until it is. See `ROADMAP.md` Phase 1.
 
 ## In flight / not yet committed
 
-- `feat/sdk-send-api` (PR #6, OpenSpec change `sdk-send-api`): `client.send()`, the `EmailSender`
-  type and typed send errors in `@andersseen/sdk`, for ForgeCMS login codes. The SDK is still
-  `private` / unpublished; distribution is an open question.
-- OpenSpec change `api-production-deployment` (merged in PR #4) — archive once a real send works.
+- `feat/production-email-readiness` (OpenSpec change `production-email-readiness`): fail-closed
+  provider config, sender policy (`ALLOWED_SENDERS`), `/health` readiness, hardened Cloudflare
+  adapter, correlated safe logging, `pnpm email:smoke`, and `docs/production-runbook.md`. Engineering
+  complete in the PR; **not deployed**, so the live Worker still runs the previous code (its
+  `/health` has no `readiness` block).
+- Merged: `sdk-send-api` (PR #6, merged 2026-12-16): `client.send()`, `EmailSender`, typed errors in
+  `@andersseen/sdk`. `client.send()` confirms acceptance by **Andersend** (HTTP 202), not delivery.
+  The SDK is still `private` / unpublished.
+- OpenSpec `api-production-deployment` stays open until a real send is confirmed in an inbox.
+- **Dashboard deploy failure (separate, known):** the `deploy-dashboard` job fails on `main` pushes
+  with `Authentication error [code: 10000]` on `/accounts/*/workers/subdomain` (Cloudflare API token
+  / account permissions). Not caused by code; not suppressed. `deploy-web` and the build job are
+  independent.
 
 ## Next up
 
-1. `wrangler email sending enable andersseen.dev`, then a real test send to an own inbox.
+1. Owner: verify/enable Cloudflare Email Sending for `andersseen.dev`, deploy, then run
+   `pnpm email:smoke --allow-production-send` and confirm inbox receipt — steps in
+   `docs/production-runbook.md`. **Production delivery is not verified until that is done.**
 2. Switch FalcoTech's contact form from Resend to Andersend (keep Resend as fallback); set
    `ANDERSEND_API_KEY` in Vercel.
 3. CI deploy job for `apps/api`.
 
 ## Known gaps to keep in mind
 
-- Production emails stop at `sent` (no delivery webhooks).
+- Production emails stop at `sent` (no delivery webhooks). `sent` = accepted by Cloudflare.
+- Email bodies/verification codes are stored in D1 and readable by project keys; retention and key
+  scopes are for the next security increment. No queue recovery/outbox.
 - Key revocation is a manual SQL `UPDATE`; no create/rotate/revoke endpoints or UI yet.
