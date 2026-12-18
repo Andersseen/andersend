@@ -38,6 +38,7 @@ export class MisconfiguredEmailProvider implements EmailProvider {
     throw new EmailProviderError(
       "provider_misconfigured",
       "Email provider is not configured correctly; see /health readiness issues",
+      "configuration",
     );
   }
 }

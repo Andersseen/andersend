@@ -75,6 +75,33 @@ describe("client.send", () => {
   });
 
   it.each([
+    ["with spaces", "has space"],
+    ["empty", ""],
+    ["too long", "k".repeat(256)],
+    ["non-ascii", "clé"],
+  ])("rejects an idempotency key the API would reject (%s) before any request", async (_n, key) => {
+    const fetchMock = vi.fn();
+    const client = createAndersendClient({ apiKey: SECRET_KEY, fetch: fetchMock });
+    await expect(client.send({ ...message, idempotencyKey: key })).rejects.toMatchObject({
+      fields: ["idempotencyKey"],
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("surfaces an idempotency conflict (409) as an invalid-input error without echoing content", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        reply({ error: { code: "conflict", message: "m", requestId: "r1" } }, 409),
+      );
+    const client = createAndersendClient({ apiKey: SECRET_KEY, fetch: fetchMock });
+    const error = await client.send({ ...message, idempotencyKey: "k-1" }).catch((e) => e);
+    expect(error).toBeInstanceOf(AndersendInvalidInputError);
+    expect(error.status).toBe(409);
+    expect(JSON.stringify(error)).not.toContain("482913");
+  });
+
+  it.each([
     ["to", { to: "a@b.co, c@d.co" }],
     ["to", { to: "not-an-email" }],
     ["subject", { subject: "Hi\r\nBcc: evil@x.co" }],

@@ -241,6 +241,7 @@ function atOffset(now: Date, dayOffset: number, hour: number, minute: number): D
 export async function buildSeedStatements(now: Date = new Date()): Promise<SeedStatement[]> {
   const nowIso = now.toISOString();
   const statements: SeedStatement[] = [
+    deleteAll("email_dispatches"),
     deleteAll("email_events"),
     deleteAll("emails"),
     deleteAll("templates"),

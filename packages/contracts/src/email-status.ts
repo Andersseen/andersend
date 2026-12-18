@@ -1,6 +1,13 @@
 import { z } from "zod";
 
-export const EMAIL_STATUSES = ["queued", "processing", "sent", "delivered", "failed"] as const;
+export const EMAIL_STATUSES = [
+  "queued",
+  "processing",
+  "sent",
+  "delivered",
+  "failed",
+  "delivery_unknown",
+] as const;
 
 export const emailStatusSchema = z.enum(EMAIL_STATUSES);
 
@@ -12,7 +19,11 @@ export type EmailStatus = z.infer<typeof emailStatusSchema>;
  */
 export const EMAIL_STATUS_TRANSITIONS: Record<EmailStatus, EmailStatus[]> = {
   queued: ["processing", "failed"],
-  processing: ["sent", "delivered", "failed"],
+  // `processing -> queued` is a bounded retry or the release of a claim that never started a send.
+  // `delivery_unknown` is entered when a provider call may or may not have been accepted.
+  processing: ["queued", "sent", "delivered", "failed", "delivery_unknown"],
+  // Left only by an explicit operator resolution (or a late, token-guarded completion).
+  delivery_unknown: ["queued", "sent", "delivered", "failed"],
   sent: ["delivered", "failed"],
   delivered: [],
   failed: [],

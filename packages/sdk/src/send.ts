@@ -1,4 +1,4 @@
-import { sendEmailAcceptedResponseSchema } from "@andersseen/contracts";
+import { isValidIdempotencyKey, sendEmailAcceptedResponseSchema } from "@andersseen/contracts";
 import {
   AndersendAuthError,
   AndersendInvalidInputError,
@@ -30,7 +30,12 @@ export interface SendMessage {
   /** Defaults to the client's `defaultFrom`, then the API's default sender. */
   from?: string;
   replyTo?: string;
-  /** Makes retries after a transient failure safe (the API de-duplicates on it). */
+  /**
+   * Makes retries after a transient failure safe: the API de-duplicates on it per project.
+   * Generate ONE key per logical message (e.g. a UUID stored with the message or derived from the
+   * form submission) and reuse it for every retry of that same message. A new key per retry
+   * creates a new email. Reusing a key with a different payload is rejected (HTTP 409).
+   */
   idempotencyKey?: string;
 }
 
@@ -69,13 +74,9 @@ function validate(message: SendMessage, defaultFrom?: string): string[] {
       bad.push(field);
     }
   }
-  if (
-    m.idempotencyKey !== undefined &&
-    (!str(m.idempotencyKey) ||
-      !m.idempotencyKey ||
-      m.idempotencyKey.length > 255 ||
-      CONTROL_CHARS.test(m.idempotencyKey))
-  ) {
+  // Same rule the API enforces (1-255 visible ASCII, no spaces), so a key the SDK accepts is
+  // never rejected by the server.
+  if (m.idempotencyKey !== undefined && !isValidIdempotencyKey(m.idempotencyKey)) {
     bad.push("idempotencyKey");
   }
   return bad;

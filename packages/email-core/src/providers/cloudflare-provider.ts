@@ -1,5 +1,5 @@
 import { parseEmailAddress } from "@andersseen/contracts";
-import { EmailProviderError } from "../errors";
+import { EmailProviderError, type ProviderErrorClass } from "../errors";
 import type { EmailProvider, EmailProviderResult, RenderedEmail } from "../provider";
 
 /**
@@ -9,7 +9,7 @@ import type { EmailProvider, EmailProviderResult, RenderedEmail } from "../provi
 function toBindingAddress(address: string): string | EmailAddress {
   const parsed = parseEmailAddress(address);
   if (!parsed) {
-    throw new EmailProviderError("invalid_address", "An email address is malformed");
+    throw new EmailProviderError("invalid_address", "An email address is malformed", "permanent");
   }
   return parsed.name ? { name: parsed.name, email: parsed.email } : parsed.email;
 }
@@ -40,6 +40,46 @@ const KNOWN_ERRORS: Record<string, string> = {
   E_INTERNAL_SERVER_ERROR: "Cloudflare Email Service is temporarily unavailable",
 };
 
+/**
+ * Replay-safety classification. Cloudflare documents NO idempotency/deduplication for `send()` and
+ * does not document any error code as "the message was definitely not accepted" (checked against
+ * developers.cloudflare.com/email-service/api/send-emails/workers-api/). So the default for any
+ * code not listed here, and for every non-coded failure, is `unknown`: never retried.
+ *
+ *  - retryable: `E_EMAIL_SENDING_NOT_READY` (docs: "Retry the send later") and
+ *    `E_RATE_LIMIT_EXCEEDED` (a limiter rejection that precedes acceptance; the docs' own sample
+ *    treats it as "try again later"). The latter is the one judgement call: the residual risk is a
+ *    duplicate if Cloudflare reported the limit after accepting, and is bounded by the retry cap.
+ *  - E_INTERNAL_SERVER_ERROR is deliberately `unknown`: a server fault can follow acceptance.
+ *  - E_DELIVERY_FAILED is `permanent`: the recipient's server rejected it.
+ */
+const CLASSIFICATION: Record<string, ProviderErrorClass> = {
+  E_VALIDATION_ERROR: "permanent",
+  E_FIELD_MISSING: "permanent",
+  E_TOO_MANY_RECIPIENTS: "permanent",
+  E_TOO_MANY_ATTACHMENTS: "permanent",
+  E_SENDER_NOT_VERIFIED: "configuration",
+  E_SENDER_DOMAIN_NOT_AVAILABLE: "configuration",
+  E_SENDER_DOMAIN_NOT_CONFIGURED: "configuration",
+  E_EMAIL_SENDING_NOT_READY: "retryable",
+  E_RECIPIENT_NOT_ALLOWED: "permanent",
+  E_RECIPIENT_PLAN_RESTRICTED: "permanent",
+  E_RECIPIENT_SUPPRESSED: "permanent",
+  E_ACCOUNT_SUSPENDED: "configuration",
+  E_CONTENT_TOO_LARGE: "permanent",
+  E_DELIVERY_FAILED: "permanent",
+  E_RATE_LIMIT_EXCEEDED: "retryable",
+  E_DAILY_LIMIT_EXCEEDED: "configuration",
+  E_INTERNAL_SERVER_ERROR: "unknown",
+  E_HEADER_NOT_ALLOWED: "permanent",
+  E_HEADER_USE_API_FIELD: "permanent",
+  E_HEADER_VALUE_INVALID: "permanent",
+  E_HEADER_VALUE_TOO_LONG: "permanent",
+  E_HEADER_NAME_INVALID: "permanent",
+  E_HEADERS_TOO_LARGE: "permanent",
+  E_HEADERS_TOO_MANY: "permanent",
+};
+
 const CODE_PATTERN = /^E_[A-Z0-9_]{1,60}$/;
 
 /** Exported for tests: maps any thrown value to a code + fixed message, never the raw message. */
@@ -53,9 +93,15 @@ export function mapCloudflareError(error: unknown): EmailProviderError {
     return new EmailProviderError(
       raw.toLowerCase(),
       KNOWN_ERRORS[raw] ?? "Cloudflare Email Service rejected the message",
+      CLASSIFICATION[raw] ?? "unknown",
     );
   }
-  return new EmailProviderError("cloudflare_send_failed", "Cloudflare Email Service send failed");
+  // No documented code: could be a network fault or timeout after acceptance. Outcome unknown.
+  return new EmailProviderError(
+    "cloudflare_send_failed",
+    "Cloudflare Email Service send failed",
+    "unknown",
+  );
 }
 
 /**
@@ -84,6 +130,7 @@ export class CloudflareEmailProvider implements EmailProvider {
         throw new EmailProviderError(
           "invalid_provider_response",
           "Cloudflare accepted the send but returned no message id",
+          "unknown",
         );
       }
       return { providerMessageId: messageId };

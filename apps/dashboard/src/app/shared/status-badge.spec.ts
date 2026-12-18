@@ -25,6 +25,12 @@ describe("AppStatusBadge", () => {
     expect(screen.getByText("Failed")).toBeInTheDocument();
   });
 
+  it("labels an uncertain provider outcome without calling it failed", async () => {
+    await render(AppStatusBadge, { inputs: { status: "delivery_unknown" }, providers });
+    expect(screen.getByText("Delivery unknown")).toBeInTheDocument();
+    expect(screen.queryByText("Failed")).not.toBeInTheDocument();
+  });
+
   it("applies muted styling for queued emails", async () => {
     const { container } = await render(AppStatusBadge, { inputs: { status: "queued" }, providers });
     expect(container.querySelector("span")).toHaveClass("text-muted-foreground");

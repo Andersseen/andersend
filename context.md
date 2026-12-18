@@ -153,6 +153,27 @@ these decisions fit together and `README.md` for how to run everything.
   not a general-purpose template engine, by design ("do not introduce an unrestricted template
   execution engine").
 
+## Queue reliability (`queue-reliability`)
+
+- **No exactly-once claim.** Cloudflare Email Service documents no idempotency, no deduplication and
+  no error code that guarantees "not accepted", so the guarantee is at-least-once publication and at
+  most one provider call per ownership claim. Anything uncertain is `delivery_unknown`: honest, and
+  an operator resolves it. Auto-retrying "probably failed" sends was rejected because a duplicate
+  verification email is worse than a delayed one.
+- **D1 outbox, not a distributed transaction.** A D1 `batch()` is atomic; a Queue send is not part
+  of it. The outbox row is the durable intent; duplicate publication is expected and neutralised by
+  the claim. Rejected: Durable Objects / Redis / a separate service (scope), queue-first publish
+  (job for an email that never committed), a DLQ (state-based recovery already covers dropped
+  messages, and it would be a new production resource).
+- **Public `delivery_unknown` status** instead of hiding it in `processing`/`failed`, because both
+  would misreport. Token, lease and counters stay in private columns.
+- **HMAC fingerprints, not plain hashes**, for idempotency payload comparison: stored bodies are
+  already readable in D1, but a stored unkeyed hash of a 6-digit code would be trivially reversible
+  and the point of the fingerprint is to avoid adding that. Template _content_ is deliberately not
+  part of equivalence so retries survive template edits.
+- **Recovery CLI over an admin endpoint**: no new attack surface; authorization is Cloudflare
+  credentials for the database, like `api-key:create`.
+
 ## Authentication
 
 - **Database-backed keys** (`api_keys`: prefix + SHA-256 hash) authenticate `/v1/*`. Format

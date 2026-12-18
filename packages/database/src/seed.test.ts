@@ -8,6 +8,7 @@ describe("buildSeedStatements", () => {
     const deletes = statements.filter((statement) => statement.sql.startsWith("DELETE"));
 
     expect(deletes.map((statement) => statement.sql)).toEqual([
+      "DELETE FROM email_dispatches",
       "DELETE FROM email_events",
       "DELETE FROM emails",
       "DELETE FROM templates",

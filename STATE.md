@@ -5,7 +5,7 @@ changes it. This is the "what's true today" doc; `ROADMAP.md` is "where we're he
 `context.md` is "why we built it this way." Don't let this file go stale — a wrong STATE.md is worse
 than none, since the next session will trust it.
 
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-18 (queue-reliability)
 
 ## Current phase
 
@@ -30,12 +30,18 @@ sends will fail until it is. See `ROADMAP.md` Phase 1.
 
 ## In flight / not yet committed
 
-- `feat/production-email-readiness` (OpenSpec change `production-email-readiness`): fail-closed
-  provider config, sender policy (`ALLOWED_SENDERS`), `/health` readiness, hardened Cloudflare
-  adapter, correlated safe logging, `pnpm email:smoke`, and `docs/production-runbook.md`. Engineering
-  complete in the PR; **not deployed**, so the live Worker still runs the previous code (its
-  `/health` has no `readiness` block).
-- Merged: `sdk-send-api` (PR #6, merged 2026-12-16): `client.send()`, `EmailSender`, typed errors in
+- `feat/queue-reliability` (OpenSpec change `queue-reliability`, **PR open, not merged, not deployed**):
+  transactional outbox (`email_dispatches`), race-safe + fingerprinted idempotency (`409` on a
+  conflicting payload), atomic processing claims with ownership tokens, interrupted-processing
+  recovery via a cron-triggered dispatcher/reconciler, provider error classification with bounded
+  retries, new public status `delivery_unknown`, and `pnpm queue:recovery`. Adds migration
+  `0007_queue_reliability.sql` — **not applied to production**; applying it, setting the
+  `IDEMPOTENCY_FINGERPRINT_KEY` secret and deploying need the owner (see the runbook's rollout
+  section). The live Worker still runs pre-#7 code.
+- Merged: `production-email-readiness` (PR #7, 2026-12-18): fail-closed provider config, sender
+  policy, `/health` readiness, hardened Cloudflare adapter, safe logging, `pnpm email:smoke`,
+  `docs/production-runbook.md`. **Merged ≠ deployed**: the live `/health` has no `readiness` block.
+- Merged: `sdk-send-api` (PR #6, 2026-12-16): `client.send()`, `EmailSender`, typed errors in
   `@andersseen/sdk`. `client.send()` confirms acceptance by **Andersend** (HTTP 202), not delivery.
   The SDK is still `private` / unpublished.
 - OpenSpec `api-production-deployment` stays open until a real send is confirmed in an inbox.
@@ -57,5 +63,9 @@ sends will fail until it is. See `ROADMAP.md` Phase 1.
 
 - Production emails stop at `sent` (no delivery webhooks). `sent` = accepted by Cloudflare.
 - Email bodies/verification codes are stored in D1 and readable by project keys; retention and key
-  scopes are for the next security increment. No queue recovery/outbox.
+  scopes are for the next security increment.
+- No exactly-once delivery (provider has no idempotency). Uncertain provider outcomes become
+  `delivery_unknown` and need an operator (`pnpm queue:recovery`); there are no delivery webhooks to
+  resolve them automatically. Recovery runs on a 1-minute cron, so it requires the Cron Trigger to be
+  deployed. Real production delivery remains **unverified** (activation gate open).
 - Key revocation is a manual SQL `UPDATE`; no create/rotate/revoke endpoints or UI yet.

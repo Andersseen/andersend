@@ -3,6 +3,7 @@ import {
   emailListResponseSchema,
   emailResponseSchema,
   sendEmailAcceptedResponseSchema,
+  isValidIdempotencyKey,
   sendEmailRequestSchema,
   type EmailEvent,
   type EmailListQuery,
@@ -29,6 +30,9 @@ export function createEmailsResource(http: HttpClient): EmailsResource {
     async send(input) {
       const { idempotencyKey, ...body } = input;
       const payload = sendEmailRequestSchema.parse(body);
+      if (idempotencyKey !== undefined && !isValidIdempotencyKey(idempotencyKey)) {
+        throw new TypeError("Invalid idempotencyKey: use 1-255 visible ASCII characters");
+      }
 
       return http.request(
         "/v1/emails",

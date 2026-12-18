@@ -97,13 +97,14 @@ http://localhost:4200 for the marketing landing page that explains the project.
 
 ## Environment variables
 
-| Variable                 | Where                              | Purpose                                                                               |
-| ------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------- |
-| `ANDERSEND_API_KEY`      | `apps/api/.dev.vars`               | Bearer token accepted by `/v1/*` routes locally. Defaults to `and_dev_local`.         |
-| `EMAIL_PROVIDER`         | `apps/api/wrangler.jsonc` (`vars`) | `mock` (default) or `cloudflare`.                                                     |
-| `ENVIRONMENT`            | `apps/api/wrangler.jsonc` (`vars`) | `local` in this iteration.                                                            |
-| `VITE_API_BASE_URL`      | `apps/dashboard/.env`              | Overrides the API origin the dashboard talks to. Defaults to `http://localhost:8787`. |
-| `VITE_ANDERSEND_API_KEY` | `apps/dashboard/.env`              | Overrides the dev API key the dashboard sends. Defaults to `and_dev_local`.           |
+| Variable                      | Where                                 | Purpose                                                                                                                                                         |
+| ----------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ANDERSEND_API_KEY`           | `apps/api/.dev.vars`                  | Bearer token accepted by `/v1/*` routes locally. Defaults to `and_dev_local`.                                                                                   |
+| `EMAIL_PROVIDER`              | `apps/api/wrangler.jsonc` (`vars`)    | `mock` (default) or `cloudflare`.                                                                                                                               |
+| `ENVIRONMENT`                 | `apps/api/wrangler.jsonc` (`vars`)    | `local` in this iteration.                                                                                                                                      |
+| `IDEMPOTENCY_FINGERPRINT_KEY` | Worker secret (`wrangler secret put`) | HMAC key (≥ 16 chars) for idempotency request fingerprints. Required in production for requests that send `Idempotency-Key`; local/test use a built-in dev key. |
+| `VITE_API_BASE_URL`           | `apps/dashboard/.env`                 | Overrides the API origin the dashboard talks to. Defaults to `http://localhost:8787`.                                                                           |
+| `VITE_ANDERSEND_API_KEY`      | `apps/dashboard/.env`                 | Overrides the dev API key the dashboard sends. Defaults to `and_dev_local`.                                                                                     |
 
 Secrets are never committed: `.dev.vars` and `.env` are gitignored, and only `.env.example` /
 `.dev.vars.example` are tracked.
@@ -118,8 +119,8 @@ pnpm db:migrate:local
 pnpm db:seed:local
 ```
 
-Seeding always clears and rebuilds the five tables (`projects`, `api_keys`, `templates`, `emails`,
-`email_events`), so it's safe to re-run at any time. It seeds one project (`Andersseen Personal`),
+Seeding always clears and rebuilds the tables (`projects`, `api_keys`, `templates`, `emails`,
+`email_events`, `email_dispatches`), so it's safe to re-run at any time. It seeds one project (`Andersseen Personal`),
 one development API key display row, the three built-in templates, and roughly twenty emails
 spread across the last seven days with a realistic mix of `delivered`/`failed` statuses.
 
@@ -188,6 +189,9 @@ Not implemented (see `context.md` for the reasoning):
 - API key create/rotate/revoke over HTTP or in the dashboard — keys are minted with
   `pnpm api-key:create` and revoked by setting `revoked_at` in D1; the dashboard view is read-only
 - Delivery/bounce webhooks: production emails stop at `sent` (accepted by Cloudflare)
+- Exactly-once external delivery: Andersend gives at-least-once publication and at most one provider
+  call per ownership claim; an uncertain provider outcome becomes `delivery_unknown` and is never
+  resent automatically (see "Reliability and idempotency")
 - A CI deploy job for the API
 - Advanced analytics and drag-and-drop email building
 
@@ -240,6 +244,32 @@ diagnosis and rollback steps: [`docs/production-runbook.md`](docs/production-run
 `--remote`. To revoke a key:
 `npx wrangler d1 execute andersend-db --env production --remote --command "UPDATE api_keys SET revoked_at = datetime('now') WHERE name = 'falcotech'"`.
 
+### Reliability and idempotency
+
+`202` from `POST /v1/emails` means the email is **durably accepted** (stored together with its
+`queued` event and a publish intent in one D1 transaction). It does not mean Cloudflare accepted it
+(`sent`) or that it reached an inbox.
+
+- **Retrying one logical message → reuse the same `Idempotency-Key`.** Same project + same key +
+  equivalent request returns the original `id` (header `Idempotent-Replayed: true`), even when the
+  retries run concurrently; the same key with a different request returns `409 conflict`. Never
+  generate a fresh key per retry — that creates a new email. Keys are 1–255 visible ASCII
+  characters without spaces (a UUID per logical message is ideal), unique per project. Two requests
+  are "equivalent" when they agree on the effective sender, the recipient sets (order ignored),
+  `replyTo`, `subject`/`html`/`text`, and for templates the template slug and `variables`
+  (template edits between retries do not matter; replays are never re-rendered). Requests without a
+  key are never de-duplicated.
+- **Statuses:** `queued` → `processing` → `sent` (provider accepted) → `delivered` (confirmed; only
+  the mock provider sets it today) or `failed` (the provider definitively did not accept it).
+  `delivery_unknown` means the provider call may or may not have been accepted (timeout, crash,
+  lost result); Andersend does not retry it or call it failed, and an operator resolves it
+  (`pnpm queue:recovery`, see `docs/production-runbook.md`).
+- **Retries:** only provider rejections that are safe to replay (rate limiting, sending-not-ready)
+  are retried automatically — at most 3 provider calls with 30 s / 60 s backoff. Interrupted jobs
+  that never started sending are recovered automatically by the cron dispatcher.
+- **Limits:** no exactly-once guarantee (the provider offers no idempotency); the dispatcher runs
+  every minute, so recovery latency is about a minute.
+
 ### Calling it from another project
 
 Server-side only (never ship a key to a browser):
@@ -250,6 +280,9 @@ const response = await fetch("https://api.mail.andersseen.dev/v1/emails", {
   headers: {
     Authorization: `Bearer ${process.env.ANDERSEND_API_KEY}`,
     "Content-Type": "application/json",
+    // ONE key per logical message, reused on every retry of that message (e.g. a UUID saved with
+    // the form submission). A new key per retry would create a new email.
+    "Idempotency-Key": messageId,
   },
   body: JSON.stringify({
     from: "hello@andersseen.dev",

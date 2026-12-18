@@ -10,3 +10,7 @@ export * from "./repositories/templates";
 export * from "./repositories/emails";
 export * from "./repositories/email-events";
 export * from "./repositories/stats";
+export * from "./repositories/sql";
+export * from "./repositories/processing";
+export * from "./repositories/dispatches";
+export * from "./repositories/recovery";

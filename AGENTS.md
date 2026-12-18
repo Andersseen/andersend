@@ -66,6 +66,8 @@ pnpm deploy:api          # wrangler deploy --env production for apps/api (manual
 pnpm db:migrate:remote   # apply D1 migrations to the production database
 pnpm api-key:create --name <consumer> [--remote]   # mint an API key; prints it once
 pnpm email:smoke --to <addr> [--api-url <url> --allow-production-send]   # one-send smoke test; REAL email when non-local
+pnpm queue:recovery inspect --project <slug> [--remote]   # read-only report of stuck/ambiguous emails
+pnpm queue:recovery resolve --project <slug> --email <id> --outcome sent|failed|resend [--apply]   # dry-run unless --apply
 
 pnpm format              # prettier --write across ts/tsx/md/json (printWidth 100)
 pnpm format:check        # prettier --check; run in CI before lint
@@ -121,27 +123,36 @@ packages/
    around `@hono/zod-validator` that normalizes failures into the shared `ApiError` envelope), then
    call `packages/database` repository functions directly — **no raw SQL and no business logic in
    route handlers**.
-4. `POST /v1/emails` additionally resolves a template, renders it via `email-core`'s
-   `renderTemplate`, inserts the email as `queued`, and sends an `EmailJob` to the Cloudflare Queue.
+4. `POST /v1/emails` additionally validates `Idempotency-Key`, resolves a template, renders it via
+   `email-core`'s `renderTemplate`, and durably accepts the email (`acceptEmail`: email + event +
+   outbox row in one D1 batch) before publishing an `EmailJob` to the Cloudflare Queue.
 5. Every response is validated against the shared `contracts` schemas on both ends (API and
    dashboard/SDK), so a shape drift fails loudly instead of silently.
 
 ### Queue processing
 
 The consumer (`apps/api/src/queue.ts`) is a thin adapter — it validates the message, builds an
-`EmailProcessingStore` and an `EmailProvider`, then delegates all lifecycle logic to `email-core`'s
-`processEmailJob`. That function loads the email and no-ops if its status isn't `queued`, which is
-what makes redelivery/duplicate processing safe. Terminal outcomes (`delivered`, `failed`) always
-ack; only unexpected exceptions call `message.retry()`. Local Cloudflare Queues run in-process via
-Miniflare (bundled with Wrangler), so `wrangler dev` runs producer and consumer together with no
-extra setup.
+`EmailProcessingStore` (D1, project-scoped) and an `EmailProvider`, then delegates all lifecycle
+logic to `email-core`'s `processEmailJob`. That function takes an **atomic ownership claim**
+(`queued → processing` with a token and lease), persists a "send started" marker, makes at most one
+provider call, and records the outcome through token-guarded writes. Every outcome acks; only a
+storage error _before_ a send started calls `message.retry()`. Retries of confirmed-retryable
+provider rejections go through the outbox, never `message.retry()`. A cron-triggered
+`scheduled()` handler (`apps/api/src/lib/dispatcher.ts`) drains pending outbox rows and reconciles
+stale claims. Rules to keep: never add a status write that is not conditional on the claim token;
+never auto-resend an `unknown` provider outcome; never put recipients/subjects/bodies in logs or
+diagnostics. Local Cloudflare Queues run in-process via Miniflare (bundled with Wrangler), so
+`wrangler dev` runs producer and consumer together with no extra setup. See
+`openspec/changes/queue-reliability/design.md`.
 
 Email status lifecycle (`packages/contracts/src/email-status.ts`, enforced by
 `canTransitionEmailStatus`):
 
 ```text
-queued → processing → sent → delivered
-                    ↘ failed        ↘ failed
+queued ⇄ processing → sent → delivered
+  ↓          ↓ ↘ failed        ↘ failed
+failed       ↓
+        delivery_unknown   (left only by explicit operator resolution)
 ```
 
 ### Provider and auth abstractions
@@ -185,10 +196,10 @@ declare `^21.x` peer ranges — don't bump Angular without checking those peers 
 ### Database
 
 D1 migrations live in `packages/database/migrations` but are applied _from_ `apps/api` (its
-`wrangler.jsonc` points `migrations_dir` there). Five tables, all scoped by `project_id`:
+`wrangler.jsonc` points `migrations_dir` there). Six tables, all scoped by `project_id`:
 `projects`, `api_keys` (stores only `prefix` + SHA-256 `key_hash`, never plaintext), `templates`,
 `emails` (JSON-string array/object fields, (de)serialized in `packages/database/src/mappers.ts`),
-`email_events` (append-only audit trail per email).
+`email_events` (append-only audit trail per email), `email_dispatches` (transactional outbox).
 
 ## Conventions worth knowing
 

@@ -53,59 +53,114 @@ export) — the repository/mapper code that the API uses at request time has no 
    `ApiError` envelope), then call `packages/database` repository functions — no raw SQL and no
    business logic lives in the route handlers themselves.
 5. `POST /v1/emails` additionally resolves a template (if one was requested), renders it with
-   `packages/email-core`'s `renderTemplate`, inserts the email as `queued`, and sends an `EmailJob`
-   (`{ emailId, projectId }`) to the Cloudflare Queue.
+   `packages/email-core`'s `renderTemplate`, durably accepts the email (email + `queued` event + dispatch intent in one D1 transaction), and
+   then publishes an `EmailJob` (`{ emailId, projectId, requestId }`) to the Cloudflare Queue.
 6. Every response follows the shared `contracts` schemas; the dashboard and SDK parse responses
    against those same schemas, so a shape drift fails loudly on both ends instead of silently.
 
 ## Queue processing flow
 
+Delivery semantics are **at-least-once publication, at-most-one provider call per ownership
+claim**. Andersend never promises exactly-once external delivery (Cloudflare Email Service has no
+documented idempotency or "definitely not accepted" signal). Full rationale and failure analysis:
+`openspec/changes/queue-reliability/design.md`.
+
 ```mermaid
 flowchart TD
-  A[POST /v1/emails] -->|insert queued email + queued event| B[(D1)]
-  A -->|send EmailJob| C[Cloudflare Queue]
+  A[POST /v1/emails] -->|one D1 batch: email + queued event + dispatch intent| B[(D1)]
+  A -->|best-effort publish| C[Cloudflare Queue]
+  CR[cron: dispatcher + reconciler] -->|drain pending intents, bounded + leased| C
+  CR -->|expired claim, no send started| B
+  CR -->|expired claim, send started| U[delivery_unknown]
   C --> D[queue consumer]
-  D -->|status already terminal?| E{Idempotent skip}
-  D -->|status = queued| F[mark processing + event]
-  F --> G[provider.send]
-  G -->|success| H[mark delivered/sent + event]
-  G -->|failure| I[mark failed + event]
-  H --> J[message.ack]
+  D -->|atomic claim: queued → processing + token| B
+  D -->|claim lost: duplicate / terminal / not due| K[ack, no-op]
+  D -->|mark send started| B
+  D --> G[provider.send]
+  G -->|accepted| H[sent / delivered + event, token-guarded]
+  G -->|permanent / configuration| I[failed + event]
+  G -->|retryable, attempts left| R[queued + delayed dispatch intent]
+  G -->|unknown outcome / timeout| U
+  H --> J[ack]
   I --> J
-  E --> J
+  R --> J
+  U --> J
 ```
 
-The consumer (`apps/api/src/queue.ts`) is a thin adapter: it validates each message body with Zod,
-builds an `EmailProcessingStore` (`apps/api/src/lib/processing-store.ts`, backed by
-`packages/database`) and an `EmailProvider` (mock or Cloudflare, selected by `EMAIL_PROVIDER`), and
-delegates all lifecycle logic to `packages/email-core`'s `processEmailJob`. That function is what
-makes processing idempotent: it loads the email, and if its status isn't `queued` it's a no-op —
-so a redelivered queue message (or two people clicking "retry" at once) can never double-send or
-double-transition an email. Business-level outcomes (`delivered`, `failed`) are both terminal and
-always acked; only unexpected exceptions (e.g. a D1 outage) call `message.retry()`.
+**Durable acceptance.** `acceptEmail` writes the email, its `queued` event and an
+`email_dispatches` row (the transactional outbox) in one D1 `batch()` (= one SQLite transaction).
+HTTP 202 means exactly that: durably accepted for asynchronous processing — not provider acceptance,
+not inbox delivery. Publishing to the queue cannot be part of that transaction, so the Worker
+publishes right after and marks the intent `dispatched`; if it fails or dies, the intent stays
+`pending` and the cron-triggered dispatcher publishes it (≤ 25 per run, 60 s leases so concurrent
+runs never share a row, exponential backoff, 8 attempts, then the intent is `exhausted` and the
+never-sent email `failed` with `dispatch_exhausted`). A crash between publishing and marking
+re-publishes later: duplicate queue messages are expected and harmless.
 
-Local Cloudflare Queues are simulated in-process by Miniflare (bundled with Wrangler 4), so
-`wrangler dev` runs the producer and consumer together with no extra setup or fallback needed.
+**Idempotency.** `(project_id, idempotency_key)` is a unique index and the only arbiter, so
+concurrent requests converge on one email; the loser re-reads and returns the original id. A keyed
+HMAC fingerprint of the logical request (effective sender, recipient sets, subject/bodies, or
+template slug + variables — never rendered output or template content) turns a reused key with a
+different request into `409 conflict`. Replays never re-render or re-queue. Rows from before the
+migration have no fingerprint and are treated as replays.
+
+**Atomic claims.** The consumer (`apps/api/src/queue.ts`) is a thin adapter around email-core's
+`processEmailJob`. `claim` is one conditional `UPDATE … RETURNING` that moves a due `queued` email
+of that project to `processing` with an ownership token and 5-minute lease. A durable
+`send_started_at` marker is written **before** the provider call. Every outcome write is a batch of
+`[conditional event INSERT, token-guarded UPDATE]`, so a stale owner changes nothing and events
+cannot duplicate. Outcome persistence is separate from the provider call: if the write fails
+after the provider accepted, nothing is reinterpreted as a failure and nothing is resent — the
+claim expires into `delivery_unknown`.
+
+**Retries.** Provider errors carry a classification (`permanent`, `configuration`, `retryable`,
+`unknown`). Only confirmed-retryable rejections are replayed (≤ 3 provider calls, 30 s/60 s
+backoff) — durably, via a delayed outbox row; the current message is acked. `message.retry()` is
+reserved for storage errors before any send started, so queue-level and application-level retries
+never multiply. No Dead Letter Queue is needed: recovery is state-based (a message dropped by Queues
+leaves a `queued` email that the reconciler re-publishes).
+
+**Recovery by failure boundary** (cron every minute, bounded batches):
+
+| Boundary                                | Recovery                                                                               |
+| --------------------------------------- | -------------------------------------------------------------------------------------- |
+| Before the claim                        | Queue retry, or reconciler re-publishes a stale `queued` email (≤ 5 intents per email) |
+| Claimed, no send started                | Lease expiry → `queued` + new intent (≤ 10 claims, then `failed`)                      |
+| During the provider call                | Lease expiry → `delivery_unknown`; **never** auto-resent                               |
+| Provider accepted, outcome write failed | Lease expiry → `delivery_unknown`; the provider id is in the log line for the operator |
+| Status written, ack failed              | Redelivery finds a terminal status → no-op                                             |
+
+Operators inspect and resolve with `pnpm queue:recovery` (see the runbook); there is no public
+admin endpoint. Local Cloudflare Queues and the cron-less `scheduled` handler are exercised in tests
+with Miniflare; `wrangler dev` runs producer and consumer together.
 
 ## Database entities
 
-| Table          | Purpose                                                                                                                                                                                             |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `projects`     | Single row today (`andersseen-personal`); every other table scopes to a `project_id` so teams/multi-tenancy can be added later without a migration.                                                 |
-| `api_keys`     | Stores only a `prefix` (for display) and `key_hash` (SHA-256) — never a plaintext key. Seeded with one row representing the local dev key; not yet used for authentication (see below).             |
-| `templates`    | `subject`/`html`/`text` contain `{{variableName}}` placeholders; `variables` stores the example values shown in previews and used to seed the Send Email form.                                      |
-| `emails`       | One row per send. Array/object fields (`to_addresses`, `variables`, ...) are stored as JSON strings and (de)serialized in `packages/database/src/mappers.ts`. `status` follows the lifecycle below. |
-| `email_events` | Append-only audit trail per email (`queued` → `processing` → `sent`/`delivered`/`failed`), rendered as the timeline on the email details page.                                                      |
+| Table              | Purpose                                                                                                                                                                                                   |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `projects`         | Single row today (`andersseen-personal`); every other table scopes to a `project_id` so teams/multi-tenancy can be added later without a migration.                                                       |
+| `api_keys`         | Stores only a `prefix` (for display) and `key_hash` (SHA-256) — never a plaintext key. Seeded with one row representing the local dev key; not yet used for authentication (see below).                   |
+| `templates`        | `subject`/`html`/`text` contain `{{variableName}}` placeholders; `variables` stores the example values shown in previews and used to seed the Send Email form.                                            |
+| `emails`           | One row per send. Array/object fields (`to_addresses`, `variables`, ...) are stored as JSON strings and (de)serialized in `packages/database/src/mappers.ts`. `status` follows the lifecycle below.       |
+| `email_events`     | Append-only audit trail per email (`queued`, `processing`, `retry_scheduled`, `sent`/`delivered`/`failed`/`delivery_unknown`), rendered as the timeline on the email details page.                        |
+| `email_dispatches` | Transactional outbox: one row per intent to publish an email's queue job (`pending` → `dispatched`/`exhausted`), with attempts, lease, and sanitised last error code. Never selected by any API response. |
 
 Email status lifecycle (`packages/contracts/src/email-status.ts`):
 
 ```text
-queued → processing → sent → delivered
-                    ↘ failed        ↘ failed
+queued ⇄ processing → sent → delivered
+  ↓          ↓ ↘ failed        ↘ failed
+failed       ↓
+        delivery_unknown → (operator only) sent | failed | queued
 ```
 
-`canTransitionEmailStatus` encodes the allowed edges; nothing in the codebase moves an email
-backwards or transitions a terminal (`delivered`/`failed`) email again.
+`processing → queued` happens only for a bounded retry after a confirmed-retryable rejection or the
+release of a claim that never started sending. `delivery_unknown` means the provider outcome could
+not be confirmed; it is left only by explicit operator resolution. `emails` also holds internal
+recovery columns (`processing_token`, `lease_expires_at`, `claim_count`, `send_attempts`,
+`send_started_at`, `next_attempt_at`, `request_fingerprint`, `request_id`) that no API response exposes.
+`canTransitionEmailStatus` encodes the allowed edges; terminal statuses (`delivered`, `failed`)
+are never left.
 
 ## Provider abstraction
 

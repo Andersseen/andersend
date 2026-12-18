@@ -85,6 +85,30 @@ describe("CloudflareEmailProvider", () => {
     expect(mapCloudflareError({ code: "E_NEW_THING" }).code).toBe("e_new_thing");
   });
 
+  it("classifies errors by replay safety; anything undocumented is unknown (never retried)", () => {
+    const classify = (code: string) => mapCloudflareError({ code }).classification;
+    expect(classify("E_VALIDATION_ERROR")).toBe("permanent");
+    expect(classify("E_RECIPIENT_SUPPRESSED")).toBe("permanent");
+    expect(classify("E_DELIVERY_FAILED")).toBe("permanent");
+    expect(classify("E_SENDER_DOMAIN_NOT_AVAILABLE")).toBe("configuration");
+    expect(classify("E_ACCOUNT_SUSPENDED")).toBe("configuration");
+    // The only codes Cloudflare documents as "try again later" without having accepted the mail.
+    expect(classify("E_EMAIL_SENDING_NOT_READY")).toBe("retryable");
+    expect(classify("E_RATE_LIMIT_EXCEEDED")).toBe("retryable");
+    // A server fault can follow acceptance: ambiguous.
+    expect(classify("E_INTERNAL_SERVER_ERROR")).toBe("unknown");
+    expect(classify("E_BRAND_NEW_CODE")).toBe("unknown");
+    expect(mapCloudflareError(new TypeError("fetch failed")).classification).toBe("unknown");
+    expect(mapCloudflareError("boom").classification).toBe("unknown");
+  });
+
+  it("treats a response without a messageId as unknown: the send may have been accepted", async () => {
+    const { binding } = fakeBinding(() => ({}));
+    await expect(new CloudflareEmailProvider(binding).send(message)).rejects.toMatchObject({
+      classification: "unknown",
+    });
+  });
+
   it("does not report success when the binding returns no messageId", async () => {
     const { binding } = fakeBinding(() => ({}));
     await expect(new CloudflareEmailProvider(binding).send(message)).rejects.toMatchObject({
