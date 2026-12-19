@@ -152,6 +152,34 @@ describe("client.send", () => {
     });
   });
 
+  it("maps the API's real rate-limit envelope (code rate_limited) without retrying on its own", async () => {
+    // Exactly what apps/api answers when a key's allowance is exhausted.
+    const envelope = {
+      error: {
+        code: "rate_limited",
+        message: "The sending allowance for this API key or project is exhausted",
+        requestId: "req_123",
+        details: { limit: "accepted_emails" },
+      },
+    };
+    const fetchMock = vi.fn().mockResolvedValue(reply(envelope, 429, { "Retry-After": "1800" }));
+    const { client } = setup(fetchMock);
+    const error = await client
+      .send({ ...message, idempotencyKey: "form:42" })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AndersendRateLimitError);
+    expect(error).toMatchObject({
+      kind: "rate_limit",
+      status: 429,
+      retryable: true,
+      retryAfterSeconds: 1800,
+      requestId: "req_123",
+    });
+    // Retrying is the caller's decision: one call, exactly one HTTP request.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String((error as Error).message)).not.toContain("accepted_emails");
+  });
+
   it("maps 5xx and network failures to a retryable AndersendProviderError", async () => {
     const five = setup(vi.fn().mockResolvedValue(reply(errBody("internal_error"), 503)));
     await expect(five.client.send(message)).rejects.toBeInstanceOf(AndersendProviderError);
