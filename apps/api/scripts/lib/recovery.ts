@@ -1,5 +1,6 @@
 import {
   buildRecoveryReport,
+  buildRetentionReport,
   buildResolve,
   type ResolveOutcome,
   type Stmt,
@@ -26,7 +27,7 @@ export function toLiteralSql(stmt: Stmt): string {
 }
 
 export interface RecoveryArgs {
-  command: "inspect" | "resolve";
+  command: "inspect" | "resolve" | "retention";
   project: string;
   remote: boolean;
   limit: number;
@@ -46,7 +47,7 @@ const MESSAGE_ID = /^[\x21-\x7e]{1,200}$/;
 export function validateRecoveryArgs(a: RecoveryArgs): string | null {
   if (!a.project || !SLUG.test(a.project)) return "--project <slug> is required (lowercase slug).";
   if (!Number.isInteger(a.limit) || a.limit < 1 || a.limit > 200) return "--limit must be 1-200.";
-  if (a.command === "inspect") return null;
+  if (a.command === "inspect" || a.command === "retention") return null;
   if (!a.email || !EMAIL_ID.test(a.email)) return "--email <email_id> is required (one email).";
   if (!a.outcome || !OUTCOMES.includes(a.outcome))
     return "--outcome must be sent, failed or resend.";
@@ -74,4 +75,48 @@ export function resolveStatements(a: RecoveryArgs): string[] {
     providerMessageId: a.providerMessageId,
     now: new Date(),
   }).map(toLiteralSql);
+}
+
+export interface RetentionArgs {
+  contentDays: number;
+  recipientDays: number;
+}
+
+/** Read-only counts of what the retention policy would erase (the operator dry run). */
+export function retentionStatements(
+  project: string,
+  policy: RetentionArgs,
+): Record<string, string> {
+  const report = buildRetentionReport({ projectSlug: project, now: new Date(), policy });
+  return Object.fromEntries(
+    Object.entries(report).map(([name, stmt]) => [name, toLiteralSql(stmt)]),
+  );
+}
+
+/**
+ * Read-only check run BEFORE a resend is applied, so the operator is told why it will be refused
+ * (the guarded statements refuse it in any case): expired and purged messages are never replayed.
+ */
+export function resendPreflightSql(a: RecoveryArgs): string {
+  const id = a.email!.replace(/'/g, "''");
+  const slug = a.project.replace(/'/g, "''");
+  return `SELECT status, sensitive, content_state AS contentState, expires_at AS expiresAt FROM emails WHERE id = '${id}' AND project_id = (SELECT id FROM projects WHERE slug = '${slug}');`;
+}
+
+export function resendRefusal(
+  row:
+    | { status?: unknown; sensitive?: unknown; contentState?: unknown; expiresAt?: unknown }
+    | undefined,
+  now: Date,
+): string | null {
+  if (!row) return "Email not found in this project.";
+  if (row.status !== "delivery_unknown")
+    return `Email is "${String(row.status)}", not delivery_unknown.`;
+  if (row.contentState === "purged")
+    return "Its content was erased; the message cannot be reconstructed or resent.";
+  if (row.sensitive === 1) return "Sensitive messages are never resent.";
+  if (typeof row.expiresAt === "string" && row.expiresAt <= now.toISOString()) {
+    return "The message has expired; an expired message is never resent.";
+  }
+  return null;
 }

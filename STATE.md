@@ -5,23 +5,38 @@ changes it. This is the "what's true today" doc; `ROADMAP.md` is "where we're he
 `context.md` is "why we built it this way." Don't let this file go stale — a wrong STATE.md is worse
 than none, since the next session will trust it.
 
-**Last updated:** 2026-12-18 (queue-reliability)
+**Last updated:** 2026-12-18 (security-sensitive-data)
 
 ## Current phase
 
-**Phase 1: `apps/api` is deployed** (`andersend-api-production` on `https://api.mail.andersseen.dev`,
-D1 `andersend-db` in WEUR, queue `andersend-emails`, migrations 0001–0006 applied, one key
-`falcotech` minted). **Cloudflare Email Sending for `andersseen.dev` is not enabled yet**, so real
-sends will fail until it is. See `ROADMAP.md` Phase 1.
+**Phase 1: `apps/api` is deployed, but the live Worker is OLD code.** `andersend-api-production` on
+`https://api.mail.andersseen.dev` (D1 `andersend-db` in WEUR, queue `andersend-emails`, one key
+`falcotech`) answers `/health` **without** a `readiness` block (observed 2026-12-18 20:44 UTC), i.e. it
+predates PR #7. Migrations 0001–0006 are reported applied (historical); **0007 and 0008 have not been
+verified on production** and nothing newer than that report is assumed. **Cloudflare Email Sending for
+`andersseen.dev` is not verified**, so production delivery is **not verified**. See `ROADMAP.md`
+Phase 1.
+
+## Merged vs deployed
+
+| Change                                       | In `main`            | Deployed to production                    |
+| -------------------------------------------- | -------------------- | ----------------------------------------- |
+| PR #6 `sdk-send-api`                         | merged 2026-12-16    | n/a (SDK unpublished)                     |
+| PR #7 `production-email-readiness`           | merged 2026-12-18    | **no** (live `/health` lacks `readiness`) |
+| PR #8 `queue-reliability` (migration 0007)   | merged 2026-12-18    | **no / unverified**                       |
+| PR #9 manually gated API deployment workflow | merged 2026-12-18    | workflow exists; **never run**            |
+| `security-sensitive-data` (migration 0008)   | PR open (not merged) | **no**                                    |
+
+CI on `main` @ `87061e2` (run 50378114928): build, **Deploy dashboard** and **Deploy landing page**
+all **passed** (verified with `gh run view`). The earlier dashboard `Authentication error [code:
+10000]` failure is resolved on `main`; failed runs on older commits are history, not current state.
 
 ## What's live
 
-- `apps/api`: deployed manually (`pnpm deploy:api`) to `api.mail.andersseen.dev`. Has a `production` Wrangler environment,
-  database-backed API keys (`and_<id8>_<secret>`, minted with `pnpm api-key:create`), and
-  configurable CORS. Locally it still uses the mock provider. No CI deploy job.
+- `apps/api`: deployed manually; see above — it is old code. Locally it uses the mock provider.
 - `apps/dashboard` and `apps/web`: built and CI-deployed to Cloudflare on every push to `main`
-  (`deploy-dashboard` / `deploy-web` jobs in `.github/workflows/ci.yml`). The deployed dashboard is
-  not pointed at a production API (it would need a login first; see `context.md`).
+  (`deploy-dashboard` / `deploy-web` in `.github/workflows/ci.yml`). The deployed dashboard is not
+  pointed at a production API and its bundle never carries a production key (see `context.md`).
 - `main` branch protection: GitHub rulesets on `Andersseen/andersend` and `Andersseen/imageryx`
   (PR required, 1 approval, required status check `Lint, typecheck, test, build`, no
   force-push/deletion, single bypass actor `Andersseen`).
@@ -30,42 +45,38 @@ sends will fail until it is. See `ROADMAP.md` Phase 1.
 
 ## In flight / not yet committed
 
-- `feat/queue-reliability` (OpenSpec change `queue-reliability`, **PR open, not merged, not deployed**):
-  transactional outbox (`email_dispatches`), race-safe + fingerprinted idempotency (`409` on a
-  conflicting payload), atomic processing claims with ownership tokens, interrupted-processing
-  recovery via a cron-triggered dispatcher/reconciler, provider error classification with bounded
-  retries, new public status `delivery_unknown`, and `pnpm queue:recovery`. Adds migration
-  `0007_queue_reliability.sql` — **not applied to production**; applying it, setting the
-  `IDEMPOTENCY_FINGERPRINT_KEY` secret and deploying need the owner (see the runbook's rollout
-  section). The live Worker still runs pre-#7 code.
-- Merged: `production-email-readiness` (PR #7, 2026-12-18): fail-closed provider config, sender
-  policy, `/health` readiness, hardened Cloudflare adapter, safe logging, `pnpm email:smoke`,
-  `docs/production-runbook.md`. **Merged ≠ deployed**: the live `/health` has no `readiness` block.
-- Merged: `sdk-send-api` (PR #6, 2026-12-16): `client.send()`, `EmailSender`, typed errors in
-  `@andersseen/sdk`. `client.send()` confirms acceptance by **Andersend** (HTTP 202), not delivery.
-  The SDK is still `private` / unpublished.
+- `feat/security-sensitive-data` (OpenSpec change `security-sensitive-data`, **PR open, not merged,
+  not deployed**): scoped API keys (`emails:send|status|read|content`, `templates:read|write`,
+  `api-keys:read`, `stats:read`, `dev:reset`) enforced by `requireScope()` on every route; existing
+  keys migrated to least privilege (send + status); `sensitive` + `expiresInSeconds` message policy
+  with content erased in the settling transaction; deadline enforced at claim, send marker, retry,
+  reconciliation, re-dispatch and operator resend; metadata-only list/detail plus `/status` and
+  `/content`; `private, no-store`; sanitized error/log output; bounded automated retention
+  (`RETENTION_MODE`, shipped as `report` for production); dashboard safe-preview/states. Adds
+  migration `0008_security_sensitive_data.sql` — **not applied to production**. Rollout (migrate →
+  deploy → upgrade owner keys → flip retention to `enforce`) is owner-gated: runbook section
+  "Security & sensitive data: rollout".
 - OpenSpec `api-production-deployment` stays open until a real send is confirmed in an inbox.
-- **Dashboard deploy failure (separate, known):** the `deploy-dashboard` job fails on `main` pushes
-  with `Authentication error [code: 10000]` on `/accounts/*/workers/subdomain` (Cloudflare API token
-  / account permissions). Not caused by code; not suppressed. `deploy-web` and the build job are
-  independent.
 
 ## Next up
 
-1. Owner: verify/enable Cloudflare Email Sending for `andersseen.dev`, deploy, then run
-   `pnpm email:smoke --allow-production-send` and confirm inbox receipt — steps in
-   `docs/production-runbook.md`. **Production delivery is not verified until that is done.**
-2. Switch FalcoTech's contact form from Resend to Andersend (keep Resend as fallback); set
-   `ANDERSEND_API_KEY` in Vercel.
-3. CI deploy job for `apps/api`.
+1. Owner: verify/enable Cloudflare Email Sending for `andersseen.dev`, apply migrations, deploy
+   (manual workflow or `pnpm deploy:api`), then run `pnpm email:smoke --allow-production-send` with a
+   **sender-preset** key and confirm inbox receipt — `docs/production-runbook.md`. **Production
+   delivery is not verified until that is done.**
+2. Switch FalcoTech's contact form from Resend to Andersend (keep Resend as fallback); give the
+   portfolio and ForgeCMS **sender** keys; use `sensitive: true` for auth mail.
+3. Review `RETENTION_MODE=report` counts after deploy, then set `enforce`.
 
 ## Known gaps to keep in mind
 
 - Production emails stop at `sent` (no delivery webhooks). `sent` = accepted by Cloudflare.
-- Email bodies/verification codes are stored in D1 and readable by project keys; retention and key
-  scopes are for the next security increment.
+- Queued/processing sensitive content is plaintext in D1 and in the Worker until delivery settles
+  (no application-level encryption); backups/Time Travel are Cloudflare's and are not erased on demand.
+- No rate limiting; no key create/rotate/revoke endpoints or UI (owner CLI only); no production
+  dashboard login.
 - No exactly-once delivery (provider has no idempotency). Uncertain provider outcomes become
-  `delivery_unknown` and need an operator (`pnpm queue:recovery`); there are no delivery webhooks to
-  resolve them automatically. Recovery runs on a 1-minute cron, so it requires the Cron Trigger to be
-  deployed. Real production delivery remains **unverified** (activation gate open).
-- Key revocation is a manual SQL `UPDATE`; no create/rotate/revoke endpoints or UI yet.
+  `delivery_unknown` and need an operator (`pnpm queue:recovery`); sensitive ones are erased and not
+  resendable. Recovery needs the Cron Trigger deployed. Real production delivery remains
+  **unverified** (activation gate open).
+- Key revocation is a manual SQL `UPDATE`.

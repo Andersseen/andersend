@@ -1,4 +1,5 @@
 import {
+  DEFAULT_SENSITIVE_EXPIRES_IN_SECONDS,
   buildPaginationMeta,
   emailListQuerySchema,
   isValidIdempotencyKey,
@@ -8,6 +9,8 @@ import {
   acceptEmail,
   findIdempotentEmail,
   getEmailById,
+  getEmailContentById,
+  getEmailStatusById,
   getTemplateBySlug,
   listEmailEvents,
   listEmails,
@@ -24,6 +27,7 @@ import {
 } from "../lib/idempotency";
 import { resolveEmailConfig } from "../lib/config";
 import { validate } from "../lib/validation";
+import { requireScope } from "../middleware/authorize";
 import type { AppEnv } from "../types";
 
 export const emailsRoute = new Hono<AppEnv>();
@@ -50,152 +54,194 @@ async function resolveReplay(
   return { id: existing.id, status: existing.status };
 }
 
-emailsRoute.post("/", validate("json", sendEmailRequestSchema), async (c) => {
-  const projectId = c.get("projectId");
-  const input = c.req.valid("json");
+emailsRoute.post(
+  "/",
+  requireScope("emails:send"),
+  validate("json", sendEmailRequestSchema),
+  async (c) => {
+    const projectId = c.get("projectId");
+    const input = c.req.valid("json");
 
-  // Fail closed before persisting or queueing anything with unusable provider configuration.
-  const config = resolveEmailConfig(c.env);
-  if (!config.valid) {
-    console.error(
-      JSON.stringify({
-        level: "error",
-        message: "Rejecting send: email configuration invalid",
-        requestId: c.get("requestId"),
+    // Fail closed before persisting or queueing anything with unusable provider configuration.
+    const config = resolveEmailConfig(c.env);
+    if (!config.valid) {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          message: "Rejecting send: email configuration invalid",
+          requestId: c.get("requestId"),
+          projectId,
+          issues: config.issues,
+        }),
+      );
+      throw new AppError("provider_unavailable", "Email sending is not available right now");
+    }
+
+    const from = input.from ?? config.defaultFrom;
+    const decision = config.senderPolicy.evaluate(from);
+    if (!decision.allowed) {
+      throw new AppError(
+        decision.reason === "malformed" ? "validation_error" : "forbidden",
+        decision.reason === "malformed"
+          ? "`from` is not a valid email address"
+          : "This sender address is not permitted for this deployment",
+      );
+    }
+
+    const rawKey = c.req.header("Idempotency-Key");
+    if (rawKey !== undefined && !isValidIdempotencyKey(rawKey)) {
+      // Never echo the supplied value.
+      throw new AppError(
+        "validation_error",
+        "`Idempotency-Key` must be 1-255 visible ASCII characters without spaces",
+      );
+    }
+    const idempotencyKey = rawKey ?? null;
+
+    // Message policy. `sensitive` is an explicit consumer declaration (no content sniffing); a
+    // sensitive message always has a bounded lifetime, other messages only when asked.
+    const sensitive = input.sensitive === true;
+    const expiresInSeconds =
+      input.expiresInSeconds ?? (sensitive ? DEFAULT_SENSITIVE_EXPIRES_IN_SECONDS : undefined);
+    const expiresAt =
+      expiresInSeconds === undefined
+        ? null
+        : new Date(Date.now() + expiresInSeconds * 1000).toISOString();
+
+    let requestFingerprint: string | null = null;
+    if (idempotencyKey) {
+      requestFingerprint = await fingerprintRequest(
+        resolveFingerprintKey(c.env),
         projectId,
-        issues: config.issues,
-      }),
-    );
-    throw new AppError("provider_unavailable", "Email sending is not available right now");
-  }
-
-  const from = input.from ?? config.defaultFrom;
-  const decision = config.senderPolicy.evaluate(from);
-  if (!decision.allowed) {
-    throw new AppError(
-      decision.reason === "malformed" ? "validation_error" : "forbidden",
-      decision.reason === "malformed"
-        ? "`from` is not a valid email address"
-        : "This sender address is not permitted for this deployment",
-    );
-  }
-
-  const rawKey = c.req.header("Idempotency-Key");
-  if (rawKey !== undefined && !isValidIdempotencyKey(rawKey)) {
-    // Never echo the supplied value.
-    throw new AppError(
-      "validation_error",
-      "`Idempotency-Key` must be 1-255 visible ASCII characters without spaces",
-    );
-  }
-  const idempotencyKey = rawKey ?? null;
-
-  let requestFingerprint: string | null = null;
-  if (idempotencyKey) {
-    requestFingerprint = await fingerprintRequest(
-      resolveFingerprintKey(c.env),
-      projectId,
-      canonicalizeRequest(input, from),
-    );
-    // Replays are answered from the stored record: nothing is re-rendered or re-queued.
-    const replay = await resolveReplay(c.env.DB, projectId, idempotencyKey, requestFingerprint);
-    if (replay) {
-      c.header("Idempotent-Replayed", "true");
-      return c.json(replay, 202);
-    }
-  }
-
-  let templateId: string | null = null;
-  let templateSlug: string | null = null;
-  let subject = input.subject ?? "";
-  let html = input.html ?? "";
-  let text = input.text ?? "";
-
-  if (input.template) {
-    const template = await getTemplateBySlug(c.env.DB, projectId, input.template);
-    if (!template) {
-      throw new AppError("validation_error", `Unknown template: ${input.template}`);
-    }
-
-    templateId = template.id;
-    templateSlug = template.slug;
-    const rendered = renderTemplate(template, { ...template.variables, ...input.variables });
-    subject = input.subject ?? rendered.subject;
-    html = input.html ?? rendered.html;
-    text = input.text ?? rendered.text;
-  }
-
-  const requestId = c.get("requestId");
-  let accepted;
-  try {
-    // One D1 transaction: email + first lifecycle event + the durable intent to publish its job.
-    accepted = await acceptEmail(c.env.DB, {
-      projectId,
-      idempotencyKey,
-      requestFingerprint,
-      requestId,
-      from,
-      to: input.to,
-      cc: input.cc ?? [],
-      bcc: input.bcc ?? [],
-      replyTo: input.replyTo ?? null,
-      subject,
-      templateId,
-      templateSlug,
-      variables: input.variables ?? null,
-      html,
-      text,
-    });
-  } catch (error) {
-    // A concurrent request with the same key won the unique index (the whole batch rolled back).
-    if (idempotencyKey && requestFingerprint) {
+        canonicalizeRequest(input, from),
+      );
+      // Replays are answered from the stored record: nothing is re-rendered or re-queued.
       const replay = await resolveReplay(c.env.DB, projectId, idempotencyKey, requestFingerprint);
       if (replay) {
         c.header("Idempotent-Replayed", "true");
         return c.json(replay, 202);
       }
     }
-    throw error;
-  }
-  const { email } = accepted;
 
-  // Best-effort immediate publication. If it fails or the Worker dies here, the outbox row stays
-  // pending and the scheduled dispatcher publishes it; 202 means durably accepted, nothing more.
-  await dispatchAccepted(c.env, accepted.dispatchId);
+    let templateId: string | null = null;
+    let templateSlug: string | null = null;
+    let subject = input.subject ?? "";
+    let html = input.html ?? "";
+    let text = input.text ?? "";
 
-  // No recipients, subject or body in logs: IDs are enough to correlate with the stored record.
-  console.log(
-    JSON.stringify({
-      level: "info",
-      message: "Email accepted",
-      requestId,
-      projectId,
-      emailId: email.id,
-      provider: config.provider,
-    }),
-  );
+    if (input.template) {
+      const template = await getTemplateBySlug(c.env.DB, projectId, input.template);
+      if (!template) {
+        throw new AppError("validation_error", `Unknown template: ${input.template}`);
+      }
 
-  return c.json({ id: email.id, status: email.status }, 202);
-});
+      templateId = template.id;
+      templateSlug = template.slug;
+      const rendered = renderTemplate(template, { ...template.variables, ...input.variables });
+      subject = input.subject ?? rendered.subject;
+      html = input.html ?? rendered.html;
+      text = input.text ?? rendered.text;
+    }
 
-emailsRoute.get("/", validate("query", emailListQuerySchema), async (c) => {
-  const query = c.req.valid("query");
-  const projectId = c.get("projectId");
-  const { data, total } = await listEmails(c.env.DB, projectId, query);
+    const requestId = c.get("requestId");
+    let accepted;
+    try {
+      // One D1 transaction: email + first lifecycle event + the durable intent to publish its job.
+      accepted = await acceptEmail(c.env.DB, {
+        projectId,
+        idempotencyKey,
+        requestFingerprint,
+        requestId,
+        from,
+        to: input.to,
+        cc: input.cc ?? [],
+        bcc: input.bcc ?? [],
+        replyTo: input.replyTo ?? null,
+        subject,
+        templateId,
+        templateSlug,
+        // Sensitive messages never persist variables (the repository enforces it as well).
+        variables: sensitive ? null : (input.variables ?? null),
+        html,
+        text,
+        sensitive,
+        expiresAt,
+      });
+    } catch (error) {
+      // A concurrent request with the same key won the unique index (the whole batch rolled back).
+      if (idempotencyKey && requestFingerprint) {
+        const replay = await resolveReplay(c.env.DB, projectId, idempotencyKey, requestFingerprint);
+        if (replay) {
+          c.header("Idempotent-Replayed", "true");
+          return c.json(replay, 202);
+        }
+      }
+      throw error;
+    }
+    const { email } = accepted;
 
-  return c.json({
-    data,
-    pagination: buildPaginationMeta(query.page, query.pageSize, total),
-  });
-});
+    // Best-effort immediate publication. If it fails or the Worker dies here, the outbox row stays
+    // pending and the scheduled dispatcher publishes it; 202 means durably accepted, nothing more.
+    await dispatchAccepted(c.env, accepted.dispatchId);
 
-emailsRoute.get("/:id", async (c) => {
+    // No recipients, subject or body in logs: IDs are enough to correlate with the stored record.
+    console.log(
+      JSON.stringify({
+        level: "info",
+        message: "Email accepted",
+        requestId,
+        projectId,
+        emailId: email.id,
+        provider: config.provider,
+        sensitive,
+      }),
+    );
+
+    return c.json({ id: email.id, status: email.status }, 202);
+  },
+);
+
+/** Operational metadata only (no bodies, no variables, no idempotency key). */
+emailsRoute.get(
+  "/",
+  requireScope("emails:read"),
+  validate("query", emailListQuerySchema),
+  async (c) => {
+    const query = c.req.valid("query");
+    const projectId = c.get("projectId");
+    const { data, total } = await listEmails(c.env.DB, projectId, query);
+
+    return c.json({
+      data,
+      pagination: buildPaginationMeta(query.page, query.pageSize, total),
+    });
+  },
+);
+
+emailsRoute.get("/:id", requireScope("emails:read"), async (c) => {
   const email = await getEmailById(c.env.DB, c.get("projectId"), c.req.param("id"));
   if (!email) throw new AppError("not_found", "Email not found");
   return c.json(email);
 });
 
-emailsRoute.get("/:id/events", async (c) => {
+/** Narrow delivery status for send-only consumers: lifecycle and sanitized code, nothing else. */
+emailsRoute.get("/:id/status", requireScope("emails:status"), async (c) => {
+  const status = await getEmailStatusById(c.env.DB, c.get("projectId"), c.req.param("id"));
+  if (!status) throw new AppError("not_found", "Email not found");
+  return c.json(status);
+});
+
+/**
+ * Stored content of a NON-sensitive message. Sensitive messages (and purged ones) answer 200 with
+ * every content field null and an explicit `contentState`: the database never returns the values.
+ */
+emailsRoute.get("/:id/content", requireScope("emails:content"), async (c) => {
+  const content = await getEmailContentById(c.env.DB, c.get("projectId"), c.req.param("id"));
+  if (!content) throw new AppError("not_found", "Email not found");
+  return c.json(content);
+});
+
+emailsRoute.get("/:id/events", requireScope("emails:read"), async (c) => {
   const email = await getEmailById(c.env.DB, c.get("projectId"), c.req.param("id"));
   if (!email) throw new AppError("not_found", "Email not found");
 

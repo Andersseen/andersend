@@ -21,6 +21,7 @@ import { ApiClientService } from "../../core/api-client.service";
 import { AppEmptyState } from "../../shared/empty-state";
 import { AppErrorState } from "../../shared/error-state";
 import { formatDateTime, truncate } from "../../shared/format";
+import { emailSubjectLabel } from "../../shared/email-labels";
 import { AppStatusBadge } from "../../shared/status-badge";
 
 const PAGE_SIZE = 20;
@@ -119,7 +120,9 @@ const PAGE_SIZE = 20;
                   <volt-table-cell class="max-w-40 truncate">{{
                     email.to.join(", ")
                   }}</volt-table-cell>
-                  <volt-table-cell class="max-w-56 truncate">{{ email.subject }}</volt-table-cell>
+                  <volt-table-cell class="max-w-56 truncate">{{
+                    subjectLabel(email)
+                  }}</volt-table-cell>
                   <volt-table-cell>{{ email.templateSlug ?? "—" }}</volt-table-cell>
                   <volt-table-cell><app-status-badge [status]="email.status" /></volt-table-cell>
                   <volt-table-cell class="whitespace-nowrap text-muted-foreground">{{
@@ -164,6 +167,7 @@ export default class EmailsPage {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly emails = signal<EmailResponse[]>([]);
+  protected readonly subjectLabel = emailSubjectLabel;
   protected readonly total = signal(0);
   protected readonly totalPages = signal(1);
 

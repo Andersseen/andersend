@@ -1,4 +1,4 @@
-import { Injectable } from "@angular/core";
+import { Injectable, isDevMode } from "@angular/core";
 import { createAndersendClient, type AndersendClient } from "@andersseen/sdk";
 
 const DEFAULT_BASE_URL = "http://localhost:8787";
@@ -15,6 +15,12 @@ export class ApiClientService {
 
   readonly client: AndersendClient = createAndersendClient({
     baseUrl: this.baseUrl,
-    apiKey: import.meta.env.VITE_ANDERSEND_API_KEY ?? DEFAULT_API_KEY,
+    // A key from the environment is honoured ONLY in local development builds. A production bundle
+    // is static and public: it must never carry an owner or production key (production dashboard
+    // authentication is a separate, later piece of work). The seeded dev key is refused by the
+    // production API, so a production bundle simply shows restricted/error states.
+    apiKey: isDevMode()
+      ? (import.meta.env.VITE_ANDERSEND_API_KEY ?? DEFAULT_API_KEY)
+      : DEFAULT_API_KEY,
   });
 }

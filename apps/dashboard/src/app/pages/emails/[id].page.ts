@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from "@angular/core";
+import { DomSanitizer, type SafeHtml } from "@angular/platform-browser";
 import { ActivatedRoute, RouterLink } from "@angular/router";
-import type { EmailEvent, EmailResponse } from "@andersseen/contracts";
+import type { EmailContentResponse, EmailEvent, EmailResponse } from "@andersseen/contracts";
+import { AndersendApiError } from "@andersseen/sdk";
 import {
   VoltBadge,
   VoltCard,
@@ -22,6 +24,8 @@ import { LmnXCircleIcon } from "lumen-icons/x-circle";
 import { ApiClientService } from "../../core/api-client.service";
 import { AppErrorState } from "../../shared/error-state";
 import { formatDateTime } from "../../shared/format";
+import { emailSubjectLabel } from "../../shared/email-labels";
+import { buildPreviewDocument } from "../../shared/safe-preview";
 import { AppStatusBadge } from "../../shared/status-badge";
 
 @Component({
@@ -67,12 +71,23 @@ import { AppStatusBadge } from "../../shared/status-badge";
         <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 class="text-2xl font-semibold tracking-tight">
-              {{ email.subject || "(no subject)" }}
+              {{ subjectLabel(email) }}
             </h1>
             <p class="text-sm text-muted-foreground">{{ email.id }}</p>
           </div>
-          <app-status-badge [status]="email.status" />
+          <div class="flex items-center gap-2">
+            @if (email.sensitive) {
+              <volt-badge variant="outline">Sensitive</volt-badge>
+            }
+            <app-status-badge [status]="email.status" />
+          </div>
         </div>
+
+        @if (email.expiresAt) {
+          <p class="text-sm text-muted-foreground">
+            {{ expiryLabel(email) }}
+          </p>
+        }
 
         @if (email.status === "failed") {
           <div
@@ -104,24 +119,73 @@ import { AppStatusBadge } from "../../shared/status-badge";
               <volt-card-description>Rendered preview of what was sent.</volt-card-description>
             </volt-card-header>
             <volt-card-content>
-              <volt-tabs value="html">
-                <volt-tabs-list>
-                  <volt-tabs-trigger value="html">HTML</volt-tabs-trigger>
-                  <volt-tabs-trigger value="text">Plain text</volt-tabs-trigger>
-                </volt-tabs-list>
-                <volt-tabs-content value="html">
+              @switch (contentView()) {
+                @case ("sensitive") {
                   <div
-                    class="prose prose-sm max-w-none rounded-lg border border-border bg-background p-4"
-                    [innerHTML]="email.html"
-                  ></div>
-                </volt-tabs-content>
-                <volt-tabs-content value="text">
-                  <pre
-                    class="whitespace-pre-wrap rounded-lg border border-border bg-background p-4 text-sm"
-                    >{{ email.text }}</pre
+                    class="rounded-lg border border-border bg-muted/40 p-4 text-sm"
+                    role="status"
                   >
-                </volt-tabs-content>
-              </volt-tabs>
+                    <p class="font-medium">Content protected</p>
+                    <p class="text-muted-foreground">
+                      This message was declared sensitive. Its content is never exposed through the
+                      API or this dashboard, and is erased once delivery settles.
+                    </p>
+                  </div>
+                }
+                @case ("purged") {
+                  <div
+                    class="rounded-lg border border-border bg-muted/40 p-4 text-sm"
+                    role="status"
+                  >
+                    <p class="font-medium">Content removed</p>
+                    <p class="text-muted-foreground">
+                      The stored content was erased by the retention policy. Status and history
+                      remain available; the message cannot be reconstructed or resent.
+                    </p>
+                  </div>
+                }
+                @case ("restricted") {
+                  <div
+                    class="rounded-lg border border-border bg-muted/40 p-4 text-sm"
+                    role="status"
+                  >
+                    <p class="font-medium">Preview unavailable</p>
+                    <p class="text-muted-foreground">
+                      The API key used by this dashboard is not allowed to read message content
+                      (<code>emails:content</code>).
+                    </p>
+                  </div>
+                }
+                @case ("error") {
+                  <p class="text-sm text-muted-foreground" role="status">
+                    The content could not be loaded.
+                  </p>
+                }
+                @case ("stored") {
+                  <volt-tabs value="html">
+                    <volt-tabs-list>
+                      <volt-tabs-trigger value="html">HTML</volt-tabs-trigger>
+                      <volt-tabs-trigger value="text">Plain text</volt-tabs-trigger>
+                    </volt-tabs-list>
+                    <volt-tabs-content value="html">
+                      <!-- Untrusted HTML: sandboxed (no scripts/navigation) + CSP that blocks every request. -->
+                      <iframe
+                        sandbox=""
+                        referrerpolicy="no-referrer"
+                        title="Email HTML preview"
+                        class="h-96 w-full rounded-lg border border-border bg-white"
+                        [srcdoc]="previewDocument()"
+                      ></iframe>
+                    </volt-tabs-content>
+                    <volt-tabs-content value="text">
+                      <pre
+                        class="whitespace-pre-wrap rounded-lg border border-border bg-background p-4 text-sm"
+                        >{{ content()?.text }}</pre
+                      >
+                    </volt-tabs-content>
+                  </volt-tabs>
+                }
+              }
             </volt-card-content>
           </volt-card>
 
@@ -157,7 +221,7 @@ import { AppStatusBadge } from "../../shared/status-badge";
               <div class="flex justify-between gap-2">
                 <span class="text-muted-foreground">Idempotency key</span>
                 <span class="truncate text-right font-mono text-xs">{{
-                  email.idempotencyKey ?? "—"
+                  content()?.idempotencyKey ?? "—"
                 }}</span>
               </div>
               <div class="flex justify-between gap-2">
@@ -221,7 +285,14 @@ export default class EmailDetailsPage {
   protected readonly error = signal<string | null>(null);
   protected readonly email = signal<EmailResponse | null>(null);
   protected readonly events = signal<EmailEvent[]>([]);
+  protected readonly content = signal<EmailContentResponse | null>(null);
+  protected readonly contentView = signal<
+    "stored" | "sensitive" | "purged" | "restricted" | "error"
+  >("restricted");
+  protected readonly previewDocument = signal<SafeHtml>("");
   protected readonly formatDateTime = formatDateTime;
+  protected readonly subjectLabel = emailSubjectLabel;
+  private readonly sanitizer = inject(DomSanitizer);
 
   private pollTimeoutId: ReturnType<typeof setTimeout> | undefined;
 
@@ -244,6 +315,7 @@ export default class EmailDetailsPage {
       ]);
       this.email.set(email);
       this.events.set(events);
+      await this.loadContent(email);
 
       if (email.status === "queued" || email.status === "processing") {
         this.pollTimeoutId = setTimeout(() => void this.load(), 2000);
@@ -255,12 +327,45 @@ export default class EmailDetailsPage {
     }
   }
 
+  /** Content is a separate, separately authorized read; sensitive/purged states skip the request. */
+  private async loadContent(email: EmailResponse): Promise<void> {
+    this.content.set(null);
+    if (email.contentState !== "stored") {
+      this.contentView.set(email.contentState);
+      return;
+    }
+    try {
+      const content = await this.api.client.emails.getContent(email.id);
+      this.content.set(content);
+      this.contentView.set(content.contentState);
+      if (content.contentState === "stored") {
+        // The iframe is sandboxed and its document carries a CSP (see safe-preview.ts), so trusting
+        // this string as HTML for `srcdoc` cannot run script or reach the network.
+        this.previewDocument.set(
+          this.sanitizer.bypassSecurityTrustHtml(buildPreviewDocument(content.html ?? "")),
+        );
+      }
+    } catch (error) {
+      this.contentView.set(
+        error instanceof AndersendApiError && error.status === 403 ? "restricted" : "error",
+      );
+    }
+  }
+
+  protected expiryLabel(email: EmailResponse): string {
+    const when = formatDateTime(email.expiresAt!);
+    return email.status === "queued" || email.status === "processing"
+      ? `Must be sent before ${when}; it is never sent after that.`
+      : `Expiry deadline: ${when}.`;
+  }
+
   protected eventLabel(type: EmailEvent["type"]): string {
     return type.replace(/_/g, " ");
   }
 
   protected eventIconClass(type: EmailEvent["type"]): string {
     if (type === "failed") return "text-destructive";
+    if (type === "content_purged") return "text-muted-foreground";
     if (type === "delivery_unknown") return "text-warning";
     if (type === "queued" || type === "processing" || type === "retry_scheduled") {
       return "text-muted-foreground";

@@ -54,9 +54,17 @@ inbox-confirmed smoke send (`docs/production-runbook.md`). Original list (README
 0007, `IDEMPOTENCY_FINGERPRINT_KEY`, deploy with the Cron Trigger). It does not close the Phase 1
 gate: a real inbox-confirmed send is still outstanding.
 
+## Phase 1c — Security & sensitive data (engineering done in PR; rollout pending)
+
+`security-sensitive-data`: scoped keys with a least-privilege default and migration, sensitive
+messages with expiry and erase-on-settle, metadata-only read contracts, sanitized errors/logs,
+automated retention (shipped as `report` mode for production), safe dashboard previews. Prepares
+the portfolio and Estética PM/ForgeCMS to send auth codes and recovery links. Rollout is owner-gated
+(migration 0008 → deploy → upgrade owner keys → `RETENTION_MODE=enforce`).
+
 ## Phase 2 — API key lifecycle and dashboard login
 
-Database-backed authentication and a CLI to mint keys exist (Phase 1). Not yet implemented:
+Database-backed, scoped authentication and CLIs to mint and re-scope keys exist (Phases 1, 1c). Not yet implemented:
 create/rotate/revoke endpoints + dashboard UI, and a dashboard login so the deployed dashboard can
 talk to the production API without baking a key into its static bundle.
 
@@ -64,8 +72,9 @@ talk to the production API without baking a key into its static bundle.
 
 - Delivery/bounce webhooks so production emails move past `sent` (they would also let
   `delivery_unknown` emails resolve automatically).
-- Body retention policy and per-key scopes (next security increment); a Dead Letter Queue only if
-  state-based recovery proves insufficient.
+- Application-level encryption of queued sensitive content (residual exposure documented in
+  `security-sensitive-data/design.md`); optional automated full-record deletion; a Dead Letter Queue
+  only if state-based recovery proves insufficient.
 - Per-key rate limiting.
 
 ## Explicitly not planned (revisit only if the project's scope changes)

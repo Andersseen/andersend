@@ -191,6 +191,22 @@ these decisions fit together and `README.md` for how to run everything.
   key it used would be baked into a public bundle. That needs a real dashboard login first;
   `CORS_ORIGINS` is ready for when it exists.
 
+## Security & sensitive data (`security-sensitive-data`)
+
+- **Flat scopes, three presets, not RBAC**: the consumers are two server-side callers; a flat list
+  is enough and enterprise IAM is a non-goal. Default is `sender` so a leaked consumer key can only
+  send, never read mail bodies or enumerate keys. Existing keys were migrated to `sender` rather than
+  admin; the owner re-scopes explicitly (`api-key:scopes`).
+- **Sensitive content is never readable through the API** (not only hidden in the dashboard), and
+  erased in the settling transaction. The residual exposure is queued plaintext until delivery
+  settles; application-level encryption was deferred (needs key management infra).
+- **`delivery_unknown` + sensitive is erased and not resendable**: re-sending an old auth code after
+  an ambiguous outcome would be worse than asking the user to request a new one.
+- **Retention ships in `report` mode in production** so the owner sees counts before any deletion;
+  record deletion stays manual.
+- **The dashboard bundle only embeds the env key in dev mode**; the deployed bundle never carries
+  a production key.
+
 ## What's next (not built)
 
 Billing, teams/organizations, multi-tenancy, dashboard login, and API key create/rotate/revoke

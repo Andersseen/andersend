@@ -1,5 +1,17 @@
 import type { EmailStatus } from "@andersseen/contracts";
-import { conditionalDispatch, conditionalEvent, iso, prepare, type Stmt } from "./sql";
+import {
+  conditionalDispatch,
+  conditionalEvent,
+  iso,
+  prepare,
+  scrubSensitiveStatements,
+  type Stmt,
+} from "./sql";
+
+/** Code of the failure recorded when a message passes its deadline before any provider acceptance. */
+export const MESSAGE_EXPIRED_CODE = "message_expired";
+export const MESSAGE_EXPIRED_MESSAGE =
+  "The message expired before it could be sent; it was not sent and will not be sent later";
 
 /**
  * Atomic processing claims and ownership-guarded transitions.
@@ -29,6 +41,7 @@ export interface ClaimedEmail {
   html: string | null;
   text: string | null;
   requestId: string | null;
+  expiresAt: string | null;
   claimCount: number;
   sendAttempts: number;
 }
@@ -45,6 +58,7 @@ interface ClaimRow {
   html: string | null;
   text: string | null;
   request_id: string | null;
+  expires_at: string | null;
   claim_count: number;
   send_attempts: number;
 }
@@ -67,8 +81,11 @@ export interface ClaimParams {
   maxClaims: number;
 }
 
+// Expired or purged messages are never claimable: expiry is enforced at the claim itself, not only
+// by the maintenance pass, so a delayed queue delivery or retry cannot resurrect a dead message.
 const CLAIMABLE_GUARD = `id = ? AND project_id = ? AND status = 'queued'
-  AND (next_attempt_at IS NULL OR next_attempt_at <= ?) AND claim_count < ?`;
+  AND (next_attempt_at IS NULL OR next_attempt_at <= ?) AND claim_count < ?
+  AND content_state = 'stored' AND (expires_at IS NULL OR expires_at > ?)`;
 
 /**
  * Atomically moves ONE `queued`, due email of this project to `processing` and returns it, or
@@ -77,7 +94,7 @@ const CLAIMABLE_GUARD = `id = ? AND project_id = ? AND status = 'queued'
  */
 export async function claimEmail(db: D1Database, p: ClaimParams): Promise<ClaimedEmail | null> {
   const at = iso(p.now);
-  const guard = [p.emailId, p.projectId, at, p.maxClaims];
+  const guard = [p.emailId, p.projectId, at, p.maxClaims, at];
   const [, update] = await db.batch<ClaimRow>([
     prepare(db, conditionalEvent(p.emailId, "processing", null, at, CLAIMABLE_GUARD, guard)),
     db
@@ -87,7 +104,7 @@ export async function claimEmail(db: D1Database, p: ClaimParams): Promise<Claime
                 claim_count = claim_count + 1, send_started_at = NULL, updated_at = ?
           WHERE ${CLAIMABLE_GUARD}
       RETURNING id, project_id, from_address, to_addresses, cc_addresses, bcc_addresses, reply_to,
-                subject, html, text, request_id, claim_count, send_attempts`,
+                subject, html, text, request_id, expires_at, claim_count, send_attempts`,
       )
       .bind(p.token, iso(p.now.getTime() + p.leaseMs), at, ...guard),
   ]);
@@ -105,6 +122,7 @@ export async function claimEmail(db: D1Database, p: ClaimParams): Promise<Claime
     html: row.html,
     text: row.text,
     requestId: row.request_id,
+    expiresAt: row.expires_at,
     claimCount: row.claim_count,
     sendAttempts: row.send_attempts,
   };
@@ -115,7 +133,11 @@ export type ClaimMiss =
   | { reason: "terminal"; status: EmailStatus }
   | { reason: "in_progress"; status: EmailStatus }
   | { reason: "not_due" }
-  | { reason: "claims_exhausted" };
+  | { reason: "claims_exhausted" }
+  /** Past its deadline: the caller must fail it as `message_expired`, never send it. */
+  | { reason: "expired" }
+  /** Content already erased: nothing can be sent. */
+  | { reason: "content_unavailable" };
 
 /** Explains why `claimEmail` returned null. Diagnostic only; never used to make a decision to send. */
 export async function describeClaimMiss(
@@ -127,12 +149,20 @@ export async function describeClaimMiss(
 ): Promise<ClaimMiss> {
   const row = await db
     .prepare(
-      "SELECT status, next_attempt_at, claim_count FROM emails WHERE id = ? AND project_id = ?",
+      "SELECT status, next_attempt_at, claim_count, expires_at, content_state FROM emails WHERE id = ? AND project_id = ?",
     )
     .bind(emailId, projectId)
-    .first<{ status: EmailStatus; next_attempt_at: string | null; claim_count: number }>();
+    .first<{
+      status: EmailStatus;
+      next_attempt_at: string | null;
+      claim_count: number;
+      expires_at: string | null;
+      content_state: string;
+    }>();
   if (!row) return { reason: "missing" };
   if (row.status === "queued") {
+    if (row.expires_at && row.expires_at <= iso(now)) return { reason: "expired" };
+    if (row.content_state !== "stored") return { reason: "content_unavailable" };
     if (row.claim_count >= maxClaims) return { reason: "claims_exhausted" };
     if (row.next_attempt_at && row.next_attempt_at > iso(now)) return { reason: "not_due" };
     return { reason: "in_progress", status: row.status };
@@ -151,9 +181,18 @@ export interface Ownership {
 const OWNED_GUARD = "id = ? AND project_id = ? AND status = 'processing' AND processing_token IS ?";
 const ownedParams = (o: Ownership) => [o.emailId, o.projectId, o.token];
 
-async function runGuarded(db: D1Database, statements: Stmt[]): Promise<boolean> {
-  const results = await db.batch(statements.map((s) => prepare(db, s)));
-  return (results[results.length - 1]?.meta.changes ?? 0) > 0;
+/**
+ * Runs the guarded statements as one batch; success is the LAST guarded statement's change count.
+ * `trailing` statements (sensitive-content scrub) run in the same transaction after it and do not
+ * influence the result: they only match a row the guarded UPDATE just settled.
+ */
+async function runGuarded(
+  db: D1Database,
+  statements: Stmt[],
+  trailing: Stmt[] = [],
+): Promise<boolean> {
+  const results = await db.batch([...statements, ...trailing].map((s) => prepare(db, s)));
+  return (results[statements.length - 1]?.meta.changes ?? 0) > 0;
 }
 
 /**
@@ -165,9 +204,10 @@ export async function markSendStarted(db: D1Database, o: Ownership, now: Date): 
   const result = await db
     .prepare(
       `UPDATE emails SET send_started_at = ?, send_attempts = send_attempts + 1, updated_at = ?
-        WHERE ${OWNED_GUARD} AND send_started_at IS NULL AND lease_expires_at > ?`,
+        WHERE ${OWNED_GUARD} AND send_started_at IS NULL AND lease_expires_at > ?
+          AND content_state = 'stored' AND (expires_at IS NULL OR expires_at > ?)`,
     )
-    .bind(iso(now), iso(now), ...ownedParams(o), iso(now))
+    .bind(iso(now), iso(now), ...ownedParams(o), iso(now), iso(now))
     .run();
   return (result.meta.changes ?? 0) > 0;
 }
@@ -183,22 +223,26 @@ export async function completeAccepted(
 ): Promise<boolean> {
   const at = iso(now);
   const column = result.status === "sent" ? "sent_at" : "delivered_at";
-  return runGuarded(db, [
-    conditionalEvent(
-      o.emailId,
-      result.status,
-      { providerMessageId: result.providerMessageId },
-      at,
-      OWNED_GUARD,
-      ownedParams(o),
-    ),
-    {
-      sql: `UPDATE emails SET status = ?, provider_message_id = ?, ${column} = ?, error_code = NULL,
+  return runGuarded(
+    db,
+    [
+      conditionalEvent(
+        o.emailId,
+        result.status,
+        { providerMessageId: result.providerMessageId },
+        at,
+        OWNED_GUARD,
+        ownedParams(o),
+      ),
+      {
+        sql: `UPDATE emails SET status = ?, provider_message_id = ?, ${column} = ?, error_code = NULL,
                    error_message = NULL, ${RELEASE}, updated_at = ?
              WHERE ${OWNED_GUARD}`,
-      params: [result.status, result.providerMessageId, at, at, ...ownedParams(o)],
-    },
-  ]);
+        params: [result.status, result.providerMessageId, at, at, ...ownedParams(o)],
+      },
+    ],
+    scrubSensitiveStatements(o.emailId, o.projectId, at, "sensitive_settled"),
+  );
 }
 
 /** The provider (or local policy) definitively did NOT accept the message. */
@@ -209,15 +253,100 @@ export async function completeRejected(
   now: Date,
 ): Promise<boolean> {
   const at = iso(now);
-  return runGuarded(db, [
-    conditionalEvent(o.emailId, "failed", error, at, OWNED_GUARD, ownedParams(o)),
-    {
-      sql: `UPDATE emails SET status = 'failed', failed_at = ?, error_code = ?, error_message = ?,
+  return runGuarded(
+    db,
+    [
+      conditionalEvent(o.emailId, "failed", error, at, OWNED_GUARD, ownedParams(o)),
+      {
+        sql: `UPDATE emails SET status = 'failed', failed_at = ?, error_code = ?, error_message = ?,
                    ${RELEASE}, updated_at = ?
              WHERE ${OWNED_GUARD}`,
-      params: [at, error.code, error.message, at, ...ownedParams(o)],
-    },
-  ]);
+        params: [at, error.code, error.message, at, ...ownedParams(o)],
+      },
+    ],
+    scrubSensitiveStatements(o.emailId, o.projectId, at, "sensitive_settled"),
+  );
+}
+
+/**
+ * The message passed its deadline while owned by this claim, before any provider acceptance (the
+ * caller checked the deadline before starting a send, or the last provider call was a confirmed
+ * rejection that would only have been retried after the deadline). Terminal `failed`.
+ */
+export async function completeExpired(db: D1Database, o: Ownership, now: Date): Promise<boolean> {
+  const at = iso(now);
+  return runGuarded(
+    db,
+    [
+      conditionalEvent(
+        o.emailId,
+        "failed",
+        { code: MESSAGE_EXPIRED_CODE },
+        at,
+        OWNED_GUARD,
+        ownedParams(o),
+      ),
+      {
+        sql: `UPDATE emails SET status = 'failed', failed_at = ?, error_code = ?, error_message = ?,
+                     ${RELEASE}, updated_at = ?
+               WHERE ${OWNED_GUARD}`,
+        params: [at, MESSAGE_EXPIRED_CODE, MESSAGE_EXPIRED_MESSAGE, at, ...ownedParams(o)],
+      },
+    ],
+    scrubSensitiveStatements(o.emailId, o.projectId, at, "sensitive_settled"),
+  );
+}
+
+/**
+ * Fails ONE unclaimed `queued` message whose deadline passed. Guarded on status + deadline, so it
+ * can neither touch a claimed message nor a message that is still valid. Nothing was sent.
+ */
+export async function expireQueuedEmail(
+  db: D1Database,
+  p: { projectId: string; emailId: string; now: Date },
+): Promise<boolean> {
+  const at = iso(p.now);
+  const guard = `id = ? AND project_id = ? AND status = 'queued' AND expires_at IS NOT NULL AND expires_at <= ?`;
+  const params = [p.emailId, p.projectId, at];
+  return runGuarded(
+    db,
+    [
+      conditionalEvent(p.emailId, "failed", { code: MESSAGE_EXPIRED_CODE }, at, guard, params),
+      {
+        sql: `UPDATE emails SET status = 'failed', failed_at = ?, error_code = ?, error_message = ?,
+                     updated_at = ? WHERE ${guard}`,
+        params: [at, MESSAGE_EXPIRED_CODE, MESSAGE_EXPIRED_MESSAGE, at, ...params],
+      },
+    ],
+    scrubSensitiveStatements(p.emailId, p.projectId, at, "sensitive_settled"),
+  );
+}
+
+/**
+ * Maintenance: fails `queued` messages past their deadline (served by `idx_emails_expiring`).
+ * Bounded by `limit`; safe to run concurrently (each row is guarded individually).
+ */
+export async function expireDueEmails(
+  db: D1Database,
+  p: { now: Date; limit: number },
+): Promise<{ expired: number }> {
+  const due = await db
+    .prepare(
+      // INDEXED BY: without table statistics the planner prefers (status, updated_at) plus a sort;
+      // the partial index returns exactly the due rows in deadline order.
+      `SELECT id, project_id FROM emails INDEXED BY idx_emails_expiring
+        WHERE status = 'queued' AND expires_at IS NOT NULL AND expires_at <= ?
+        ORDER BY expires_at LIMIT ?`,
+    )
+    .bind(iso(p.now), p.limit)
+    .all<{ id: string; project_id: string }>();
+  let expired = 0;
+  for (const row of due.results) {
+    if (await expireQueuedEmail(db, { projectId: row.project_id, emailId: row.id, now: p.now })) {
+      expired++;
+    }
+  }
+  return { expired };
 }
 
 /** A confirmed-retryable rejection: back to `queued`, not claimable until `retryAt`, plus an outbox row. */
@@ -269,22 +398,27 @@ export async function completeUnknown(
   now: Date,
 ): Promise<boolean> {
   const at = iso(now);
-  return runGuarded(db, [
-    conditionalEvent(
-      o.emailId,
-      "delivery_unknown",
-      { code: reason.code },
-      at,
-      OWNED_GUARD,
-      ownedParams(o),
-    ),
-    {
-      sql: `UPDATE emails SET status = 'delivery_unknown', error_code = ?, error_message = ?,
-                   ${RELEASE}, updated_at = ?
-             WHERE ${OWNED_GUARD}`,
-      params: [DELIVERY_UNKNOWN_CODE, DELIVERY_UNKNOWN_MESSAGE, at, ...ownedParams(o)],
-    },
-  ]);
+  return runGuarded(
+    db,
+    [
+      conditionalEvent(
+        o.emailId,
+        "delivery_unknown",
+        { code: reason.code },
+        at,
+        OWNED_GUARD,
+        ownedParams(o),
+      ),
+      {
+        sql: `UPDATE emails SET status = 'delivery_unknown', error_code = ?, error_message = ?,
+                     ${RELEASE}, updated_at = ?
+               WHERE ${OWNED_GUARD}`,
+        params: [DELIVERY_UNKNOWN_CODE, DELIVERY_UNKNOWN_MESSAGE, at, ...ownedParams(o)],
+      },
+    ],
+    // An ambiguous sensitive message is never resent: its content has no remaining purpose.
+    scrubSensitiveStatements(o.emailId, o.projectId, at, "sensitive_settled"),
+  );
 }
 
 /** Fails an unclaimable (`queued`) email whose claim budget is spent. Guarded on status + budget. */
@@ -295,20 +429,33 @@ export async function failQueuedEmail(
   const at = iso(p.now);
   const guard = "id = ? AND project_id = ? AND status = 'queued'";
   const params = [p.emailId, p.projectId];
-  return runGuarded(db, [
-    conditionalEvent(p.emailId, "failed", { code: p.code, message: p.message }, at, guard, params),
-    {
-      sql: `UPDATE emails SET status = 'failed', failed_at = ?, error_code = ?, error_message = ?,
-                   updated_at = ? WHERE ${guard}`,
-      params: [at, p.code, p.message, at, ...params],
-    },
-  ]);
+  return runGuarded(
+    db,
+    [
+      conditionalEvent(
+        p.emailId,
+        "failed",
+        { code: p.code, message: p.message },
+        at,
+        guard,
+        params,
+      ),
+      {
+        sql: `UPDATE emails SET status = 'failed', failed_at = ?, error_code = ?, error_message = ?,
+                     updated_at = ? WHERE ${guard}`,
+        params: [at, p.code, p.message, at, ...params],
+      },
+    ],
+    scrubSensitiveStatements(p.emailId, p.projectId, at, "sensitive_settled"),
+  );
 }
 
 export interface ReconcileResult {
   released: number;
   unknown: number;
   exhausted: number;
+  /** Claims that expired before any send started AND passed the message deadline: failed, not re-queued. */
+  expired: number;
 }
 
 interface StaleClaimRow {
@@ -318,6 +465,7 @@ interface StaleClaimRow {
   claim_count: number;
   send_started_at: string | null;
   request_id: string | null;
+  expires_at: string | null;
 }
 
 /** Legacy `processing` rows without a lease are only touched after this much silence. */
@@ -337,7 +485,7 @@ export async function reconcileStaleClaims(
   const at = iso(p.now);
   const stale = await db
     .prepare(
-      `SELECT id, project_id, processing_token, claim_count, send_started_at, request_id
+      `SELECT id, project_id, processing_token, claim_count, send_started_at, request_id, expires_at
          FROM emails
         WHERE status = 'processing'
           AND (lease_expires_at < ? OR (lease_expires_at IS NULL AND updated_at < ?))
@@ -346,7 +494,7 @@ export async function reconcileStaleClaims(
     .bind(at, iso(p.now.getTime() - LEGACY_GRACE_MS), p.limit)
     .all<StaleClaimRow>();
 
-  const result: ReconcileResult = { released: 0, unknown: 0, exhausted: 0 };
+  const result: ReconcileResult = { released: 0, unknown: 0, exhausted: 0, expired: 0 };
   for (const row of stale.results) {
     const o: Ownership = {
       projectId: row.project_id,
@@ -359,28 +507,35 @@ export async function reconcileStaleClaims(
       if (await completeUnknown(db, o, { code: "claim_expired_after_send_started" }, p.now)) {
         result.unknown++;
       }
+    } else if (row.expires_at !== null && row.expires_at <= at) {
+      // No send ever started and the deadline passed: confirmed not sent, and it must stay that way.
+      if (await completeExpired(db, o, p.now)) result.expired++;
     } else if (row.claim_count >= p.maxClaims) {
-      const exhausted = await runGuarded(db, [
-        conditionalEvent(
-          o.emailId,
-          "failed",
-          { code: "processing_attempts_exhausted", message: "Processing attempts exhausted" },
-          at,
-          OWNED_GUARD,
-          ownedParams(o),
-        ),
-        {
-          sql: `UPDATE emails SET status = 'failed', failed_at = ?, error_code = ?, error_message = ?,
+      const exhausted = await runGuarded(
+        db,
+        [
+          conditionalEvent(
+            o.emailId,
+            "failed",
+            { code: "processing_attempts_exhausted", message: "Processing attempts exhausted" },
+            at,
+            OWNED_GUARD,
+            ownedParams(o),
+          ),
+          {
+            sql: `UPDATE emails SET status = 'failed', failed_at = ?, error_code = ?, error_message = ?,
                        ${RELEASE}, updated_at = ? WHERE ${OWNED_GUARD}`,
-          params: [
-            at,
-            "processing_attempts_exhausted",
-            "Processing was interrupted too many times before any send started",
-            at,
-            ...ownedParams(o),
-          ],
-        },
-      ]);
+            params: [
+              at,
+              "processing_attempts_exhausted",
+              "Processing was interrupted too many times before any send started",
+              at,
+              ...ownedParams(o),
+            ],
+          },
+        ],
+        scrubSensitiveStatements(o.emailId, o.projectId, at, "sensitive_settled"),
+      );
       if (exhausted) result.exhausted++;
     } else {
       const released = await runGuarded(db, [
@@ -433,6 +588,8 @@ export async function redispatchStaleQueued(
               (SELECT COUNT(*) FROM email_dispatches d WHERE d.email_id = e.id) AS dispatch_count
          FROM emails e
         WHERE e.status = 'queued'
+          AND (e.expires_at IS NULL OR e.expires_at > ?1)
+          AND e.content_state = 'stored'
           AND (e.next_attempt_at IS NULL OR e.next_attempt_at <= ?1)
           AND NOT EXISTS (SELECT 1 FROM email_dispatches d WHERE d.email_id = e.id AND d.status = 'pending')
           AND COALESCE((SELECT MAX(d.dispatched_at) FROM email_dispatches d WHERE d.email_id = e.id),

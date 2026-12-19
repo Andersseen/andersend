@@ -66,6 +66,8 @@ pnpm deploy:api          # wrangler deploy --env production for apps/api (manual
 pnpm db:migrate:remote   # apply D1 migrations to the production database
 pnpm api-key:create --name <consumer> [--remote]   # mint an API key; prints it once
 pnpm email:smoke --to <addr> [--api-url <url> --allow-production-send]   # one-send smoke test; REAL email when non-local
+pnpm api-key:scopes list|set --name <key> --preset sender|reader|admin [--remote] [--apply]   # re-scope keys; dry run unless --apply
+pnpm queue:recovery retention --project <slug> [--remote]   # dry-run retention report
 pnpm queue:recovery inspect --project <slug> [--remote]   # read-only report of stuck/ambiguous emails
 pnpm queue:recovery resolve --project <slug> --email <id> --outcome sent|failed|resend [--apply]   # dry-run unless --apply
 
@@ -228,3 +230,12 @@ D1 migrations live in `packages/database/migrations` but are applied _from_ `app
   update `STATE.md`.
 - After a change that shifts what's next or what's out of scope: check whether `ROADMAP.md` needs
   updating too.
+
+## Security conventions
+
+- Every `/v1` route must be wrapped with `requireScope(...)`; never read permissions or project from
+  the request. Never return email bodies from list/detail endpoints; body access is
+  `/:id/content` only and never for `sensitive` messages.
+- Never log request bodies, provider messages or raw exception messages (`safeErrorName/Code`).
+- Anything that settles an email must also scrub sensitive content in the same D1 batch.
+- Never run destructive retention or key changes against production without owner authorization.

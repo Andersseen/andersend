@@ -1,9 +1,11 @@
 import {
   claimEmail,
   completeAccepted,
+  completeExpired,
   completeRejected,
   completeUnknown,
   describeClaimMiss,
+  expireQueuedEmail,
   failQueuedEmail,
   markSendStarted,
   scheduleRetry,
@@ -55,6 +57,7 @@ export function createProcessingStore(
             html: claimed.html,
             text: claimed.text,
             sendAttempts: claimed.sendAttempts,
+            expiresAt: claimed.expiresAt,
           },
         };
       }
@@ -65,6 +68,19 @@ export function createProcessingStore(
           emailId: job.emailId,
           code: "processing_attempts_exhausted",
           message: "Processing was interrupted too many times before any send started",
+          now: now(),
+        });
+      }
+      if (miss.reason === "expired") {
+        // Past its deadline while still queued: failed (never sent) and its sensitive content erased.
+        await expireQueuedEmail(db, { projectId, emailId: job.emailId, now: now() });
+      }
+      if (miss.reason === "content_unavailable") {
+        await failQueuedEmail(db, {
+          projectId,
+          emailId: job.emailId,
+          code: "content_unavailable",
+          message: "The message content no longer exists, so nothing can be sent",
           now: now(),
         });
       }
@@ -80,5 +96,6 @@ export function createProcessingStore(
     scheduleRetry: (claim, retry) =>
       scheduleRetry(db, owner(claim), { ...retry, requestId: null }, now()),
     completeUnknown: (claim, reason) => completeUnknown(db, owner(claim), reason, now()),
+    completeExpired: (claim) => completeExpired(db, owner(claim), now()),
   };
 }

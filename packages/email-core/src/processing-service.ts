@@ -20,6 +20,8 @@ export interface EmailRecordForProcessing {
   text: string | null;
   /** Provider calls already started for this email before the current claim. */
   sendAttempts: number;
+  /** The message must never be handed to the provider at or after this ISO instant. */
+  expiresAt?: string | null;
 }
 
 /** Proof of ownership of one processing attempt. Every write after the claim must present it. */
@@ -32,7 +34,14 @@ export type ClaimResult =
   | { kind: "claimed"; email: EmailRecordForProcessing }
   | {
       kind: "skipped";
-      reason: "missing" | "terminal" | "in_progress" | "not_due" | "claims_exhausted";
+      reason:
+        | "missing"
+        | "terminal"
+        | "in_progress"
+        | "not_due"
+        | "claims_exhausted"
+        | "expired"
+        | "content_unavailable";
       status?: string;
     };
 
@@ -61,6 +70,11 @@ export interface EmailProcessingStore {
     retry: { code: string; attempt: number; retryAt: Date },
   ): Promise<boolean>;
   completeUnknown(claim: ProcessingClaim, reason: { code: string }): Promise<boolean>;
+  /**
+   * The message passed its deadline while this claim owned it and was never accepted by the
+   * provider: terminal `failed` (`message_expired`). Never used after an ambiguous outcome.
+   */
+  completeExpired(claim: ProcessingClaim): Promise<boolean>;
 }
 
 export interface RetryPolicy {
@@ -100,6 +114,10 @@ export type ProcessEmailJobOutcome =
   | { outcome: "skipped_in_progress" }
   | { outcome: "skipped_not_due" }
   | { outcome: "claims_exhausted" }
+  /** The message passed its deadline: it was failed (never sent) and will never be sent later. */
+  | { outcome: "expired" }
+  /** The message content no longer exists (erased): nothing can be sent. */
+  | { outcome: "content_unavailable" }
   /** The claim was lost (lease reconciled) before the provider was called: nothing was sent. */
   | { outcome: "lost_claim_before_send" }
   | { outcome: "succeeded"; status: "sent" | "delivered"; providerMessageId: string }
@@ -184,14 +202,38 @@ export async function processEmailJob(
         return { outcome: "skipped_not_due" };
       case "claims_exhausted":
         return { outcome: "claims_exhausted" };
+      case "expired":
+        return { outcome: "expired" };
+      case "content_unavailable":
+        return { outcome: "content_unavailable" };
     }
   }
 
   const { email } = claimed;
   const claim: ProcessingClaim = { emailId: email.id, token };
 
+  const expiresAtMs = email.expiresAt ? Date.parse(email.expiresAt) : null;
+  const expiredAt = (instant: number) => expiresAtMs !== null && instant >= expiresAtMs;
+
+  /** Fails the claimed message as expired. `null` = storage failed; the reconciler will settle it. */
+  async function expire(): Promise<ProcessEmailJobOutcome> {
+    try {
+      return (await store.completeExpired(claim))
+        ? { outcome: "expired" }
+        : { outcome: "lost_claim_before_send" };
+    } catch {
+      return { outcome: "lost_claim_before_send" };
+    }
+  }
+
+  // Deadline check BEFORE the send marker and the provider call: an expired message is never sent,
+  // however long it sat in the queue or however many deliveries/retries preceded this claim.
+  if (expiredAt(now().getTime())) return expire();
+
   // Any exception up to here happened BEFORE a send was started: safe for the queue to retry.
   if (!(await store.markSendStarted(claim))) {
+    // The store also refuses to start a send for an expired message (authoritative, same clock).
+    if (expiredAt(now().getTime())) return expire();
     return { outcome: "lost_claim_before_send" };
   }
 
@@ -245,6 +287,14 @@ export async function processEmailJob(
   const attempt = email.sendAttempts + 1;
   if (error.classification === "retryable" && attempt < policy.maxSendAttempts) {
     const retryAt = new Date(now().getTime() + retryDelayMs(policy, attempt));
+    // A retry that could only run after the deadline will never run: the provider confirmed it did
+    // NOT accept the previous attempt, so the truthful terminal state is `failed` (expired).
+    if (expiredAt(retryAt.getTime())) {
+      const applied = await persist(() => store.completeExpired(claim));
+      if (applied === null) return { outcome: "persistence_failed", providerOutcome: "rejected" };
+      if (!applied) return { outcome: "stale_claim", providerOutcome: "rejected" };
+      return { outcome: "expired" };
+    }
     const applied = await persist(() =>
       store.scheduleRetry(claim, { code: error.code, attempt, retryAt }),
     );

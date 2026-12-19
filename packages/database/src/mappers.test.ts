@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { mapEmailRow, mapTemplateRow } from "./mappers";
+import { mapEmailEventRow, mapEmailRow, mapTemplateRow, sanitizeEventPayload } from "./mappers";
 import type { EmailRow, TemplateRow } from "./rows";
 
 const baseEmailRow: EmailRow = {
   id: "email_1",
   project_id: "proj_1",
   provider_message_id: "mock_123",
-  idempotency_key: null,
   from_address: "Andersend <no-reply@andersseen.dev>",
   to_addresses: '["user@example.com"]',
   cc_addresses: "[]",
@@ -15,10 +14,10 @@ const baseEmailRow: EmailRow = {
   subject: "Hello",
   template_id: null,
   template_slug: null,
-  variables: '{"name":"Andrii"}',
-  html: "<p>Hello</p>",
-  text: "Hello",
   status: "delivered",
+  sensitive: 0,
+  content_state: "stored",
+  expires_at: null,
   error_code: null,
   error_message: null,
   queued_at: "2026-07-01T00:00:00.000Z",
@@ -30,10 +29,9 @@ const baseEmailRow: EmailRow = {
 };
 
 describe("mapEmailRow", () => {
-  it("parses JSON array and record columns", () => {
+  it("parses JSON array columns", () => {
     const mapped = mapEmailRow(baseEmailRow);
     expect(mapped.to).toEqual(["user@example.com"]);
-    expect(mapped.variables).toEqual({ name: "Andrii" });
     expect(mapped.status).toBe("delivered");
   });
 
@@ -42,9 +40,48 @@ describe("mapEmailRow", () => {
     expect(mapped.to).toEqual([]);
   });
 
-  it("returns null variables when the column is null", () => {
-    const mapped = mapEmailRow({ ...baseEmailRow, variables: null });
-    expect(mapped.variables).toBeNull();
+  it("never carries body, variables or idempotency key in the mapped shape", () => {
+    const mapped = mapEmailRow(baseEmailRow) as Record<string, unknown>;
+    for (const key of ["html", "text", "variables", "idempotencyKey"]) {
+      expect(mapped).not.toHaveProperty(key);
+    }
+  });
+
+  it("reports the content state: stored, sensitive or purged", () => {
+    expect(mapEmailRow(baseEmailRow).contentState).toBe("stored");
+    expect(mapEmailRow({ ...baseEmailRow, sensitive: 1 }).contentState).toBe("sensitive");
+    expect(
+      mapEmailRow({ ...baseEmailRow, sensitive: 1, content_state: "purged" }).contentState,
+    ).toBe("purged");
+    expect(mapEmailRow({ ...baseEmailRow, sensitive: 1 }).sensitive).toBe(true);
+  });
+});
+
+describe("event payload projection", () => {
+  it("keeps only short operational scalars under known keys", () => {
+    expect(
+      sanitizeEventPayload({
+        code: "E_X",
+        attempt: 2,
+        providerMessageId: "pm_1",
+        message: "recipient@example.com asked for code 123456",
+        variables: { code: "123456" },
+        reason: "x".repeat(500),
+      }),
+    ).toEqual({ code: "E_X", attempt: 2, providerMessageId: "pm_1" });
+    expect(sanitizeEventPayload({ message: "secret" })).toBeNull();
+    expect(sanitizeEventPayload(null)).toBeNull();
+  });
+
+  it("applies the projection when mapping stored events", () => {
+    const event = mapEmailEventRow({
+      id: "evt_1",
+      email_id: "email_1",
+      type: "failed",
+      payload: JSON.stringify({ code: "E_X", message: "to user@example.com" }),
+      created_at: "2026-07-01T00:00:00.000Z",
+    });
+    expect(event.payload).toEqual({ code: "E_X" });
   });
 });
 

@@ -26,30 +26,17 @@ const healthOk = {
   timestamp: "2026-01-01T00:00:00Z",
   database: "connected",
 };
+/** The `emails:status` projection: the only read endpoint a sender-preset key can use. */
 const emailRow = (status: string, extra: Record<string, unknown> = {}) => ({
   id: "email_1",
-  projectId: "p",
-  providerMessageId: null,
-  idempotencyKey: null,
-  from: "a@b.example",
-  to: ["owner@example.com"],
-  cc: [],
-  bcc: [],
-  replyTo: null,
-  subject: "s",
-  templateId: null,
-  templateSlug: null,
-  variables: null,
-  html: null,
-  text: "secret body",
   status,
+  sensitive: false,
+  expiresAt: null,
   errorCode: null,
-  errorMessage: null,
   queuedAt: null,
   sentAt: null,
   deliveredAt: null,
   failedAt: null,
-  createdAt: "t",
   updatedAt: "t",
   ...extra,
 });
@@ -76,23 +63,13 @@ function harness(handler: Handler) {
   return { deps, lines, calls, posts };
 }
 
-function route(statuses: string[], events = ["queued", "processing", "sent"]): Handler {
+function route(statuses: string[]): Handler {
   let polls = 0;
   return (url, init) => {
     if (url.endsWith("/health")) return json(healthOk);
     if (init?.method === "POST") return json({ id: "email_1", status: "queued" }, 202);
-    if (url.endsWith("/events"))
-      return json({
-        data: events.map((type, i) => ({
-          id: `e${i}`,
-          emailId: "email_1",
-          type,
-          payload: { providerMessageId: "leak?" },
-          createdAt: "t",
-        })),
-      });
     const status = statuses[Math.min(polls++, statuses.length - 1)]!;
-    return json(emailRow(status, status === "sent" ? { providerMessageId: "cf_1" } : {}));
+    return json(emailRow(status));
   };
 }
 
@@ -102,9 +79,15 @@ describe("runSmoke", () => {
     expect(await runSmoke(config, h.deps)).toBe(EXIT.ok);
     expect(h.posts()).toHaveLength(1);
     const out = h.lines.join("\n");
-    expect(out).toContain("PASS provider acceptance: status=sent providerMessageId=cf_1");
+    expect(out).toContain("PASS provider acceptance: status=sent.");
     expect(out).toContain("queued -> processing");
-    expect(out).toContain("events: queued -> processing -> sent");
+    // Only the narrow status endpoint is used: a sender key needs nothing else.
+    expect(h.calls.map((c) => new URL(c.url).pathname)).toEqual(
+      expect.arrayContaining(["/health", "/v1/emails", "/v1/emails/email_1/status"]),
+    );
+    expect(h.calls.some((c) => c.url.endsWith("/events") || c.url.endsWith("/content"))).toBe(
+      false,
+    );
     expect(out).toContain("NOT proof of inbox delivery");
     const post = h.posts()[0]!;
     expect((post.init!.headers as Record<string, string>)["Idempotency-Key"]).toMatch(/^smoke-/);
@@ -118,7 +101,6 @@ describe("runSmoke", () => {
     expect(out).not.toMatch(/Bearer/);
     expect(out).not.toContain("secret body");
     expect(out).not.toContain("owner@example.com");
-    expect(out).not.toContain("leak?");
     expect(out).toContain("o***@example.com");
   });
 
@@ -134,7 +116,6 @@ describe("runSmoke", () => {
     const h = harness((url, init) => {
       if (url.endsWith("/health")) return json(healthOk);
       if (init?.method === "POST") return json({ id: "email_1", status: "queued" }, 202);
-      if (url.endsWith("/events")) return json({ data: [] });
       return json(
         emailRow("failed", { errorCode: "e_sender_not_verified", errorMessage: "SECRET" }),
       );
@@ -215,9 +196,8 @@ describe("runSmoke", () => {
     const h = harness((url, init) => {
       if (url.endsWith("/health")) return json(healthOk);
       if (init?.method === "POST") return json({ id: "email_1", status: "queued" }, 202);
-      if (url.endsWith("/events")) return json({ data: [] });
       if (polls++ === 0) throw new TypeError("blip");
-      return json(emailRow("sent", { providerMessageId: "cf_1" }));
+      return json(emailRow("sent"));
     });
     expect(await runSmoke(config, h.deps)).toBe(EXIT.ok);
     expect(h.posts()).toHaveLength(1);

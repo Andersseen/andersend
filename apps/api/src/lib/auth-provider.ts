@@ -1,3 +1,4 @@
+import { ALL_API_SCOPES, parseStoredScopes, type ApiScope } from "@andersseen/contracts";
 import {
   DEV_API_KEY_PREFIX,
   DEV_PROJECT_SLUG,
@@ -11,6 +12,8 @@ import { isProduction } from "./environment";
 export interface AuthResult {
   projectId: string;
   apiKeyId: string | null;
+  /** What this credential may do. Derived server-side from storage, never from the request. */
+  scopes: ApiScope[];
 }
 
 /**
@@ -50,7 +53,8 @@ export class DatabaseApiKeyAuthProvider implements ApiKeyAuthProvider {
     const presentedHash = await hashApiKey(rawKey);
     if (!digestsEqual(presentedHash, row.key_hash)) return null;
 
-    return { projectId: row.project_id, apiKeyId: row.id };
+    // Missing metadata -> legacy sender preset; malformed/unknown entries -> no power (fail closed).
+    return { projectId: row.project_id, apiKeyId: row.id, scopes: parseStoredScopes(row.scopes) };
   }
 }
 
@@ -66,7 +70,8 @@ export class DevApiKeyAuthProvider implements ApiKeyAuthProvider {
     const project = await getProjectBySlug(env.DB, DEV_PROJECT_SLUG);
     if (!project) return null;
 
-    return { projectId: project.id, apiKeyId: null };
+    // Local development convenience key: full access, and never consulted in production.
+    return { projectId: project.id, apiKeyId: null, scopes: [...ALL_API_SCOPES] };
   }
 }
 

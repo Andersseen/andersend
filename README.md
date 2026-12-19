@@ -181,13 +181,25 @@ lint/typecheck/test/build still run and pass independently on every PR.
 The API (`apps/api`) is deployed manually, not from CI yet — see "Production deployment (API)"
 below.
 
+## Security and sensitive data
+
+- **Scoped API keys**: each key carries scopes (`sender` / `reader` / `admin` presets); a consumer
+  key can send and read status only. Details: `docs/production-runbook.md` "Security & sensitive
+  data".
+- **Sensitive messages**: `client.send({ ..., sensitive: true, expiresInSeconds })` — content is not
+  exposed by any read endpoint, is erased once the message settles, and is never sent after expiry.
+- **Retention**: configurable bounded purge (`RETENTION_*`), report-only in production by default.
+- Read endpoints return metadata only; body access is `GET /v1/emails/:id/content` with
+  `emails:content` (never for sensitive messages). All `/v1` responses are `private, no-store`.
+
 ## Current limitations
 
 Not implemented (see `context.md` for the reasoning):
 
 - Billing, subscriptions, teams, organizations, multi-tenancy, public registration
 - API key create/rotate/revoke over HTTP or in the dashboard — keys are minted with
-  `pnpm api-key:create` and revoked by setting `revoked_at` in D1; the dashboard view is read-only
+  `pnpm api-key:create` (default `sender` scopes), re-scoped with `pnpm api-key:scopes` and revoked by
+  setting `revoked_at` in D1; the dashboard view is read-only
 - Delivery/bounce webhooks: production emails stop at `sent` (accepted by Cloudflare)
 - Exactly-once external delivery: Andersend gives at-least-once publication and at most one provider
   call per ownership claim; an uncertain provider outcome becomes `delivery_unknown` and is never

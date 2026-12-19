@@ -19,6 +19,11 @@
     // Comma-separated browser origins allowed by CORS. Server-to-server
     // callers (another project's backend) don't need to be listed.
     "CORS_ORIGINS": "http://localhost:5173",
+    // Content retention (see docs/production-runbook.md). `enforce` erases; `report` only counts.
+    // Per-message guarantees (expiry, erasing sensitive content once delivery settles) are always on.
+    "RETENTION_MODE": "enforce",
+    "RETENTION_CONTENT_DAYS": "30",
+    "RETENTION_RECIPIENT_DAYS": "90",
   },
   "d1_databases": [
     {
@@ -65,6 +70,11 @@
         // Add the deployed dashboard's origin here once it is pointed at
         // this API. Empty falls back to http://localhost:5173.
         "CORS_ORIGINS": "",
+        // Ships in `report` mode: age-based erasure is an owner decision. Change to "enforce" (and
+        // redeploy) after reviewing the logged eligible counts. See the runbook.
+        "RETENTION_MODE": "report",
+        "RETENTION_CONTENT_DAYS": "30",
+        "RETENTION_RECIPIENT_DAYS": "90",
       },
       "routes": [{ "pattern": "api.mail.andersseen.dev", "custom_domain": true }],
       "triggers": { "crons": ["* * * * *"] },

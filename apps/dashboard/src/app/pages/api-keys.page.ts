@@ -93,6 +93,16 @@ await andersend.emails.send({
                 <p class="text-xs font-medium text-muted-foreground">Last used</p>
                 <p>{{ key.lastUsedAt ? formatDateTime(key.lastUsedAt) : "Never" }}</p>
               </div>
+              <div class="col-span-2">
+                <p class="text-xs font-medium text-muted-foreground">Permissions</p>
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  @for (scope of key.scopes; track scope) {
+                    <volt-badge variant="outline">{{ scope }}</volt-badge>
+                  } @empty {
+                    <span class="text-muted-foreground">None</span>
+                  }
+                </div>
+              </div>
             </div>
           </volt-card-content>
         </volt-card>

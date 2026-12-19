@@ -1,14 +1,18 @@
 import {
   emailEventListResponseSchema,
   emailListResponseSchema,
+  emailContentResponseSchema,
   emailResponseSchema,
+  emailStatusResponseSchema,
   sendEmailAcceptedResponseSchema,
   isValidIdempotencyKey,
   sendEmailRequestSchema,
+  type EmailContentResponse,
   type EmailEvent,
   type EmailListQuery,
   type EmailListResponse,
   type EmailResponse,
+  type EmailStatusResponse,
   type SendEmailAcceptedResponse,
   type SendEmailRequest,
 } from "@andersseen/contracts";
@@ -21,7 +25,15 @@ export interface SendEmailInput extends SendEmailRequest {
 export interface EmailsResource {
   send(input: SendEmailInput): Promise<SendEmailAcceptedResponse>;
   list(query?: Partial<EmailListQuery>): Promise<EmailListResponse>;
+  /** Operational metadata (needs `emails:read`): no body, variables or idempotency key. */
   get(id: string): Promise<EmailResponse>;
+  /** Narrow delivery status (needs `emails:status`, the only read a sender key holds). */
+  getStatus(id: string): Promise<EmailStatusResponse>;
+  /**
+   * Stored content of a NON-sensitive message (needs `emails:content`). For sensitive or purged
+   * messages the content fields are null and `contentState` says why.
+   */
+  getContent(id: string): Promise<EmailContentResponse>;
   getEvents(id: string): Promise<EmailEvent[]>;
 }
 
@@ -64,6 +76,22 @@ export function createEmailsResource(http: HttpClient): EmailsResource {
         `/v1/emails/${encodeURIComponent(id)}`,
         { method: "GET" },
         emailResponseSchema,
+      );
+    },
+
+    async getStatus(id) {
+      return http.request(
+        `/v1/emails/${encodeURIComponent(id)}/status`,
+        { method: "GET" },
+        emailStatusResponseSchema,
+      );
+    },
+
+    async getContent(id) {
+      return http.request(
+        `/v1/emails/${encodeURIComponent(id)}/content`,
+        { method: "GET" },
+        emailContentResponseSchema,
       );
     },
 

@@ -14,3 +14,4 @@ export * from "./repositories/sql";
 export * from "./repositories/processing";
 export * from "./repositories/dispatches";
 export * from "./repositories/recovery";
+export * from "./repositories/retention";

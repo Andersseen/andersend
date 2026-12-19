@@ -16,7 +16,7 @@ const first = (sql: string, ...p: unknown[]) =>
 describe("migration 0007 on a database created by 0001-0006", () => {
   it("upgrades in place, preserving rows and handling legacy states conservatively", async () => {
     const all = env.TEST_MIGRATIONS;
-    expect(all.at(-1)?.name).toBe(BEFORE);
+    expect(all.map((m) => m.name)).toContain(BEFORE);
     const old = all.filter((m) => m.name < BEFORE);
     expect(old).toHaveLength(6);
 
@@ -70,7 +70,7 @@ describe("migration 0007 on a database created by 0001-0006", () => {
     // Legacy `processing` is never re-queued: after the grace period it becomes delivery_unknown.
     const later = new Date("2026-01-01T01:00:00.000Z");
     const rec = await reconcileStaleClaims(env.LEGACY_DB, { now: later, limit: 10, maxClaims: 10 });
-    expect(rec).toEqual({ released: 0, unknown: 1, exhausted: 0 });
+    expect(rec).toEqual({ released: 0, unknown: 1, exhausted: 0, expired: 0 });
     expect((await first("SELECT status FROM emails WHERE id='email_processing'"))?.status).toBe(
       "delivery_unknown",
     );
