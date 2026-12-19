@@ -1,0 +1,132 @@
+name: Release SDK
+
+# Owner-gated npm publication of @andersseen/andersend. Never runs on push, PR or tag: only a
+# manual dispatch from main, and the publish job additionally waits for approval on the
+# `npm-release` GitHub environment. Merging the PR that adds this file publishes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release; must equal packages/sdk/package.json (e.g. 0.1.0)"
+        required: true
+        type: string
+      dry_run:
+        description: "Verify and `npm publish --dry-run` only"
+        required: true
+        type: boolean
+        default: true
+
+concurrency:
+  group: release-sdk
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify release candidate
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      tarball: ${{ steps.pack.outputs.tarball }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - run: corepack enable
+
+      - name: Validate version, tag and duplicate publication
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          pkg_version=$(node -p "require('./packages/sdk/package.json').version")
+          if [ "$INPUT_VERSION" != "$pkg_version" ]; then
+            echo "::error::Input version $INPUT_VERSION does not match packages/sdk/package.json ($pkg_version)"; exit 1
+          fi
+          if ! grep -q "^## \[$pkg_version\]" packages/sdk/CHANGELOG.md; then
+            echo "::error::packages/sdk/CHANGELOG.md has no [$pkg_version] section"; exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/sdk-v$pkg_version" >/dev/null 2>&1; then
+            echo "::error::Tag sdk-v$pkg_version already exists"; exit 1
+          fi
+          if npm view "@andersseen/andersend@$pkg_version" version >/dev/null 2>&1; then
+            echo "::error::@andersseen/andersend@$pkg_version is already published"; exit 1
+          fi
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @andersseen/andersend build
+
+      - name: Pack
+        id: pack
+        run: |
+          pnpm --filter @andersseen/andersend pack:artifact
+          echo "tarball=$(ls packages/sdk/artifacts/*.tgz)" >> "$GITHUB_OUTPUT"
+
+      - name: Verify tarball (release mode requires a real license)
+        run: pnpm --filter @andersseen/andersend verify:package -- --release
+
+      - name: Packed-artifact consumer tests
+        run: pnpm --filter @andersseen/andersend test:consumers
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: andersend-sdk-release
+          path: packages/sdk/artifacts/*.tgz
+          if-no-files-found: error
+
+  publish:
+    name: Publish to npm
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: npm-release # configure required reviewers = the owner
+    permissions:
+      contents: read
+      id-token: write # npm Trusted Publishing (OIDC) + provenance
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: andersend-sdk-release
+          path: release
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Require npm >= 11.5.1 (Trusted Publishing)
+        run: |
+          npm --version
+          node -e "const [a,b,c]=process.argv[1].split('.').map(Number); if (a<11||(a===11&&(b<5||(b===5&&c<1)))) { console.error('npm too old'); process.exit(1) }" "$(npm --version)"
+
+      - name: Publish the verified tarball
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          tarball=$(ls release/*.tgz)
+          if [ "$DRY_RUN" = "true" ]; then
+            npm publish "$tarball" --access public --dry-run
+          else
+            npm publish "$tarball" --access public --provenance
+          fi
+
+  tag:
+    name: Tag release
+    needs: publish
+    if: inputs.dry_run == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create sdk-v tag
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          git tag "sdk-v$INPUT_VERSION"
+          git push origin "refs/tags/sdk-v$INPUT_VERSION"

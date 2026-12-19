@@ -30,7 +30,7 @@ packages/
   database/          D1 migrations, repositories (typed query functions), seed data generator
   email-core/         Provider interface, template rendering, status lifecycle, processing service
   email-templates/    Built-in template content (welcome, email-verification, project-notification)
-  sdk/                Typed client wrapping the HTTP API, built on `contracts`
+  sdk/                Typed client wrapping the HTTP API, built on `contracts`; published as `@andersseen/andersend`
   typescript-config/  Shared tsconfig bases (library / worker / angular)
   eslint-config/       Shared eslint flat configs (base / worker / angular)
 ```
@@ -199,7 +199,7 @@ without touching `authMiddleware` or any route.
 
 ## Dashboard / API separation
 
-The dashboard never talks to D1 or constructs SQL — it only calls `@andersseen/sdk`, which is a
+The dashboard never talks to D1 or constructs SQL — it only calls `@andersseen/andersend`, which is a
 thin, provider-agnostic `fetch` wrapper validating every request/response against
 `@andersseen/contracts`. `ApiClientService` (`apps/dashboard/src/app/core/api-client.service.ts`)
 is the single place the SDK is instantiated; every page injects it and calls

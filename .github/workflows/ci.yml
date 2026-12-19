@@ -44,6 +44,48 @@ jobs:
       - name: Build
         run: pnpm build
 
+  sdk-package:
+    name: SDK package (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build SDK distribution
+        run: pnpm --filter @andersseen/andersend build
+
+      - name: Pack tarball
+        run: pnpm --filter @andersseen/andersend pack:artifact
+
+      - name: Verify tarball contents and manifest
+        run: pnpm --filter @andersseen/andersend verify:package
+
+      - name: Install tarball into isolated consumers (Node, TypeScript, Worker, Analog, adapter)
+        run: pnpm --filter @andersseen/andersend test:consumers
+
+      - name: Upload tarball
+        if: matrix.node == 24
+        uses: actions/upload-artifact@v4
+        with:
+          name: andersend-sdk-tarball
+          path: packages/sdk/artifacts/*.tgz
+          if-no-files-found: error
+
   deploy-dashboard:
     name: Deploy dashboard
     runs-on: ubuntu-latest

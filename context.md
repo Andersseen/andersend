@@ -207,6 +207,17 @@ these decisions fit together and `README.md` for how to run everything.
 - **The dashboard bundle only embeds the env key in dev mode**; the deployed bundle never carries
   a production key.
 
+## SDK distribution decisions
+
+- **Contracts are bundled into the SDK, not published.** They are only the SDK's response validators;
+  a second package would add version skew for no consumer benefit. Zod stays the single source.
+- **The source manifest is `private` with `exports → src`; the published manifest is generated.** Dev
+  never needs a build, and `pnpm publish` of the source directory is impossible by design.
+- **ESM only, no retries, no CommonJS**: a timeout does not prove the API rejected the send, so the
+  SDK reports it and leaves retry to the caller with the same idempotency key.
+- **`0.1.0` is the SDK's first npm version, unrelated to engineering "Minor 04".** `UNLICENSED` until
+  the owner decides; releases are blocked on it.
+
 ## What's next (not built)
 
 Billing, teams/organizations, multi-tenancy, dashboard login, and API key create/rotate/revoke

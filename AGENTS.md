@@ -109,7 +109,8 @@ packages/
   database/           D1 migrations, repositories (typed query functions), mappers, seed data
   email-core/         Provider interface, template rendering, status lifecycle, processing service
   email-templates/    Built-in template content (welcome, email-verification, project-notification)
-  sdk/                Typed fetch client wrapping the HTTP API, built on `contracts`
+  sdk/                Typed fetch client wrapping the HTTP API, built on `contracts`; the only publishable
+                      package (`@andersseen/andersend`, ESM build + generated manifest — see `docs/sdk-release.md`)
   typescript-config/  Shared tsconfig bases (library / worker / angular)
   eslint-config/      Shared eslint flat configs (base / worker / angular)
 ```
@@ -176,7 +177,7 @@ Both are swapped purely via environment/config — never touch route or queue co
 
 ### Dashboard
 
-The dashboard never talks to D1 or builds SQL — it only calls `@andersseen/sdk`
+The dashboard never talks to D1 or builds SQL — it only calls `@andersseen/andersend`
 (`apps/dashboard/src/app/core/api-client.service.ts` is the single instantiation point), which
 validates every request/response against `@andersseen/contracts`. No hardcoded arrays stand in for
 API data anywhere. The one exception: the template editor imports `renderTemplate` from
