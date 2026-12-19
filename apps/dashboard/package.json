@@ -15,7 +15,7 @@
   "dependencies": {
     "@andersseen/contracts": "workspace:*",
     "@andersseen/email-core": "workspace:*",
-    "@andersseen/sdk": "workspace:*",
+    "@andersseen/andersend": "workspace:*",
     "@analogjs/router": "^2.6.4",
     "@angular/cdk": "^21.2.0",
     "@angular/common": "^21.2.0",

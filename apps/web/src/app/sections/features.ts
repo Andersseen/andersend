@@ -37,7 +37,7 @@ const FEATURES: Feature[] = [
     icon: "shield-check",
     title: "A typed SDK",
     description:
-      "@andersseen/sdk gives every project of mine a fully-typed client, so sending an email from any script is one `await` away.",
+      "@andersseen/andersend gives every project of mine a fully-typed client, so sending an email from any script is one `await` away.",
   },
   {
     icon: "envelope",

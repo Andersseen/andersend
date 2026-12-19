@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from "
 import { DomSanitizer, type SafeHtml } from "@angular/platform-browser";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import type { EmailContentResponse, EmailEvent, EmailResponse } from "@andersseen/contracts";
-import { AndersendApiError } from "@andersseen/sdk";
+import { AndersendApiError } from "@andersseen/andersend";
 import {
   VoltBadge,
   VoltCard,

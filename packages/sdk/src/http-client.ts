@@ -1,57 +1,35 @@
 import type { ZodType } from "zod";
-import { AndersendApiError } from "./errors";
-
-export interface AndersendClientOptions {
-  /** The API key to authenticate with, e.g. `process.env.ANDERSEND_API_KEY`. */
-  apiKey: string;
-  /** Defaults to the production API domain. */
-  baseUrl?: string;
-  /** Override for testing; defaults to the global `fetch`. */
-  fetch?: typeof fetch;
-  /** Sender used by `client.send()` when a message has no `from`. */
-  defaultFrom?: string;
-}
-
-export const DEFAULT_BASE_URL = "https://api.mail.andersseen.dev";
+import { AndersendProviderError } from "./errors";
+import { performRequest, resourceError, type ResolvedConfig } from "./transport";
 
 export interface HttpClient {
   request<T>(path: string, init: RequestInit, schema: ZodType<T>): Promise<T>;
 }
 
-interface ErrorResponseBody {
-  error?: { code?: string; message?: string; requestId?: string };
-}
-
-export function createHttpClient(options: AndersendClientOptions): HttpClient {
-  const baseUrl = options.baseUrl ?? DEFAULT_BASE_URL;
-  const fetchImpl = options.fetch ?? fetch;
-
+export function createHttpClient(config: ResolvedConfig): HttpClient {
   return {
     async request<T>(path: string, init: RequestInit, schema: ZodType<T>): Promise<T> {
       const headers = new Headers(init.headers);
-      headers.set("Authorization", `Bearer ${options.apiKey}`);
+      headers.set("Authorization", `Bearer ${config.apiKey}`);
       if (init.body && !headers.has("Content-Type")) {
         headers.set("Content-Type", "application/json");
       }
 
-      const response = await fetchImpl(`${baseUrl}${path}`, { ...init, headers });
+      const raw = await performRequest(config, path, { ...init, headers });
+      if (!raw.ok) throw resourceError(config, path, raw);
 
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as ErrorResponseBody | null;
-        throw new AndersendApiError(
-          response.status,
-          body?.error?.code ?? "internal_error",
-          body?.error?.message ?? `Request to ${path} failed with status ${response.status}`,
-          body?.error?.requestId,
+      // Validated, not cast: a 204/empty body must satisfy the schema (e.g. `z.void()`), and a
+      // malformed body never surfaces a ZodError that could echo response values.
+      const parsed = schema.safeParse(raw.status === 204 ? undefined : raw.body);
+      if (!parsed.success) {
+        throw new AndersendProviderError(
+          raw.status,
+          "bad_response",
+          "Unexpected response from the Andersend API",
+          { retryable: false },
         );
       }
-
-      if (response.status === 204) {
-        return undefined as T;
-      }
-
-      const json = await response.json();
-      return schema.parse(json);
+      return parsed.data;
     },
   };
 }

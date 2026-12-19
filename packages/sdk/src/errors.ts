@@ -45,8 +45,14 @@ export class AndersendInvalidInputError extends AndersendSendError {
   /** Names of the offending fields (never their values). */
   readonly fields: string[];
 
-  constructor(message: string, fields: string[], status = 0, requestId?: string) {
-    super("invalid_input", status, "validation_error", message, { retryable: false, requestId });
+  constructor(
+    message: string,
+    fields: string[],
+    status = 0,
+    requestId?: string,
+    code = "validation_error",
+  ) {
+    super("invalid_input", status, code, message, { retryable: false, requestId });
     this.name = "AndersendInvalidInputError";
     this.fields = fields;
   }
@@ -81,5 +87,17 @@ export class AndersendProviderError extends AndersendSendError {
   ) {
     super("provider", status, code, message, options);
     this.name = "AndersendProviderError";
+  }
+}
+
+/**
+ * The client options are unusable (missing/blank API key, malformed or insecure `baseUrl`, bad
+ * `timeoutMs`). Thrown synchronously by `createAndersendClient()`, before any request exists.
+ * The message never contains the offending value, so it can never leak the API key.
+ */
+export class AndersendConfigError extends AndersendAuthError {
+  constructor(message: string) {
+    super(0, "invalid_config", message);
+    this.name = "AndersendConfigError";
   }
 }

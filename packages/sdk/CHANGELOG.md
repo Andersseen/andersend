@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to `@andersseen/andersend` are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows
+[Semantic Versioning](https://semver.org/) (see [Versioning](README.md#versioning)).
+
+## [Unreleased]
+
+## [0.1.0] - Unreleased
+
+First public package version. The SDK previously existed only inside the Andersend monorepo as the
+private `@andersseen/sdk` (`0.0.0`); this is the same code, packaged for independent installation.
+
+### Added
+
+- Compiled ESM build (`dist/index.js`) with bundled TypeScript declarations (`dist/index.d.ts`).
+  The shared contracts are inlined; `zod` is the only runtime dependency.
+- `timeoutMs` client option (default 30 s) and a per-call `{ signal }` for `client.send()`.
+- `AndersendConfigError`, thrown by `createAndersendClient()` for an unusable API key, `baseUrl`
+  or `timeoutMs`.
+- Public type exports for every resource input/output, plus `EmailStatus`, `SendResult`,
+  `SendOptions` and the scope/status constants, so consumers never import the private contracts.
+- `EmailSender` now carries the optional `from`, `replyTo`, `idempotencyKey`, `sensitive` and
+  `expiresInSeconds` fields, so adapters can forward the security properties of auth messages.
+
+### Changed
+
+- Package renamed from `@andersseen/sdk` to `@andersseen/andersend`.
+- `baseUrl` is validated (absolute `https://`, or `http://` for localhost only) and normalized.
+- Server error messages surfaced by the resource client are bounded, stripped of control
+  characters and redacted of the API key.
+- Network failures and malformed responses from the resource client are now
+  `AndersendProviderError` (`network_error`, `bad_response`, `timeout`) instead of raw `fetch` or
+  `ZodError` failures. They extend `AndersendApiError`, so existing `catch` blocks still match.
+- A 409 from `client.send()` now has `code: "conflict"` and `fields: ["idempotencyKey"]`.
+
+### Fixed
+
+- A missing `Retry-After` header on a 429 was reported as `retryAfterSeconds: 0`; it is now
+  `undefined`. HTTP-date values are parsed.
+- A detached global `fetch` could throw `Illegal invocation` on Cloudflare Workers.

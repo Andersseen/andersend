@@ -1,14 +1,24 @@
 import { createApiKeysResource, type ApiKeysResource } from "./api-keys";
 import { createEmailsResource, type EmailsResource } from "./emails";
 import { createHealthResource, type HealthResource } from "./health";
-import { createHttpClient, type AndersendClientOptions } from "./http-client";
-import { createSend, type EmailSender, type SendMessage } from "./send";
+import { createHttpClient } from "./http-client";
+import {
+  createSend,
+  type EmailSender,
+  type SendMessage,
+  type SendOptions,
+  type SendResult,
+} from "./send";
 import { createStatsResource, type StatsResource } from "./stats";
 import { createTemplatesResource, type TemplatesResource } from "./templates";
+import { resolveConfig, type AndersendClientOptions } from "./transport";
 
 export interface AndersendClient extends EmailSender {
-  /** Send one transactional email; resolves once the API has accepted (queued) it. */
-  send(message: SendMessage): Promise<{ id: string }>;
+  /**
+   * Send one transactional email. Resolves once the API has durably accepted (queued) it; that is
+   * NOT delivery: poll `emails.getStatus(id)` for `sent`/`delivered`/`failed`/`delivery_unknown`.
+   */
+  send(message: SendMessage, options?: SendOptions): Promise<SendResult>;
   emails: EmailsResource;
   templates: TemplatesResource;
   stats: StatsResource;
@@ -17,10 +27,11 @@ export interface AndersendClient extends EmailSender {
 }
 
 export function createAndersendClient(options: AndersendClientOptions): AndersendClient {
-  const http = createHttpClient(options);
+  const config = resolveConfig(options);
+  const http = createHttpClient(config);
 
   return {
-    send: createSend(options),
+    send: createSend(config),
     emails: createEmailsResource(http),
     templates: createTemplatesResource(http),
     stats: createStatsResource(http),

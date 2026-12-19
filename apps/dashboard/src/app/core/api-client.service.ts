@@ -1,11 +1,11 @@
 import { Injectable, isDevMode } from "@angular/core";
-import { createAndersendClient, type AndersendClient } from "@andersseen/sdk";
+import { createAndersendClient, type AndersendClient } from "@andersseen/andersend";
 
 const DEFAULT_BASE_URL = "http://localhost:8787";
 const DEFAULT_API_KEY = "and_dev_local";
 
 /**
- * Thin wrapper around the `@andersseen/sdk` client so the whole dashboard
+ * Thin wrapper around the `@andersseen/andersend` client so the whole dashboard
  * shares one instance and one place to read the local dev configuration
  * from. Every page talks to the API exclusively through `client`.
  */
