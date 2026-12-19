@@ -24,6 +24,12 @@
     "RETENTION_MODE": "enforce",
     "RETENTION_CONTENT_DAYS": "30",
     "RETENTION_RECIPIENT_DAYS": "90",
+    // Sending limits (see docs/consumer-onboarding.md). Local values are loose so development and
+    // tests are not throttled; production sets explicit conservative ones in env.production.
+    "SEND_LIMIT_REQUESTS_PER_MINUTE": "1000",
+    "SEND_LIMIT_EMAILS_PER_HOUR": "10000",
+    "SEND_LIMIT_EMAILS_PER_DAY": "100000",
+    "SEND_LIMIT_PROJECT_EMAILS_PER_DAY": "100000",
   },
   "d1_databases": [
     {
@@ -75,6 +81,13 @@
         "RETENTION_MODE": "report",
         "RETENTION_CONTENT_DAYS": "30",
         "RETENTION_RECIPIENT_DAYS": "90",
+        // Proposed per-key / per-project allowances for the first consumer. Strict (see
+        // docs/consumer-onboarding.md). Owner decision: adjust here or per key with
+        // `pnpm api-key:limits`, then redeploy.
+        "SEND_LIMIT_REQUESTS_PER_MINUTE": "30",
+        "SEND_LIMIT_EMAILS_PER_HOUR": "20",
+        "SEND_LIMIT_EMAILS_PER_DAY": "100",
+        "SEND_LIMIT_PROJECT_EMAILS_PER_DAY": "200",
       },
       "routes": [{ "pattern": "api.mail.andersseen.dev", "custom_domain": true }],
       "triggers": { "crons": ["* * * * *"] },

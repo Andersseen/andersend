@@ -17,7 +17,7 @@ const t = "2026-01-01T00:00:00.000Z";
 describe("migration 0008 on a database created by 0001-0007", () => {
   it("upgrades in place: least-privilege keys, preserved emails, legacy content retention, indexes", async () => {
     const all = env.TEST_MIGRATIONS;
-    expect(all.at(-1)?.name).toBe(BEFORE);
+    expect(all.map((m) => m.name)).toContain(BEFORE);
     const old = all.filter((m) => m.name < BEFORE);
     expect(old).toHaveLength(7);
     await applyD1Migrations(env.LEGACY_DB, old);

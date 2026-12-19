@@ -258,3 +258,25 @@ the exact commands):
   `idx_emails_sensitive_stored`, `idx_emails_expiring`).
 - **Errors/logs**: the global handler logs only error name/code; validation failures return only
   path/code/message; malformed JSON is a 4xx, not a 500.
+
+## Sending limits (`first-consumer-readiness`)
+
+- **Table** `send_allowance_counters(scope, bucket, window_start, count, max_count)` with
+  `CHECK (count <= max_count)` (migration 0009). Scopes are `key:<api key id>` / `project:<id>`.
+  An increment is a single upsert; going over the limit violates the CHECK and aborts the statement
+  or, inside a D1 batch, the whole transaction. D1 serialises writers, so there is no read-then-write
+  gap and parallel requests cannot overshoot.
+- **Request limit** (`req-minute`, per key): `POST /v1/emails` runs `requireScope` →
+  `enforceRequestLimit` → body validation. A counter-store error answers 503 (fail closed).
+- **Accepted-email allowance** (`email-hour`, `email-day` per key, `email-day` per project):
+  `acceptanceAllowances()` statements are prepended to `acceptEmail`'s batch, so the email, its
+  event, its outbox row and the counters commit or roll back together. A failed batch is
+  classified by re-reading the counters (exhausted → 429, otherwise the original error). Replays and
+  idempotency conflicts are answered earlier and consume no email allowance.
+- **Config**: `SEND_LIMIT_*` vars (finite defaults on missing/invalid values), per-key override
+  columns `api_keys.limit_*` (`pnpm api-key:limits`); resolved in `apps/api/src/lib/send-limits.ts`.
+- **Cleanup**: the scheduled pass deletes counter rows older than two days in bounded batches.
+- **Not** Cloudflare's Workers Rate Limiting binding: that one is approximate and per location, with
+  10 s/60 s periods only.
+- **Real-stack test**: `apps/api/integration/` installs the packed SDK into an isolated consumer and
+  drives a real `wrangler dev` Worker (local D1, Queue, mock provider).

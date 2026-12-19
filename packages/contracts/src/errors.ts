@@ -6,6 +6,7 @@ export const API_ERROR_CODES = [
   "not_found",
   "validation_error",
   "conflict",
+  "rate_limited",
   "internal_error",
   "provider_unavailable",
 ] as const;
@@ -31,6 +32,7 @@ export const API_ERROR_STATUS: Record<ApiErrorCode, number> = {
   not_found: 404,
   validation_error: 422,
   conflict: 409,
+  rate_limited: 429,
   internal_error: 500,
   provider_unavailable: 503,
 };

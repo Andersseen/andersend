@@ -78,6 +78,10 @@ jobs:
       - name: Install tarball into isolated consumers (Node, TypeScript, Worker, Analog, adapter)
         run: pnpm --filter @andersseen/andersend test:consumers
 
+      - name: Real-stack integration (packed SDK -> local API, D1, queue, mock provider)
+        if: matrix.node == 24
+        run: pnpm --filter @andersseen/api test:integration
+
       - name: Upload tarball
         if: matrix.node == 24
         uses: actions/upload-artifact@v4

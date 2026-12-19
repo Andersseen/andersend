@@ -7,6 +7,7 @@ import {
   hashApiKey,
   parseApiKeyPrefix,
 } from "@andersseen/database";
+import { NO_LIMIT_OVERRIDES, type KeyLimitOverrides } from "../types";
 import { isProduction } from "./environment";
 
 export interface AuthResult {
@@ -14,6 +15,7 @@ export interface AuthResult {
   apiKeyId: string | null;
   /** What this credential may do. Derived server-side from storage, never from the request. */
   scopes: ApiScope[];
+  limits: KeyLimitOverrides;
 }
 
 /**
@@ -54,7 +56,16 @@ export class DatabaseApiKeyAuthProvider implements ApiKeyAuthProvider {
     if (!digestsEqual(presentedHash, row.key_hash)) return null;
 
     // Missing metadata -> legacy sender preset; malformed/unknown entries -> no power (fail closed).
-    return { projectId: row.project_id, apiKeyId: row.id, scopes: parseStoredScopes(row.scopes) };
+    return {
+      projectId: row.project_id,
+      apiKeyId: row.id,
+      scopes: parseStoredScopes(row.scopes),
+      limits: {
+        requestsPerMinute: row.limit_requests_per_minute ?? null,
+        emailsPerHour: row.limit_emails_per_hour ?? null,
+        emailsPerDay: row.limit_emails_per_day ?? null,
+      },
+    };
   }
 }
 
@@ -71,7 +82,12 @@ export class DevApiKeyAuthProvider implements ApiKeyAuthProvider {
     if (!project) return null;
 
     // Local development convenience key: full access, and never consulted in production.
-    return { projectId: project.id, apiKeyId: null, scopes: [...ALL_API_SCOPES] };
+    return {
+      projectId: project.id,
+      apiKeyId: null,
+      scopes: [...ALL_API_SCOPES],
+      limits: NO_LIMIT_OVERRIDES,
+    };
   }
 }
 

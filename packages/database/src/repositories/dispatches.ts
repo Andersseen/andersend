@@ -1,6 +1,7 @@
 import type { EmailResponse } from "@andersseen/contracts";
 import { createId } from "../ids";
 import { buildInsertEmail, type InsertEmailParams } from "./emails";
+import { allowanceStatement, type AllowanceSpec } from "./allowances";
 import { conditionalEvent, iso, prepare, scrubSensitiveStatements } from "./sql";
 
 /**
@@ -12,10 +13,17 @@ import { conditionalEvent, iso, prepare, scrubSensitiveStatements } from "./sql"
 export async function acceptEmail(
   db: D1Database,
   params: InsertEmailParams,
+  /**
+   * Accepted-email allowances consumed in the SAME transaction: when one is exhausted its CHECK
+   * fails and the email, event and outbox row roll back with it (nothing is half-accepted).
+   */
+  allowances: AllowanceSpec[] = [],
 ): Promise<{ email: EmailResponse; dispatchId: string }> {
   const { id, now, statement, email } = buildInsertEmail(params);
   const dispatchId = createId("disp");
+  const clock = new Date(now);
   await db.batch([
+    ...allowances.map((spec) => prepare(db, allowanceStatement(spec, clock))),
     db.prepare(statement.sql).bind(...statement.params),
     db
       .prepare(

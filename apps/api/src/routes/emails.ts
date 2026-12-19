@@ -7,6 +7,7 @@ import {
 } from "@andersseen/contracts";
 import {
   acceptEmail,
+  findExhaustedAllowance,
   findIdempotentEmail,
   getEmailById,
   getEmailContentById,
@@ -26,6 +27,7 @@ import {
   resolveFingerprintKey,
 } from "../lib/idempotency";
 import { resolveEmailConfig } from "../lib/config";
+import { acceptanceAllowances, enforceRequestLimit, rateLimitedError } from "../lib/send-limits";
 import { validate } from "../lib/validation";
 import { requireScope } from "../middleware/authorize";
 import type { AppEnv } from "../types";
@@ -57,6 +59,12 @@ async function resolveReplay(
 emailsRoute.post(
   "/",
   requireScope("emails:send"),
+  // After authentication AND authorization (key-specific policy), before body parsing, so
+  // oversized or malformed floods are also bounded by the per-key request limit.
+  async (c, next) => {
+    await enforceRequestLimit(c.env.DB, c.env, c.get("auth"));
+    await next();
+  },
   validate("json", sendEmailRequestSchema),
   async (c) => {
     const projectId = c.get("projectId");
@@ -144,29 +152,36 @@ emailsRoute.post(
     }
 
     const requestId = c.get("requestId");
+    // Newly accepted logical emails only: consumed in the acceptance transaction below, so a
+    // replay (answered above) and a rolled-back concurrent duplicate never spend the allowance.
+    const allowances = acceptanceAllowances(c.env, c.get("auth"));
     let accepted;
     try {
       // One D1 transaction: email + first lifecycle event + the durable intent to publish its job.
-      accepted = await acceptEmail(c.env.DB, {
-        projectId,
-        idempotencyKey,
-        requestFingerprint,
-        requestId,
-        from,
-        to: input.to,
-        cc: input.cc ?? [],
-        bcc: input.bcc ?? [],
-        replyTo: input.replyTo ?? null,
-        subject,
-        templateId,
-        templateSlug,
-        // Sensitive messages never persist variables (the repository enforces it as well).
-        variables: sensitive ? null : (input.variables ?? null),
-        html,
-        text,
-        sensitive,
-        expiresAt,
-      });
+      accepted = await acceptEmail(
+        c.env.DB,
+        {
+          projectId,
+          idempotencyKey,
+          requestFingerprint,
+          requestId,
+          from,
+          to: input.to,
+          cc: input.cc ?? [],
+          bcc: input.bcc ?? [],
+          replyTo: input.replyTo ?? null,
+          subject,
+          templateId,
+          templateSlug,
+          // Sensitive messages never persist variables (the repository enforces it as well).
+          variables: sensitive ? null : (input.variables ?? null),
+          html,
+          text,
+          sensitive,
+          expiresAt,
+        },
+        allowances,
+      );
     } catch (error) {
       // A concurrent request with the same key won the unique index (the whole batch rolled back).
       if (idempotencyKey && requestFingerprint) {
@@ -175,6 +190,14 @@ emailsRoute.post(
           c.header("Idempotent-Replayed", "true");
           return c.json(replay, 202);
         }
+      }
+      // The allowance CHECK aborted the batch: nothing was accepted. Distinguish it from other
+      // storage failures (which stay 5xx) by reading the counters.
+      const exhausted = await findExhaustedAllowance(c.env.DB, allowances, new Date()).catch(
+        () => null,
+      );
+      if (exhausted && !exhausted.ok) {
+        throw rateLimitedError("allowance", exhausted.retryAfterSeconds);
       }
       throw error;
     }
