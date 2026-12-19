@@ -18,7 +18,7 @@ import { AppErrorState } from "../shared/error-state";
 import { formatDateTime } from "../shared/format";
 
 const DEV_API_KEY_PLAINTEXT = "and_dev_local";
-const SDK_EXAMPLE = `import { createAndersendClient } from '@andersseen/sdk';
+const SDK_EXAMPLE = `import { createAndersendClient } from '@andersseen/andersend';
 
 const andersend = createAndersendClient({
   apiKey: process.env.ANDERSEND_API_KEY!,

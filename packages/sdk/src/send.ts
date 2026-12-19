@@ -11,11 +11,19 @@ import {
   AndersendProviderError,
   AndersendRateLimitError,
 } from "./errors";
-import { DEFAULT_BASE_URL, type AndersendClientOptions } from "./http-client";
+import {
+  parseRetryAfter,
+  performRequest,
+  requestIdOf,
+  type RequestOptions,
+  type ResolvedConfig,
+} from "./transport";
 
 /**
  * The tiny structural contract consumers can copy into their own code instead of importing this
- * package. `AndersendClient` satisfies it.
+ * package. `AndersendClient` satisfies it. The policy fields are optional so an adapter can
+ * forward them: a verification-email adapter that drops `sensitive` or `expiresInSeconds` would
+ * silently weaken the protection of authentication messages.
  */
 export interface EmailSender {
   send(message: {
@@ -23,7 +31,19 @@ export interface EmailSender {
     subject: string;
     text: string;
     html?: string;
+    from?: string;
+    replyTo?: string;
+    idempotencyKey?: string;
+    sensitive?: boolean;
+    expiresInSeconds?: number;
   }): Promise<{ id: string }>;
+}
+
+export type SendOptions = RequestOptions;
+
+/** What `client.send()` resolves with: the API accepted (durably queued) the message. */
+export interface SendResult {
+  id: string;
 }
 
 export interface SendMessage {
@@ -114,33 +134,26 @@ function validate(message: SendMessage, defaultFrom?: string): string[] {
   return bad;
 }
 
-function requestIdOf(body: unknown): string | undefined {
-  const id = (body as { error?: { requestId?: unknown } } | null)?.error?.requestId;
-  return typeof id === "string" ? id : undefined;
-}
-
 /**
  * Builds `client.send()`. Uses only `fetch`/`Headers`: safe in Cloudflare Workers. Never logs,
  * never retries on its own, and never puts secrets, recipients or bodies into errors.
  */
 export function createSend(
-  options: AndersendClientOptions,
-): (message: SendMessage) => Promise<{ id: string }> {
-  const baseUrl = options.baseUrl ?? DEFAULT_BASE_URL;
-
-  return async (message: SendMessage) => {
-    const invalid = validate(message, options.defaultFrom);
+  config: ResolvedConfig,
+): (message: SendMessage, options?: SendOptions) => Promise<SendResult> {
+  return async (message: SendMessage, options?: SendOptions) => {
+    const invalid = validate(message, config.defaultFrom);
     if (invalid.length > 0) {
       throw new AndersendInvalidInputError(`Invalid message: ${invalid.join(", ")}`, invalid);
     }
 
     const headers = new Headers({
-      Authorization: `Bearer ${options.apiKey}`,
+      Authorization: `Bearer ${config.apiKey}`,
       "Content-Type": "application/json",
     });
     if (message.idempotencyKey) headers.set("Idempotency-Key", message.idempotencyKey);
 
-    const from = message.from ?? options.defaultFrom;
+    const from = message.from ?? config.defaultFrom;
     const body = JSON.stringify({
       to: [message.to.trim()],
       subject: message.subject,
@@ -154,47 +167,33 @@ export function createSend(
         : {}),
     });
 
-    let response: Response;
-    try {
-      const fetchImpl = options.fetch ?? fetch;
-      response = await fetchImpl(`${baseUrl}/v1/emails`, {
-        method: "POST",
-        headers,
-        body,
-      });
-    } catch {
-      // The cause is dropped on purpose: it can echo the URL or request details.
-      throw new AndersendProviderError(0, "network_error", "Could not reach the Andersend API", {
-        retryable: true,
-      });
-    }
+    const raw = await performRequest(
+      config,
+      "/v1/emails",
+      { method: "POST", headers, body },
+      options?.signal,
+    );
 
-    if (response.ok) {
-      const parsed = sendEmailAcceptedResponseSchema.safeParse(
-        await response.json().catch(() => null),
-      );
+    if (raw.ok) {
+      const parsed = sendEmailAcceptedResponseSchema.safeParse(raw.body);
       if (!parsed.success) {
+        // A 2xx we cannot read: the message may well be queued. Not safe to blindly retry
+        // without the idempotency key, and a retry cannot fix a contract mismatch.
         throw new AndersendProviderError(
-          response.status,
+          raw.status,
           "bad_response",
           "Unexpected response from the Andersend API",
-          {
-            retryable: false,
-          },
+          { retryable: false },
         );
       }
       return { id: parsed.data.id };
     }
 
-    const requestId = requestIdOf(await response.json().catch(() => null));
-    const { status } = response;
+    const requestId = requestIdOf(raw.body);
+    const { status } = raw;
 
     if (status === 429) {
-      const retryAfter = Number(response.headers.get("Retry-After"));
-      throw new AndersendRateLimitError(
-        Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter : undefined,
-        requestId,
-      );
+      throw new AndersendRateLimitError(parseRetryAfter(raw.headers.get("Retry-After")), requestId);
     }
     if (status === 401 || status === 403 || status === 404) {
       throw new AndersendAuthError(
@@ -202,7 +201,9 @@ export function createSend(
         status === 404 ? "not_found" : status === 401 ? "unauthorized" : "forbidden",
         status === 404
           ? "API endpoint not found; check baseUrl"
-          : "API key rejected; check the key and its project",
+          : status === 401
+            ? "API key rejected; check the key and its project"
+            : "API key not permitted to send; check its scopes (emails:send) and sender policy",
         requestId,
       );
     }
@@ -211,13 +212,19 @@ export function createSend(
         status,
         "provider_error",
         "The Andersend API failed to accept the message",
-        {
-          retryable: true,
-          requestId,
-        },
+        { retryable: true, requestId },
       );
     }
-    // Remaining 4xx (400/409/422...): the API rejected the input itself.
+    if (status === 409) {
+      throw new AndersendInvalidInputError(
+        "Conflict: the idempotencyKey was already used with a different message, or that message is still being accepted",
+        ["idempotencyKey"],
+        409,
+        requestId,
+        "conflict",
+      );
+    }
+    // Remaining 4xx (400/413/422...): the API rejected the input itself.
     throw new AndersendInvalidInputError("The API rejected the message", [], status, requestId);
   };
 }

@@ -5,7 +5,7 @@ changes it. This is the "what's true today" doc; `ROADMAP.md` is "where we're he
 `context.md` is "why we built it this way." Don't let this file go stale — a wrong STATE.md is worse
 than none, since the next session will trust it.
 
-**Last updated:** 2026-12-18 (security-sensitive-data)
+**Last updated:** 2026-12-19 (sdk-distribution)
 
 ## Current phase
 
@@ -19,13 +19,14 @@ Phase 1.
 
 ## Merged vs deployed
 
-| Change                                       | In `main`            | Deployed to production                    |
-| -------------------------------------------- | -------------------- | ----------------------------------------- |
-| PR #6 `sdk-send-api`                         | merged 2026-12-16    | n/a (SDK unpublished)                     |
-| PR #7 `production-email-readiness`           | merged 2026-12-18    | **no** (live `/health` lacks `readiness`) |
-| PR #8 `queue-reliability` (migration 0007)   | merged 2026-12-18    | **no / unverified**                       |
-| PR #9 manually gated API deployment workflow | merged 2026-12-18    | workflow exists; **never run**            |
-| `security-sensitive-data` (migration 0008)   | PR open (not merged) | **no**                                    |
+| Change                                             | In `main`            | Deployed to production                    |
+| -------------------------------------------------- | -------------------- | ----------------------------------------- |
+| PR #6 `sdk-send-api`                               | merged 2026-12-16    | n/a (SDK unpublished)                     |
+| PR #7 `production-email-readiness`                 | merged 2026-12-18    | **no** (live `/health` lacks `readiness`) |
+| PR #8 `queue-reliability` (migration 0007)         | merged 2026-12-18    | **no / unverified**                       |
+| PR #9 manually gated API deployment workflow       | merged 2026-12-18    | workflow exists; **never run**            |
+| PR #10 `security-sensitive-data` (migration 0008)  | merged 2026-12-18    | **no**                                    |
+| `sdk-distribution` (`@andersseen/andersend` 0.1.0) | PR open (not merged) | n/a — **not published to npm**            |
 
 CI on `main` @ `87061e2` (run 50378114928): build, **Deploy dashboard** and **Deploy landing page**
 all **passed** (verified with `gh run view`). The earlier dashboard `Authentication error [code:
@@ -45,8 +46,7 @@ all **passed** (verified with `gh run view`). The earlier dashboard `Authenticat
 
 ## In flight / not yet committed
 
-- `feat/security-sensitive-data` (OpenSpec change `security-sensitive-data`, **PR open, not merged,
-  not deployed**): scoped API keys (`emails:send|status|read|content`, `templates:read|write`,
+- `security-sensitive-data` (PR #10, **merged to `main`, not deployed**): scoped API keys (`emails:send|status|read|content`, `templates:read|write`,
   `api-keys:read`, `stats:read`, `dev:reset`) enforced by `requireScope()` on every route; existing
   keys migrated to least privilege (send + status); `sensitive` + `expiresInSeconds` message policy
   with content erased in the settling transaction; deadline enforced at claim, send marker, retry,
@@ -56,6 +56,15 @@ all **passed** (verified with `gh run view`). The earlier dashboard `Authenticat
   migration `0008_security_sensitive_data.sql` — **not applied to production**. Rollout (migrate →
   deploy → upgrade owner keys → flip retention to `enforce`) is owner-gated: runbook section
   "Security & sensitive data: rollout".
+- `feat/sdk-distribution` (OpenSpec `sdk-distribution`, **PR open, not merged, nothing published**):
+  `@andersseen/andersend` `0.1.0` — ESM `dist/` + bundled `.d.ts` (contracts inlined, `zod` only
+  dependency), generated manifest, tarball gate, 6 isolated consumer fixtures (Node ESM, TS
+  NodeNext/Bundler, Worker via Miniflare, Analog route, ForgeCMS-style adapter; Node 22 + 24 in CI),
+  hardened transport (timeout, signal, `Retry-After` fix, config validation, sanitized errors), CI job
+  `sdk-package`, owner-gated `release-sdk.yml`. **Owner actions before first publish:** choose a
+  license (currently `UNLICENSED`), create the `npm-release` environment, first publish / Trusted
+  Publisher — `docs/sdk-release.md`. Supported: Node ≥ 22 (22, 24 tested; 20.20 passed locally, not
+  claimed), Workers, Analog server routes.
 - OpenSpec `api-production-deployment` stays open until a real send is confirmed in an inbox.
 
 ## Next up

@@ -12,7 +12,7 @@ directly — see `AGENTS.md`.
 
 - `apps/api` (Hono on Cloudflare Workers): auth, projects, templates, emails, queue-driven send
   pipeline, event audit trail.
-- `apps/dashboard` (Analog/Angular, zoneless): full CRUD UI over the API via `@andersseen/sdk`, no
+- `apps/dashboard` (Analog/Angular, zoneless): full CRUD UI over the API via `@andersseen/andersend`, no
   hardcoded data.
 - `apps/web`: static marketing/landing page.
 - Shared packages: `contracts`, `database`, `email-core`, `email-templates`, `sdk`.
@@ -61,6 +61,13 @@ messages with expiry and erase-on-settle, metadata-only read contracts, sanitize
 automated retention (shipped as `report` mode for production), safe dashboard previews. Prepares
 the portfolio and Estética PM/ForgeCMS to send auth codes and recovery links. Rollout is owner-gated
 (migration 0008 → deploy → upgrade owner keys → `RETENTION_MODE=enforce`).
+
+## Phase 1d — SDK distribution (engineering done in PR; first npm publish owner-gated)
+
+`sdk-distribution`: `@andersseen/andersend` `0.1.0` as an independently installable ESM package
+(contracts bundled, `zod` only dependency), packed-tarball consumer tests in CI, hardened transport,
+owner-gated OIDC release workflow. **Not published.** Owner: license, `npm-release` environment, first
+publish/Trusted Publisher — `docs/sdk-release.md`. Next consumers: portfolio, Estética PM, ForgeCMS.
 
 ## Phase 2 — API key lifecycle and dashboard login
 

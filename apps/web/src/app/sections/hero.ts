@@ -6,7 +6,7 @@ import { LmnSparklesIcon } from "lumen-icons/sparkles";
 
 const REPO_URL = "https://github.com/Andersseen/andersend";
 
-const SDK_SNIPPET = `import { createAndersendClient } from '@andersseen/sdk';
+const SDK_SNIPPET = `import { createAndersendClient } from '@andersseen/andersend';
 
 const andersend = createAndersendClient({
   baseUrl: 'http://localhost:8787',

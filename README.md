@@ -32,7 +32,7 @@ packages/
   database/           D1 migrations, seed data, repositories
   email-core/         Provider-independent email logic (rendering, lifecycle, providers)
   email-templates/    Built-in templates (welcome, email-verification, project-notification)
-  sdk/                Typed client (`@andersseen/sdk`) used by the dashboard and external projects
+  sdk/                Typed client (`@andersseen/andersend`, not yet on npm) used by the dashboard and external projects
   typescript-config/  Shared tsconfig bases
   eslint-config/       Shared eslint configs
 e2e/                  Playwright smoke test
@@ -313,7 +313,7 @@ need to be.
 
 ### Use from a Cloudflare Worker
 
-`@andersseen/sdk` needs only `fetch` (no Node built-ins, no sockets), so it runs unchanged in a
+`@andersseen/andersend` (package docs: `packages/sdk/README.md`) needs only `fetch` (no Node built-ins, no sockets), so it runs unchanged in a
 Worker. `client.send()` is the minimal "send one transactional email" call:
 
 ```ts
@@ -321,7 +321,7 @@ import {
   createAndersendClient,
   AndersendRateLimitError,
   AndersendSendError,
-} from "@andersseen/sdk";
+} from "@andersseen/andersend";
 
 export default {
   async fetch(request: Request, env: { ANDERSEND_API_KEY: string }): Promise<Response> {
@@ -335,7 +335,7 @@ export default {
         to: "user@example.com",
         subject: "Your login code",
         text: "Your code is 482913. It expires in 10 minutes.", // text is mandatory, html optional
-        idempotencyKey: crypto.randomUUID(), // makes retrying a transient failure safe
+        idempotencyKey: `login:${userId}:${challengeId}`, // stable per logical message; reuse on retry
       });
       return Response.json({ id });
     } catch (error) {

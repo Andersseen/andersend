@@ -1,24 +1,53 @@
 {
-  "name": "@andersseen/sdk",
-  "version": "0.0.0",
+  "name": "@andersseen/andersend",
+  "version": "0.1.0",
   "private": true,
+  "description": "Typed, runtime-portable client for the Andersend transactional email API (Node.js, Cloudflare Workers, Analog.js).",
+  "keywords": [
+    "email",
+    "transactional-email",
+    "sdk",
+    "cloudflare-workers",
+    "andersend"
+  ],
+  "license": "UNLICENSED",
+  "author": "Andersseen",
+  "homepage": "https://github.com/Andersseen/andersend/tree/main/packages/sdk#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Andersseen/andersend.git",
+    "directory": "packages/sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/Andersseen/andersend/issues"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
+    "build": "tsdown",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "pack:artifact": "node scripts/pack.mjs",
+    "verify:package": "node scripts/verify-package.mjs",
+    "test:consumers": "node scripts/run-consumer-tests.mjs",
+    "check:dist": "pnpm build && pnpm pack:artifact && pnpm verify:package && pnpm test:consumers"
   },
   "dependencies": {
-    "@andersseen/contracts": "workspace:*",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@andersseen/contracts": "workspace:*",
     "@andersseen/eslint-config": "workspace:*",
     "@andersseen/typescript-config": "workspace:*",
     "eslint": "^9.39.1",
+    "globals": "^16.5.0",
+    "tsdown": "^0.23.11",
     "typescript": "5.9.2",
     "vitest": "^4.1.10"
   }
