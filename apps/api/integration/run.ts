@@ -256,24 +256,33 @@ async function main() {
     const result = JSON.parse(output.trim().split("\n").pop()!) as Record<string, string>;
 
     // 6. What actually landed in D1 (persistence, outbox, idempotency, no secrets at rest).
+    // The Worker (and its queue/maintenance writers) still holds the same SQLite file, so a
+    // second process can get SQLITE_BUSY on slow runners. Retry only on that lock error.
+    const runLocked = (args: string[]) => {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return run("pnpm", args, apiDir);
+        } catch (error) {
+          const locked = /SQLITE_BUSY|database is locked/i.test(String(error));
+          if (!locked || attempt >= 10) throw error;
+          Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500 * attempt);
+        }
+      }
+    };
     const d1 = (command: string) => {
-      const out = run(
-        "pnpm",
-        [
-          "exec",
-          "wrangler",
-          "d1",
-          "execute",
-          "andersend-db",
-          "--local",
-          "--persist-to",
-          state,
-          "--json",
-          "--command",
-          command,
-        ],
-        apiDir,
-      );
+      const out = runLocked([
+        "exec",
+        "wrangler",
+        "d1",
+        "execute",
+        "andersend-db",
+        "--local",
+        "--persist-to",
+        state,
+        "--json",
+        "--command",
+        command,
+      ]);
       return (
         JSON.parse(out.slice(out.indexOf("["))) as { results: Record<string, unknown>[] }[]
       )[0]!.results;
