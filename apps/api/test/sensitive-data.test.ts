@@ -250,11 +250,15 @@ describe("unexpected errors are sanitized in responses and logs", () => {
 
   /** D1 whose email statements fail with a message full of secrets, like a real driver error. */
   function leakyDb(secret: string): D1Database {
+    let batches = 0;
     return new Proxy(env.DB, {
       get(target, prop) {
         const value = (target as unknown as Record<string | symbol, unknown>)[prop];
         if (prop === "batch") {
-          return async () => {
+          return async (statements: D1PreparedStatement[]) => {
+            // The first batch is the sending-limit counter (fail-closed 503 is covered in
+            // send-limits.test.ts); this test targets the acceptance batch that follows it.
+            if (++batches === 1) return target.batch(statements);
             throw new Error(`D1_ERROR: SQLITE_CONSTRAINT bind params: ${secret}`);
           };
         }

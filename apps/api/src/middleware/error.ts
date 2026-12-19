@@ -19,6 +19,9 @@ export const errorHandler: ErrorHandler<AppEnv> = (err, c) => {
 
   if (err instanceof AppError) {
     const status = API_ERROR_STATUS[err.code] as ContentfulStatusCode;
+    if (err.retryAfterSeconds !== undefined) {
+      c.header("Retry-After", String(Math.max(1, Math.ceil(err.retryAfterSeconds))));
+    }
     return c.json(
       { error: { code: err.code, message: err.message, requestId, details: err.details } },
       status,
