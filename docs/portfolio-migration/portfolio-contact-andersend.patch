@@ -1,0 +1,596 @@
+diff --git a/src/app/portfolio/social-panel.ts b/src/app/portfolio/social-panel.ts
+index c7ccc40..fc90e8f 100644
+--- a/src/app/portfolio/social-panel.ts
++++ b/src/app/portfolio/social-panel.ts
+@@ -167,6 +167,19 @@ interface Globe {
+           </div>
+         }
+ 
++        <!-- Honeypot: invisible to people and assistive tech, tempting to bots. Never labelled in the UI. -->
++        <div class="absolute -left-[9999px] h-0 w-0 overflow-hidden" aria-hidden="true">
++          <label for="contact-website">Website</label>
++          <input
++            id="contact-website"
++            name="website"
++            type="text"
++            tabindex="-1"
++            autocomplete="off"
++            [(ngModel)]="model['website']"
++          />
++        </div>
++
+         <div aria-live="polite" aria-atomic="true" data-testid="social-contact-error">
+           @if (status() === 'error') {
+             <p
+@@ -230,7 +243,7 @@ export class SocialPanel implements OnDestroy {
+   protected readonly i18n = injectAppI18n();
+   protected readonly status = signal<Status>('idle');
+   protected readonly errorMessage = signal('');
+-  protected readonly model: Record<string, string> = { name: '', email: '', message: '' };
++  protected readonly model: Record<string, string> = { name: '', email: '', message: '', website: '' };
+   protected readonly fields = [
+     { name: 'name', type: 'text', label: 'contact.nameLabel' },
+     { name: 'email', type: 'email', label: 'contact.emailLabel' },
+@@ -310,7 +323,7 @@ export class SocialPanel implements OnDestroy {
+       const result = (await response.json()) as { error?: string };
+       if (!response.ok) throw new Error(result.error);
+       this.status.set('success');
+-      this.model['name'] = this.model['email'] = this.model['message'] = '';
++      this.model['name'] = this.model['email'] = this.model['message'] = this.model['website'] = '';
+     } catch (error) {
+       this.status.set('error');
+       // Server messages are English diagnostics; show the localised generic one.
+diff --git a/src/server/routes/api/send-email.post.ts b/src/server/routes/api/send-email.post.ts
+index 8b1e4c0..972986e 100644
+--- a/src/server/routes/api/send-email.post.ts
++++ b/src/server/routes/api/send-email.post.ts
+@@ -1,79 +1,134 @@
+-import { createError, defineEventHandler, readBody, setResponseStatus } from 'h3';
+-
+-const escapeHtml = (value: string): string =>
+-  value
+-    .replaceAll('&', '&amp;')
+-    .replaceAll('<', '&lt;')
+-    .replaceAll('>', '&gt;')
+-    .replaceAll('"', '&quot;')
+-    .replaceAll("'", '&#039;');
+-
+-// Simple but practical email format check.
+-const isValidEmail = (email: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
++import {
++  createError,
++  defineEventHandler,
++  getHeader,
++  readRawBody,
++  setResponseHeader,
++  setResponseStatus,
++} from 'h3';
++import {
++  MAX_BODY_BYTES,
++  buildMessage,
++  createMemoryLimiter,
++  sendViaAndersend,
++  submissionKey,
++  validateContact,
++} from '../../utils/contact';
+ 
+ /**
+  * Sends a contact email from the portfolio form.
+  *
+- * - All user input is HTML-escaped before it is interpolated into the email.
+- * - Field types, lengths and the email format are validated.
+- * - Only POST is routed (the `.post.ts` suffix).
+- * - A public form would also want rate limiting, a honeypot or a CAPTCHA against spam.
++ * - Input is validated (types, lengths, email format) and HTML-escaped before interpolation.
++ * - Body size is bounded, a hidden honeypot field drops most bots silently, and requests are
++ *   rate limited per visitor identity taken from the Cloudflare execution context (never from
++ *   client-supplied forwarding headers). Andersend's per-key limit is only a second line.
++ * - The destination is server-side configuration; visitors cannot choose recipients.
++ * - Provider is chosen BEFORE sending by CONTACT_EMAIL_PROVIDER (`resend` default = previous
++ *   behaviour, `andersend`). A message is never sent through both, and an ambiguous Andersend
++ *   outcome never falls back to Resend.
+  */
++const DEFAULT_TO = 'andriipap01@gmail.com';
++const memoryLimiter = createMemoryLimiter(5, 10 * 60_000);
++
++interface CloudflareContext {
++  request?: Request;
++  env?: {
++    CONTACT_LIMITER?: {
++      limit(options: { key: string }): Promise<{ success: boolean }>;
++    };
++  };
++}
++
+ export default defineEventHandler(async (event) => {
+   const fail = (status: number, error: string) => {
+     setResponseStatus(event, status);
+     return { error };
+   };
+ 
+-  const apiKey = process.env['RESEND_API_KEY'];
+-  if (!apiKey) return fail(500, 'RESEND_API_KEY is not configured');
+-
++  // 1. Bounded body, parsed only after the size is known.
++  const declared = Number(getHeader(event, 'content-length') ?? 0);
++  if (declared > MAX_BODY_BYTES) return fail(413, 'Request body too large');
++  const raw = (await readRawBody(event, 'utf8').catch(() => undefined)) ?? '';
++  if (raw.length > MAX_BODY_BYTES) return fail(413, 'Request body too large');
+   let body: Record<string, unknown>;
+   try {
+-    body = (await readBody(event)) ?? {};
++    const parsed: unknown = JSON.parse(raw || '{}');
++    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
++    body = parsed as Record<string, unknown>;
+   } catch {
+     return fail(400, 'Invalid JSON body');
+   }
+ 
+-  const { name, email, message } = body;
+-  if (!name || !email || !message) return fail(400, 'Missing required fields');
+-  if (typeof name !== 'string' || typeof email !== 'string' || typeof message !== 'string') {
+-    return fail(400, 'Invalid field types');
++  // 2. Validation (identical rules and messages to the previous route).
++  const validation = validateContact(body);
++  if (!validation.ok) return fail(validation.status, validation.error);
++  // Honeypot: pretend success, send nothing, reveal nothing.
++  if (validation.spam) return { message: 'Message accepted for delivery' };
++  const { input } = validation;
++
++  // 3. Visitor rate limit. Identity comes from Cloudflare's trusted context only.
++  const cf = (event.context as { cloudflare?: CloudflareContext }).cloudflare;
++  const identity = cf?.request?.headers.get('cf-connecting-ip') ?? 'shared';
++  const allowed = cf?.env?.CONTACT_LIMITER
++    ? (await cf.env.CONTACT_LIMITER.limit({ key: identity })).success
++    : memoryLimiter.allow(identity);
++  if (!allowed) {
++    setResponseHeader(event, 'Retry-After', 60);
++    return fail(429, 'Too many messages right now. Please try again later.');
++  }
++
++  const provider = (process.env['CONTACT_EMAIL_PROVIDER'] ?? 'resend').trim().toLowerCase();
++  const to = process.env['CONTACT_TO']?.trim() || DEFAULT_TO;
++
++  // 4a. Andersend (SDK used server-side only).
++  if (provider === 'andersend') {
++    const apiKey = process.env['ANDERSEND_API_KEY'];
++    const baseUrl = process.env['ANDERSEND_API_URL'];
++    const from = process.env['CONTACT_FROM'];
++    if (!apiKey || !baseUrl || !from) return fail(500, 'Email service is not configured');
++    const { createAndersendClient } = await import('@andersseen/andersend');
++    const client = createAndersendClient({ apiKey, baseUrl, timeoutMs: 8000 });
++    const outcome = await sendViaAndersend(client, input, {
++      from,
++      to,
++      idempotencyKey: await submissionKey(input, Date.now()),
++    });
++    if (outcome.retryAfterSeconds)
++      setResponseHeader(event, 'Retry-After', outcome.retryAfterSeconds);
++    setResponseStatus(event, outcome.status);
++    return outcome.body;
+   }
+-  if (name.length > 100) return fail(400, 'Name must be between 1 and 100 characters');
+-  if (email.length > 254 || !isValidEmail(email)) return fail(400, 'Invalid email address');
+-  if (message.length > 5000) return fail(400, 'Message must be between 1 and 5000 characters');
+ 
++  // 4b. Previous behaviour (Resend) - temporary rollback path, remove once the pilot is approved.
++  const apiKey = process.env['RESEND_API_KEY'];
++  if (!apiKey) return fail(500, 'RESEND_API_KEY is not configured');
+   try {
++    const message = buildMessage(input);
+     const response = await fetch('https://api.resend.com/emails', {
+       method: 'POST',
+-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
++      headers: {
++        Authorization: `Bearer ${apiKey}`,
++        'Content-Type': 'application/json',
++      },
+       body: JSON.stringify({
+         from: 'Portfolio Contact <onboarding@resend.dev>',
+-        to: ['andriipap01@gmail.com'],
+-        subject: `New Contact from ${escapeHtml(name)}`,
+-        reply_to: email,
+-        html: `
+-        <div style="font-family: sans-serif; padding: 20px; color: #333;">
+-          <h2 style="color: #000;">New Contact Message</h2>
+-          <p><strong>Name:</strong> ${escapeHtml(name)}</p>
+-          <p><strong>Email:</strong> ${escapeHtml(email)}</p>
+-          <div style="margin-top: 20px; padding: 15px; background: #f5f5f5; border-radius: 8px;">
+-            <p style="margin: 0; white-space: pre-wrap;">${escapeHtml(message)}</p>
+-          </div>
+-        </div>
+-      `,
++        to: [to],
++        subject: message.subject,
++        reply_to: input.email,
++        html: message.html,
++        text: message.text,
+       }),
+     });
+-    const result = (await response.json().catch(() => ({}))) as { id?: string; message?: string };
+-
++    const result = (await response.json().catch(() => ({}))) as { id?: string };
+     if (!response.ok) {
+-      console.error('Resend Error:', result);
+-      return fail(500, result.message ?? 'Email provider error');
++      console.error('Resend rejected the message', response.status);
++      return fail(500, 'Email provider error');
+     }
+-    return { message: 'Email sent successfully', id: result.id };
+-  } catch (error) {
+-    console.error('Server Error:', error);
+-    throw createError({ statusCode: 500, statusMessage: 'Internal Server Error' });
++    return { message: 'Message accepted for delivery', id: result.id };
++  } catch {
++    throw createError({
++      statusCode: 500,
++      statusMessage: 'Internal Server Error',
++    });
+   }
+ });
+diff --git a/src/server/utils/contact.spec.ts b/src/server/utils/contact.spec.ts
+new file mode 100644
+index 0000000..7f0fe30
+--- /dev/null
++++ b/src/server/utils/contact.spec.ts
+@@ -0,0 +1,143 @@
++// @vitest-environment node
++import { describe, expect, it, vi } from 'vitest';
++import {
++  buildMessage,
++  createMemoryLimiter,
++  sendViaAndersend,
++  submissionKey,
++  validateContact,
++  type Sender,
++} from './contact';
++
++const input = {
++  name: 'Ada <b>Lovelace</b>',
++  email: 'ada@example.com',
++  message: 'Hi <script>x</script>\n& bye',
++};
++const config = {
++  from: 'Portfolio <no-reply@andersseen.dev>',
++  to: 'owner@example.com',
++  idempotencyKey: 'k1',
++};
++const err = (fields: Record<string, unknown>) =>
++  Object.assign(new Error('internal secret detail'), fields);
++
++describe('validateContact', () => {
++  it('accepts a valid submission and keeps the previous messages for invalid ones', () => {
++    expect(validateContact(input)).toMatchObject({ ok: true, spam: false });
++    expect(validateContact({})).toEqual({
++      ok: false,
++      status: 400,
++      error: 'Missing required fields',
++    });
++    expect(validateContact({ name: 1, email: 'a@b.co', message: 'x' })).toMatchObject({
++      error: 'Invalid field types',
++    });
++    expect(validateContact({ name: 'a', email: 'nope', message: 'x' })).toMatchObject({
++      error: 'Invalid email address',
++    });
++    expect(validateContact({ name: 'a'.repeat(101), email: 'a@b.co', message: 'x' })).toMatchObject(
++      {
++        error: 'Name must be between 1 and 100 characters',
++      },
++    );
++    expect(
++      validateContact({
++        name: 'a',
++        email: 'a@b.co',
++        message: 'x'.repeat(5001),
++      }),
++    ).toMatchObject({
++      error: 'Message must be between 1 and 5000 characters',
++    });
++  });
++  it('flags the honeypot', () => {
++    expect(validateContact({ ...input, website: 'http://spam' })).toMatchObject({
++      ok: true,
++      spam: true,
++    });
++    expect(validateContact({ ...input, website: '  ' })).toMatchObject({
++      spam: false,
++    });
++  });
++});
++
++describe('buildMessage', () => {
++  it('escapes HTML, provides plain text and keeps the subject single-line', () => {
++    const m = buildMessage({ ...input, name: 'Ada\r\nBcc: evil@example.com' });
++    expect(m.html).toContain('Hi &lt;script&gt;x&lt;/script&gt;');
++    expect(m.html).not.toContain('<script>');
++    expect(m.text).toContain('Hi <script>x</script>');
++    expect(m.subject).not.toMatch(/[\r\n]/);
++    expect(buildMessage(input).html).toContain('Ada &lt;b&gt;Lovelace&lt;/b&gt;');
++  });
++});
++
++describe('submissionKey', () => {
++  it('is stable inside a window, content-bound, and never contains the content', async () => {
++    const t = Date.UTC(2026, 11, 19, 12, 0, 0);
++    const a = await submissionKey(input, t);
++    expect(await submissionKey({ ...input, email: ' ADA@example.com ' }, t + 60_000)).toBe(a);
++    expect(await submissionKey({ ...input, message: 'other' }, t)).not.toBe(a);
++    expect(await submissionKey(input, t + 11 * 60_000)).not.toBe(a);
++    expect(a).not.toContain('Ada');
++    expect(a.length).toBeLessThanOrEqual(255);
++    expect(a).toMatch(/^[\x21-\x7e]+$/);
++  });
++});
++
++describe('sendViaAndersend', () => {
++  it('sends exactly once with reply-to, text+html and the stable key; says "accepted", not "delivered"', async () => {
++    const send = vi.fn().mockResolvedValue({ id: 'email_1' });
++    const out = await sendViaAndersend({ send } as Sender, input, config);
++    expect(out).toEqual({
++      status: 200,
++      body: { message: 'Message accepted for delivery', id: 'email_1' },
++    });
++    expect(send).toHaveBeenCalledTimes(1);
++    expect(send.mock.calls[0]![0]).toMatchObject({
++      to: 'owner@example.com',
++      from: config.from,
++      replyTo: 'ada@example.com',
++      idempotencyKey: 'k1',
++    });
++    expect(send.mock.calls[0]![0].text).toBeTruthy();
++    expect(send.mock.calls[0]![0].html).toBeTruthy();
++  });
++  it.each([
++    [{ kind: 'rate_limit', retryAfterSeconds: 42 }, 429],
++    [{ kind: 'auth_config', status: 401 }, 500],
++    [{ kind: 'provider', code: 'timeout' }, 503],
++    [{ kind: 'provider', code: 'network_error' }, 503],
++    [{ kind: 'invalid_input', status: 422 }, 502],
++    [{}, 502],
++  ])(
++    'maps %j to HTTP %i without leaking detail and without a second send',
++    async (fields, status) => {
++      const send = vi.fn().mockRejectedValue(err(fields));
++      const out = await sendViaAndersend({ send } as Sender, input, config);
++      expect(out.status).toBe(status);
++      expect(JSON.stringify(out)).not.toContain('secret');
++      expect(send).toHaveBeenCalledTimes(1);
++    },
++  );
++  it('carries Retry-After for 429', async () => {
++    const send = vi.fn().mockRejectedValue(err({ kind: 'rate_limit', retryAfterSeconds: 42 }));
++    expect((await sendViaAndersend({ send } as Sender, input, config)).retryAfterSeconds).toBe(42);
++  });
++});
++
++describe('createMemoryLimiter', () => {
++  it('allows the burst, rejects the excess and recovers after the window', () => {
++    let now = 0;
++    const limiter = createMemoryLimiter(2, 1000, () => now);
++    expect([limiter.allow('a'), limiter.allow('a'), limiter.allow('a')]).toEqual([
++      true,
++      true,
++      false,
++    ]);
++    expect(limiter.allow('b')).toBe(true);
++    now = 1500;
++    expect(limiter.allow('a')).toBe(true);
++  });
++});
+diff --git a/src/server/utils/contact.ts b/src/server/utils/contact.ts
+new file mode 100644
+index 0000000..ee3f1c6
+--- /dev/null
++++ b/src/server/utils/contact.ts
+@@ -0,0 +1,196 @@
++/**
++ * Pure helpers for the public contact endpoint (`routes/api/send-email.post.ts`).
++ * No framework or network access here, so every rule is unit-tested (`contact.spec.ts`).
++ */
++
++export const MAX_BODY_BYTES = 16 * 1024;
++
++const escapeHtml = (value: string): string =>
++  value
++    .replaceAll('&', '&amp;')
++    .replaceAll('<', '&lt;')
++    .replaceAll('>', '&gt;')
++    .replaceAll('"', '&quot;')
++    .replaceAll("'", '&#039;');
++
++// Simple but practical email format check.
++const isValidEmail = (email: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
++
++export interface ContactInput {
++  name: string;
++  email: string;
++  message: string;
++}
++
++export type Validation =
++  { ok: true; input: ContactInput; spam: boolean } | { ok: false; status: 400; error: string };
++
++/** Same rules and messages as the original route, plus the honeypot (`website`). */
++export function validateContact(body: Record<string, unknown>): Validation {
++  const { name, email, message, website } = body;
++  if (!name || !email || !message)
++    return { ok: false, status: 400, error: 'Missing required fields' };
++  if (typeof name !== 'string' || typeof email !== 'string' || typeof message !== 'string') {
++    return { ok: false, status: 400, error: 'Invalid field types' };
++  }
++  if (name.length > 100)
++    return {
++      ok: false,
++      status: 400,
++      error: 'Name must be between 1 and 100 characters',
++    };
++  if (email.length > 254 || !isValidEmail(email)) {
++    return { ok: false, status: 400, error: 'Invalid email address' };
++  }
++  if (message.length > 5000) {
++    return {
++      ok: false,
++      status: 400,
++      error: 'Message must be between 1 and 5000 characters',
++    };
++  }
++  // Real visitors never see or fill the hidden `website` field; bots usually do.
++  const spam = typeof website === 'string' && website.trim() !== '';
++  return { ok: true, input: { name, email, message }, spam };
++}
++
++/** Header values must stay single-line: control characters and newlines never reach the subject. */
++const oneLine = (value: string): string => value.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
++
++export function buildMessage({ name, email, message }: ContactInput) {
++  const safeName = oneLine(name);
++  return {
++    subject: `New Contact from ${safeName}`,
++    // Plain-text part: not HTML, so no escaping (it must stay readable).
++    text: `New contact message\n\nName: ${safeName}\nEmail: ${email}\n\n${message}`,
++    html: `
++        <div style="font-family: sans-serif; padding: 20px; color: #333;">
++          <h2 style="color: #000;">New Contact Message</h2>
++          <p><strong>Name:</strong> ${escapeHtml(name)}</p>
++          <p><strong>Email:</strong> ${escapeHtml(email)}</p>
++          <div style="margin-top: 20px; padding: 15px; background: #f5f5f5; border-radius: 8px;">
++            <p style="margin: 0; white-space: pre-wrap;">${escapeHtml(message)}</p>
++          </div>
++        </div>
++      `,
++  };
++}
++
++/**
++ * Stable submission-level idempotency key: the same visitor content inside the same 10-minute
++ * window (double click, network retry, reload-and-resubmit) always yields the same key, so
++ * Andersend turns it into ONE logical email. Hashed, so the key never contains the content.
++ * Limitation (documented): an identical resubmission after the window is a new message.
++ */
++export async function submissionKey(input: ContactInput, nowMs: number): Promise<string> {
++  const bytes = new TextEncoder().encode(
++    JSON.stringify([input.name.trim(), input.email.trim().toLowerCase(), input.message.trim()]),
++  );
++  const digest = await crypto.subtle.digest('SHA-256', bytes);
++  const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
++  return `portfolio-contact:${hex.slice(0, 40)}:${Math.floor(nowMs / 600_000)}`;
++}
++
++/** Structural SDK contract (what `@andersseen/andersend`'s client satisfies). */
++export interface Sender {
++  send(message: {
++    to: string;
++    subject: string;
++    text: string;
++    html?: string;
++    from?: string;
++    replyTo?: string;
++    idempotencyKey?: string;
++  }): Promise<{ id: string }>;
++}
++
++export interface Outcome {
++  status: number;
++  body: { message?: string; id?: string; error?: string };
++  retryAfterSeconds?: number;
++}
++
++export interface SendConfig {
++  from: string;
++  to: string;
++  idempotencyKey: string;
++}
++
++/**
++ * Submits one contact message through Andersend. `202` from Andersend means ACCEPTED FOR
++ * PROCESSING, not delivered to an inbox, and the wording says so. Provider/internal detail is never
++ * returned. An ambiguous outcome (timeout, network) is NEVER followed by a second provider: the
++ * visitor is told to retry, and the stable key makes that retry safe.
++ */
++export async function sendViaAndersend(
++  sender: Sender,
++  input: ContactInput,
++  config: SendConfig,
++): Promise<Outcome> {
++  try {
++    const result = await sender.send({
++      ...buildMessage(input),
++      to: config.to,
++      from: config.from,
++      replyTo: input.email,
++      idempotencyKey: config.idempotencyKey,
++    });
++    return {
++      status: 200,
++      body: { message: 'Message accepted for delivery', id: result.id },
++    };
++  } catch (error) {
++    // Duck-typed on the SDK's stable error fields (`kind`, `code`, `retryAfterSeconds`).
++    const e = (error ?? {}) as {
++      kind?: string;
++      code?: string;
++      retryAfterSeconds?: number;
++    };
++    if (e.kind === 'rate_limit') {
++      return {
++        status: 429,
++        body: { error: 'Too many messages right now. Please try again later.' },
++        retryAfterSeconds: e.retryAfterSeconds,
++      };
++    }
++    if (e.kind === 'auth_config') {
++      console.error('Andersend rejected the portfolio credentials or sender configuration');
++      return { status: 500, body: { error: 'Email service is not available' } };
++    }
++    if (e.kind === 'provider') {
++      // timeout / network_error / 5xx: the message MAY have been accepted. Never fall back to
++      // another provider; the stable idempotency key makes the visitor's retry safe.
++      return {
++        status: 503,
++        body: {
++          error: 'The message could not be confirmed. Please try again in a moment.',
++        },
++      };
++    }
++    return { status: 502, body: { error: 'Email provider error' } };
++  }
++}
++
++/**
++ * Best-effort per-identity limiter used when the Cloudflare Rate Limiting binding is unavailable
++ * (local dev, tests). Memory is per isolate, so this is NOT a global limit; the Cloudflare binding
++ * is itself approximate and per location. Both are abuse brakes, not quotas.
++ */
++export function createMemoryLimiter(limit: number, windowMs: number, now: () => number = Date.now) {
++  const hits = new Map<string, number[]>();
++  return {
++    allow(identity: string): boolean {
++      const t = now();
++      const recent = (hits.get(identity) ?? []).filter((at) => t - at < windowMs);
++      if (recent.length >= limit) {
++        hits.set(identity, recent);
++        return false;
++      }
++      recent.push(t);
++      hits.set(identity, recent);
++      if (hits.size > 5000)
++        for (const [key, list] of hits) if (!list.some((at) => t - at < windowMs)) hits.delete(key);
++      return true;
++    },
++  };
++}
+diff --git a/wrangler.jsonc b/wrangler.jsonc
+index 83e16c4..e2daa3a 100644
+--- a/wrangler.jsonc
++++ b/wrangler.jsonc
+@@ -16,5 +16,10 @@
+   "vars": {
+     "THEME_API_BASE_URL": "https://palette-crafter.andersseen.dev"
+   },
++  // Abuse brake for the public contact form (approximate, per Cloudflare location; see
++  // docs in the Andersend repo). 5 messages per visitor per 60 s.
++  "ratelimits": [
++    { "name": "CONTACT_LIMITER", "namespace_id": "910001", "simple": { "limit": 5, "period": 60 } }
++  ],
+   "observability": { "enabled": true }
+ }

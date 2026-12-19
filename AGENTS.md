@@ -67,6 +67,8 @@ pnpm db:migrate:remote   # apply D1 migrations to the production database
 pnpm api-key:create --name <consumer> [--remote]   # mint an API key; prints it once
 pnpm email:smoke --to <addr> [--api-url <url> --allow-production-send]   # one-send smoke test; REAL email when non-local
 pnpm api-key:scopes list|set --name <key> --preset sender|reader|admin [--remote] [--apply]   # re-scope keys; dry run unless --apply
+pnpm api-key:limits list|set --project <slug> [--name <key> --emails-per-hour N ...] [--remote] [--apply]   # per-key sending limits; dry run unless --apply
+pnpm --filter @andersseen/api test:integration   # packed SDK tarball -> real local API (wrangler dev), D1, queue, mock provider
 pnpm queue:recovery retention --project <slug> [--remote]   # dry-run retention report
 pnpm queue:recovery inspect --project <slug> [--remote]   # read-only report of stuck/ambiguous emails
 pnpm queue:recovery resolve --project <slug> --email <id> --outcome sent|failed|resend [--apply]   # dry-run unless --apply
@@ -199,10 +201,12 @@ declare `^21.x` peer ranges — don't bump Angular without checking those peers 
 ### Database
 
 D1 migrations live in `packages/database/migrations` but are applied _from_ `apps/api` (its
-`wrangler.jsonc` points `migrations_dir` there). Six tables, all scoped by `project_id`:
+`wrangler.jsonc` points `migrations_dir` there). Seven tables, all scoped by `project_id` (counters by key/project id):
 `projects`, `api_keys` (stores only `prefix` + SHA-256 `key_hash`, never plaintext), `templates`,
 `emails` (JSON-string array/object fields, (de)serialized in `packages/database/src/mappers.ts`),
-`email_events` (append-only audit trail per email), `email_dispatches` (transactional outbox).
+`email_events` (append-only audit trail per email), `email_dispatches` (transactional outbox),
+`send_allowance_counters` (strict sending-limit windows, migration 0009; consumed atomically with
+acceptance — see `openspec/changes/first-consumer-readiness/design.md`).
 
 ## Conventions worth knowing
 
@@ -240,3 +244,7 @@ D1 migrations live in `packages/database/migrations` but are applied _from_ `app
 - Never log request bodies, provider messages or raw exception messages (`safeErrorName/Code`).
 - Anything that settles an email must also scrub sensitive content in the same D1 batch.
 - Never run destructive retention or key changes against production without owner authorization.
+- Sending limits are strict and fail closed: never add a limiter "off" switch, never read-then-write
+  a counter (use the CHECK-guarded upsert), never put raw keys/addresses/content in counter rows,
+  and never let a replay consume the accepted-email allowance. Cloudflare's Rate Limiting binding is
+  approximate and per location: it is not a quota and must not be described as one.

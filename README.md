@@ -192,11 +192,22 @@ below.
 - Read endpoints return metadata only; body access is `GET /v1/emails/:id/content` with
   `emails:content` (never for sensitive messages). All `/v1` responses are `private, no-store`.
 
+## Sending limits and consumer onboarding
+
+Every consumer key is bounded: a per-key request limit (per minute), a per-key accepted-email
+allowance (per hour/day) and a per-project daily aggregate (`SEND_LIMIT_*`, optional per-key
+overrides via `pnpm api-key:limits`). Excess requests get `429` with `Retry-After`. The allowance is
+strict (consumed in the same D1 transaction that accepts the email), replays of an idempotency key
+never consume it, and an unavailable limiter refuses the request instead of allowing it. Windows
+are fixed, so up to 2× a limit can pass across a boundary; unauthenticated traffic is not limited by
+Andersend. Details and the onboarding workflow: `docs/consumer-onboarding.md`; first-consumer
+checklist: `docs/first-consumer-rollout.md`.
+
 ## Current limitations
 
 Not implemented (see `context.md` for the reasoning):
 
-- Billing, subscriptions, teams, organizations, multi-tenancy, public registration
+- Billing, commercial quotas, subscriptions, teams, organizations, multi-tenancy, public registration
 - API key create/rotate/revoke over HTTP or in the dashboard — keys are minted with
   `pnpm api-key:create` (default `sender` scopes), re-scoped with `pnpm api-key:scopes` and revoked by
   setting `revoked_at` in D1; the dashboard view is read-only

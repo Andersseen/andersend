@@ -124,6 +124,11 @@ have been processed before the connection failed. Retry only with the _same_ `id
 without one, a retry can send a duplicate. `bad_response` (a 2xx the SDK could not read) is not
 marked retryable; check `emails.getStatus`/the dashboard before deciding.
 
+Rate limits: when a key exceeds its sending allowance the API answers `429` (`code: "rate_limited"`)
+with `Retry-After`; the SDK surfaces it as `AndersendRateLimitError` with `retryAfterSeconds`. A
+rejected send creates no email, so the caller may retry the same `idempotencyKey` after the delay;
+a retry of an _already accepted_ message is a replay and never consumes the allowance again.
+
 The SDK does **no** automatic retries. Caller-controlled retry:
 
 ```ts
