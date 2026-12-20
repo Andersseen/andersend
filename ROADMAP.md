@@ -35,7 +35,7 @@ database-backed API keys, `CORS_ORIGINS`, `pnpm deploy:api` / `db:migrate:remote
 `api-key:create`. Production-readiness hardening (`production-email-readiness`: fail-closed config, sender policy,
 readiness health, smoke test, runbook) is in PR. Provisioning steps 1–2 and the migration/deploy/key
 steps below are reported done in STATE.md; the open gate is Email Sending activation and an
-inbox-confirmed smoke send (`docs/production-runbook.md`). Original list (README "Production deployment (API)"):
+inbox-confirmed smoke send (`docs/production-runbook.md`). Original list (`docs/deployment.md` "Production deployment (API)"):
 
 1. `wrangler d1 create andersend-db` — paste the id into `env.production` in
    `apps/api/wrangler.jsonc`.
@@ -95,7 +95,7 @@ talk to the production API without baking a key into its static bundle.
 
 ## Explicitly not planned (revisit only if the project's scope changes)
 
-Per `context.md` / README "Current limitations" — these are deliberate omissions for the
+Per `context.md` / README "Scope and limitations" — these are deliberate omissions for the
 single-developer scope, not gaps to quietly fill in:
 
 - Billing, subscriptions, plans

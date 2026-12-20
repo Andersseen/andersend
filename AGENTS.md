@@ -222,10 +222,10 @@ acceptance — see `openspec/changes/first-consumer-readiness/design.md`).
   per-variable HTML escaping (`packages/email-core/src/template-renderer.ts`) — not a general
   template engine; don't extend it into one.
 - Secrets are gitignored; only `.env.example` / `.dev.vars.example` are tracked. Copy them per the
-  README before running anything locally.
+  development guide (`docs/development.md`) before running anything locally.
 - `apps/api` deploys manually via its `production` Wrangler environment (`pnpm deploy:api`); it is
   intentionally not wired into CI deploys until a first manual deploy is proven — check
-  `context.md` and README's "Production deployment (API)" section before adding a job.
+  `context.md` and the "Production deployment (API)" section of `docs/deployment.md` before adding a job.
 
 ## Keeping the docs honest
 

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-labelledby="title desc">
+  <title id="title">Andersend</title>
+  <desc id="desc">Transactional email API on Cloudflare Workers, with a typed TypeScript SDK.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="1" stop-color="#111a35"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.78" cy="0.35" r="0.55">
+      <stop offset="0" stop-color="#4f46e5" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#4f46e5" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#ffffff" stroke-opacity="0.05"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="400" rx="24" fill="url(#bg)"/>
+  <rect width="1280" height="400" rx="24" fill="url(#grid)"/>
+  <rect width="1280" height="400" rx="24" fill="url(#glow)"/>
+
+  <!-- Logo mark (same as the landing page favicon) -->
+  <g transform="translate(96 96)">
+    <rect width="64" height="64" rx="16" fill="#4f46e5"/>
+    <path d="M32 16L48 48H39L32 33L25 48H16L32 16Z" fill="#ffffff"/>
+  </g>
+  <text x="180" y="142" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="44" font-weight="700" letter-spacing="-1">Andersend</text>
+
+  <text x="96" y="232" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="46" font-weight="700" letter-spacing="-1.2">Transactional email that fails safely.</text>
+  <text x="96" y="282" fill="#aab4d4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="22">Cloudflare Workers · D1 · Queues · typed TypeScript SDK</text>
+
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" fill="#c7d2fe">
+    <g transform="translate(96 320)">
+      <rect width="148" height="36" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#818cf8" stroke-opacity="0.4"/>
+      <text x="74" y="23" text-anchor="middle">idempotent</text>
+    </g>
+    <g transform="translate(258 320)">
+      <rect width="112" height="36" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#818cf8" stroke-opacity="0.4"/>
+      <text x="56" y="23" text-anchor="middle">outbox</text>
+    </g>
+    <g transform="translate(384 320)">
+      <rect width="160" height="36" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#818cf8" stroke-opacity="0.4"/>
+      <text x="80" y="23" text-anchor="middle">scoped keys</text>
+    </g>
+    <g transform="translate(558 320)">
+      <rect width="208" height="36" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#818cf8" stroke-opacity="0.4"/>
+      <text x="104" y="23" text-anchor="middle">429 + Retry-After</text>
+    </g>
+  </g>
+
+  <!-- Envelope -> queue -> check motif -->
+  <g transform="translate(900 44)" fill="none" stroke="#a5b4fc" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="0" y="40" width="96" height="68" rx="10" fill="#ffffff" fill-opacity="0.04"/>
+    <path d="M4 46L48 80L92 46"/>
+    <path d="M112 74H156" stroke-dasharray="4 10"/>
+    <path d="M150 64L162 74L150 84"/>
+    <rect x="176" y="34" width="36" height="80" rx="8" fill="#ffffff" fill-opacity="0.04"/>
+    <path d="M184 54H204M184 74H204M184 94H204"/>
+    <path d="M228 74H262" stroke-dasharray="4 10"/>
+    <path d="M256 64L268 74L256 84"/>
+    <circle cx="300" cy="74" r="28" fill="#4f46e5" fill-opacity="0.25"/>
+    <path d="M288 74L297 84L313 64" stroke="#ffffff"/>
+  </g>
+</svg>
