@@ -55,16 +55,20 @@ these decisions fit together and `README.md` for how to run everything.
 
 - **Analog too** (`analog({ ssr: false })`), but without `@analogjs/router` — it's a single static
   page, not a multi-route app, so file-based routing would be an abstraction with nothing to route
-  between. Anchor links (`#features`, `#how-it-works`, `#stack`, `#scope`) do the navigation.
+  between. Anchor links do the navigation.
   `main.server.ts` / `app.config.server.ts` are still present, matching the dashboard, purely for
   Analog's build-time prerendering pass to `dist/client/index.html`.
 - **No `ApiClientService` and no `@andersseen/sdk` dependency** — the page is static marketing
   copy, not a data-driven view, so it never calls `apps/api`.
 - Runs on port 4200 (Angular CLI's conventional default) specifically so it doesn't collide with
   the dashboard (5173) or the API (8787) when all three run together under `pnpm dev`.
-- Reuses `quartz-headless`'s `TooltipDirective` on the tech-stack badges — the same primitive the
-  dashboard's API keys page already uses for "Copy to clipboard" — so the stack list this page
-  advertises is also the stack actually running underneath it.
+- Uses Volt UI, Angular Movement and Lumen Icons only. It used to put a `quartz-headless` tooltip
+  on each tech-stack badge; that was dropped in the landing refresh because hover tooltips on
+  non-focusable chips hid the content from keyboard and touch users. The stack list now shows each
+  item's role as visible text, so the page needs no Quartz orchestration at all.
+- Anchor sections today: `#guarantees`, `#how-it-works`, `#sdk`, `#limits`, `#stack`, `#status`.
+  Its copy (limits defaults, scopes, status) mirrors `docs/consumer-onboarding.md`, the SDK README
+  and `STATE.md`; update the page when those facts change.
 
 ## Deployment
 

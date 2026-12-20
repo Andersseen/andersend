@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+@import "tailwindcss";
 
 /*
  * Volt UI is "copy-and-own": consumers only need this one import. Its
@@ -6,16 +6,26 @@
  * bundle, so Tailwind scans Volt's own templates for utility classes without
  * any extra app-side configuration.
  */
-@import '@voltui/components/themes.css';
+@import "@voltui/components/themes.css";
 
 html,
 body {
   height: 100%;
 }
 
+/* Keep anchor targets and keyboard focus clear of the sticky header (two rows on mobile). */
+html {
+  scroll-padding-top: 7rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 body {
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
 }
 
 @media (prefers-reduced-motion: reduce) {

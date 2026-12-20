@@ -1,49 +1,93 @@
 import { ChangeDetectionStrategy, Component } from "@angular/core";
-import { VoltBadge, buttonVariants } from "@voltui/components";
-import { LmnArrowTopRightOnSquareIcon } from "lumen-icons/arrow-top-right-on-square";
+import { buttonVariants } from "@voltui/components";
 import { LmnGithubIcon } from "lumen-icons/github";
+import { REPO_URL } from "./links";
 import { AppThemeSwitcher } from "./theme-switcher";
 
-const REPO_URL = "https://github.com/Andersseen/andersend";
+interface NavLink {
+  readonly href: string;
+  readonly label: string;
+}
+
+const NAV_LINKS: readonly NavLink[] = [
+  { href: "#guarantees", label: "Guarantees" },
+  { href: "#how-it-works", label: "How it works" },
+  { href: "#sdk", label: "SDK" },
+  { href: "#limits", label: "Limits" },
+  { href: "#status", label: "Status" },
+];
 
 @Component({
   selector: "app-site-header",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [VoltBadge, AppThemeSwitcher, LmnGithubIcon, LmnArrowTopRightOnSquareIcon],
+  imports: [AppThemeSwitcher, LmnGithubIcon],
   template: `
+    <a
+      href="#main"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow-lg focus:outline-2 focus:outline-ring"
+    >
+      Skip to content
+    </a>
     <header
-      class="sticky top-0 z-40 border-b border-border bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60"
+      class="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75"
     >
       <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <a href="#top" class="flex items-center gap-2 text-base font-semibold tracking-tight">
+        <a
+          href="#top"
+          class="flex items-center gap-2 rounded-md text-base font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+        >
           <span
+            aria-hidden="true"
             class="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground"
             >A</span
           >
           Andersend
-          <volt-badge variant="outline" class="hidden sm:inline-flex">Personal project</volt-badge>
         </a>
 
-        <nav class="hidden items-center gap-6 text-sm font-medium text-muted-foreground md:flex">
-          <a href="#features" class="transition-colors hover:text-foreground">Features</a>
-          <a href="#how-it-works" class="transition-colors hover:text-foreground">How it works</a>
-          <a href="#stack" class="transition-colors hover:text-foreground">Stack</a>
-          <a href="#scope" class="transition-colors hover:text-foreground">Scope</a>
+        <nav aria-label="Primary" class="hidden md:block">
+          <ul class="flex items-center gap-6 text-sm font-medium text-muted-foreground">
+            @for (link of links; track link.href) {
+              <li>
+                <a [href]="link.href" [class]="navLinkClass">{{ link.label }}</a>
+              </li>
+            }
+          </ul>
         </nav>
 
         <div class="flex items-center gap-2">
           <app-theme-switcher />
-          <a [href]="repoUrl" target="_blank" rel="noopener noreferrer" [class]="sourceButtonClass">
+          <a
+            [href]="repoUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Source code on GitHub (opens in a new tab)"
+            [class]="sourceButtonClass"
+          >
             <lmn-github [size]="16" />
-            <span class="hidden sm:inline">View source</span>
-            <lmn-arrow-top-right-on-square [size]="14" class="hidden sm:inline" />
+            <span class="hidden sm:inline">GitHub</span>
           </a>
         </div>
       </div>
+
+      <!-- Narrow screens: the same links as a horizontally scrollable row instead of a menu. -->
+      <nav aria-label="Sections" class="border-t border-border md:hidden">
+        <ul
+          class="mx-auto flex max-w-6xl gap-5 overflow-x-auto px-4 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground sm:px-6"
+        >
+          @for (link of links; track link.href) {
+            <li>
+              <a [href]="link.href" [class]="navLinkClass">{{ link.label }}</a>
+            </li>
+          }
+        </ul>
+      </nav>
     </header>
   `,
 })
 export class AppSiteHeader {
+  protected readonly links = NAV_LINKS;
   protected readonly repoUrl = REPO_URL;
   protected readonly sourceButtonClass = buttonVariants({ variant: "outline", size: "sm" });
+  protected readonly navLinkClass =
+    "inline-block rounded-sm py-1 transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 }
