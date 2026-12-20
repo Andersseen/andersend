@@ -11,7 +11,6 @@ interface NavLink {
 
 const NAV_LINKS: readonly NavLink[] = [
   { href: "#guarantees", label: "Guarantees" },
-  { href: "#how-it-works", label: "How it works" },
   { href: "#sdk", label: "SDK" },
   { href: "#limits", label: "Limits" },
   { href: "#status", label: "Status" },
@@ -29,19 +28,21 @@ const NAV_LINKS: readonly NavLink[] = [
       Skip to content
     </a>
     <header
-      class="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75"
+      class="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-md supports-[backdrop-filter]:bg-background/90"
     >
-      <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+      <div
+        class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8"
+      >
         <a
           href="#top"
           class="flex items-center gap-2 rounded-md text-base font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
           <span
             aria-hidden="true"
-            class="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground"
-            >A</span
+            class="flex h-7 w-7 items-center justify-center rounded-lg bg-foreground font-display text-lg text-background"
+            >a</span
           >
-          Andersend
+          <span class="text-[15px]">Andersend</span>
         </a>
 
         <nav aria-label="Primary" class="hidden md:block">
@@ -72,7 +73,7 @@ const NAV_LINKS: readonly NavLink[] = [
       <!-- Narrow screens: the same links as a horizontally scrollable row instead of a menu. -->
       <nav aria-label="Sections" class="border-t border-border md:hidden">
         <ul
-          class="mx-auto flex max-w-6xl gap-5 overflow-x-auto px-4 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground sm:px-6"
+          class="mx-auto flex max-w-7xl gap-5 overflow-x-auto px-4 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground sm:px-6"
         >
           @for (link of links; track link.href) {
             <li>
