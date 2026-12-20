@@ -1,113 +1,125 @@
 import { ChangeDetectionStrategy, Component } from "@angular/core";
-import { VoltCard, VoltCardContent } from "@voltui/components";
 import { MoveInViewDirective, MoveStaggerDirective } from "angular-movement";
-import { LmnCheckIcon } from "lumen-icons/check";
-import { LmnClockIcon } from "lumen-icons/clock";
-import { LmnNoSymbolIcon } from "lumen-icons/no-symbol";
+import { REPO_URL } from "../shared/links";
 import { AppSectionHeading } from "../shared/section-heading";
 
-const BUILT: readonly string[] = [
-  "Send API with idempotency, transactional outbox and queue consumer",
-  "Scoped API keys with sender, reader and admin presets",
-  "Sensitive messages with bounded lifetime and content erasure",
-  "Strict per-key and per-project sending limits",
-  "Typed SDK, tested from a packed tarball against a real local API",
-  "Dashboard for emails, events, templates and keys",
+interface Milestone {
+  readonly date: string;
+  readonly label: string;
+  readonly title: string;
+  readonly prs: readonly number[];
+}
+
+/** Merge dates from `git log --merges` on main. */
+const MILESTONES: readonly Milestone[] = [
+  { date: "2026-12-16", label: "Dec 16", title: "Typed send API in the SDK", prs: [6] },
+  {
+    date: "2026-12-18",
+    label: "Dec 18",
+    title: "Production readiness checks, queue reliability and the transactional outbox",
+    prs: [7, 8],
+  },
+  {
+    date: "2026-12-19",
+    label: "Dec 19",
+    title: "Scoped keys, sensitive messages, and the SDK packaged as 0.1.0",
+    prs: [10, 11],
+  },
+  {
+    date: "2026-12-20",
+    label: "Dec 20",
+    title: "Strict sending limits and a packed-SDK integration test",
+    prs: [12],
+  },
 ];
 
 const NOT_YET: readonly string[] = [
-  "The SDK is not published to npm yet",
+  "The SDK is not published to npm",
   "Production delivery has not been verified end to end",
-  "Emails stop at sent: there are no delivery webhooks",
-  "Keys are created, rotated and revoked with owner tooling, not over HTTP",
+  "No delivery webhooks: emails stop at sent",
+  "Keys are managed with owner tooling, not over HTTP",
 ];
 
-const NOT_PLANNED: readonly string[] = [
+const OUT_OF_SCOPE: readonly string[] = [
   "Billing, plans or public sign-up",
-  "Teams, organisations or multi-tenancy",
-  "Exactly-once delivery: the provider offers no idempotency",
+  "Teams, organisations, multi-tenancy",
+  "Exactly-once delivery (the provider has no idempotency)",
 ];
 
 @Component({
   selector: "app-status",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    VoltCard,
-    VoltCardContent,
-    MoveInViewDirective,
-    MoveStaggerDirective,
-    AppSectionHeading,
-    LmnCheckIcon,
-    LmnClockIcon,
-    LmnNoSymbolIcon,
-  ],
+  imports: [MoveInViewDirective, MoveStaggerDirective, AppSectionHeading],
   template: `
-    <section
-      id="status"
-      aria-labelledby="status-title"
-      class="border-y border-border bg-surface/50"
-    >
-      <div class="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-        <app-section-heading
-          eyebrow="Status"
-          title="What works today, and what does not."
-          headingId="status-title"
-        >
+    <section id="status" aria-labelledby="status-title" class="border-y border-border bg-muted/40">
+      <div class="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
+        <app-section-heading index="04" eyebrow="Status" headingId="status-title">
+          <span slot="title"
+            >Built in the open, <em class="text-signal">honest about the gaps.</em></span
+          >
           <p>
-            Andersend is a personal platform: one owner, one set of applications, no customers. Here
-            is where it stands.
+            A personal platform: one owner, a handful of applications, no customers. This is what
+            has shipped and what has not.
           </p>
         </app-section-heading>
 
-        <div class="mt-10 grid gap-4 lg:grid-cols-3" [moveStagger]="70">
-          <volt-card moveInView="fade-up" class="h-full">
-            <volt-card-content class="p-6">
-              <h3 class="flex items-center gap-2 text-sm font-semibold">
-                <lmn-check [size]="16" class="text-success" />
-                Built and tested
-              </h3>
-              <ul class="mt-4 flex flex-col gap-3 text-sm">
-                @for (item of built; track item) {
-                  <li>{{ item }}</li>
-                }
-              </ul>
-            </volt-card-content>
-          </volt-card>
+        <div class="mt-16 grid gap-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          <ol class="relative border-l border-border pl-8" [moveStagger]="70">
+            @for (item of milestones; track item.date) {
+              <li moveInView="fade-up" class="relative pb-10 last:pb-0">
+                <span
+                  class="absolute top-1.5 -left-[37px] h-[9px] w-[9px] rounded-full border-2 border-background bg-signal ring-1 ring-signal"
+                  aria-hidden="true"
+                ></span>
+                <time [attr.datetime]="item.date" class="font-mono text-xs text-muted-foreground">{{
+                  item.label
+                }}</time>
+                <p class="mt-1 font-display text-2xl leading-snug sm:text-[1.7rem]">
+                  {{ item.title }}
+                </p>
+                <p class="mt-2 flex flex-wrap gap-2">
+                  @for (pr of item.prs; track pr) {
+                    <a
+                      [href]="repoUrl + '/pull/' + pr"
+                      class="rounded-full border border-border bg-surface px-2.5 py-0.5 font-mono text-xs text-muted-foreground transition-colors hover:border-signal hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >PR #{{ pr }}<span class="sr-only">: {{ item.title }}</span></a
+                    >
+                  }
+                </p>
+              </li>
+            }
+          </ol>
 
-          <volt-card moveInView="fade-up" class="h-full">
-            <volt-card-content class="p-6">
-              <h3 class="flex items-center gap-2 text-sm font-semibold">
-                <lmn-clock [size]="16" class="text-warning" />
+          <div class="flex flex-col gap-10">
+            <div moveInView="fade-up">
+              <h3 class="font-mono text-xs tracking-wider text-muted-foreground uppercase">
                 Not yet
               </h3>
-              <ul class="mt-4 flex flex-col gap-3 text-sm">
+              <ul class="mt-4 divide-y divide-border border-y border-border">
                 @for (item of notYet; track item) {
-                  <li>{{ item }}</li>
+                  <li class="py-3 text-[15px]">{{ item }}</li>
                 }
               </ul>
-            </volt-card-content>
-          </volt-card>
-
-          <volt-card moveInView="fade-up" class="h-full">
-            <volt-card-content class="p-6">
-              <h3 class="flex items-center gap-2 text-sm font-semibold">
-                <lmn-no-symbol [size]="16" class="text-muted-foreground" />
-                Out of scope
+            </div>
+            <div moveInView="fade-up">
+              <h3 class="font-mono text-xs tracking-wider text-muted-foreground uppercase">
+                Out of scope, on purpose
               </h3>
-              <ul class="mt-4 flex flex-col gap-3 text-sm text-muted-foreground">
-                @for (item of notPlanned; track item) {
-                  <li>{{ item }}</li>
+              <ul class="mt-4 divide-y divide-border border-y border-border">
+                @for (item of outOfScope; track item) {
+                  <li class="py-3 text-[15px] text-muted-foreground">{{ item }}</li>
                 }
               </ul>
-            </volt-card-content>
-          </volt-card>
+            </div>
+          </div>
         </div>
       </div>
     </section>
   `,
 })
 export class AppStatus {
-  protected readonly built = BUILT;
+  protected readonly milestones = MILESTONES;
   protected readonly notYet = NOT_YET;
-  protected readonly notPlanned = NOT_PLANNED;
+  protected readonly outOfScope = OUT_OF_SCOPE;
+  protected readonly repoUrl = REPO_URL;
 }

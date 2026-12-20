@@ -66,9 +66,17 @@ these decisions fit together and `README.md` / `docs/development.md` for how to 
   on each tech-stack badge; that was dropped in the landing refresh because hover tooltips on
   non-focusable chips hid the content from keyboard and touch users. The stack list now shows each
   item's role as visible text, so the page needs no Quartz orchestration at all.
-- Anchor sections today: `#guarantees`, `#how-it-works`, `#sdk`, `#limits`, `#stack`, `#status`.
-  Its copy (limits defaults, scopes, status) mirrors `docs/consumer-onboarding.md`, the SDK README
-  and `STATE.md`; update the page when those facts change.
+- Anchor sections today: `#guarantees`, `#sdk`, `#limits`, `#status`. Its copy (failure modes,
+  limits defaults, the 429 body, the merge timeline) mirrors `docs/consumer-onboarding.md`, the SDK
+  README, `apps/api/src/lib/send-limits.ts` and `git log --merges`; update the page when those facts
+  change.
+- Visual identity is the page's own, not the dashboard's: a custom Volt palette declared with
+  `voltCustomColor('andersend')` (tokens in `src/styles.css`), an always-dark `.scope-ink` band
+  that re-themes Volt controls through Volt's `@theme inline` tokens, and self-hosted type
+  (Instrument Serif, Geist, Geist Mono via `@fontsource`, no font CDN).
+- The hero trace (`shared/send-trace.ts`) is state-driven, not an entrance animation: it reveals
+  lines on a timer, pauses off-screen, in hidden tabs and on demand (WCAG 2.2.2), and shows the
+  finished trace under `prefers-reduced-motion: reduce`. Entrances stay on Angular Movement.
 
 ## Deployment
 

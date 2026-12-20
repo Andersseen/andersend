@@ -1,172 +1,128 @@
 import { ChangeDetectionStrategy, Component } from "@angular/core";
-import {
-  VoltCard,
-  VoltCardContent,
-  VoltTable,
-  VoltTableBody,
-  VoltTableCaption,
-  VoltTableCell,
-  VoltTableHead,
-  VoltTableHeader,
-  VoltTableRow,
-} from "@voltui/components";
 import { MoveInViewDirective, MoveStaggerDirective } from "angular-movement";
+import { AppCodePanel } from "../shared/code-panel";
 import { AppSectionHeading } from "../shared/section-heading";
 
 interface Limit {
-  readonly name: string;
+  readonly value: number;
+  readonly unit: string;
+  readonly srUnit: string;
+  readonly what: string;
   readonly scope: string;
-  readonly window: string;
-  readonly defaultValue: number;
-  readonly counts: string;
 }
 
 /** Mirrors the defaults table in docs/consumer-onboarding.md ("Sending limits"). */
 const LIMITS: readonly Limit[] = [
   {
-    name: "Requests per minute",
-    scope: "Key",
-    window: "Minute",
-    defaultValue: 30,
-    counts: "Every authenticated POST /v1/emails, including replays and invalid bodies",
+    value: 30,
+    unit: "/ minute",
+    srUnit: "per minute",
+    what: "requests",
+    scope: "per key, replays and invalid bodies included",
   },
+  { value: 20, unit: "/ hour", srUnit: "per hour", what: "accepted emails", scope: "per key" },
+  { value: 100, unit: "/ day", srUnit: "per day", what: "accepted emails", scope: "per key" },
   {
-    name: "Emails per hour",
-    scope: "Key",
-    window: "Hour",
-    defaultValue: 20,
-    counts: "Newly accepted emails",
-  },
-  {
-    name: "Emails per day",
-    scope: "Key",
-    window: "Day",
-    defaultValue: 100,
-    counts: "Newly accepted emails",
-  },
-  {
-    name: "Project emails per day",
-    scope: "Project",
-    window: "Day",
-    defaultValue: 200,
-    counts: "Newly accepted emails across all of the project's keys",
+    value: 200,
+    unit: "/ day",
+    srUnit: "per day",
+    what: "accepted emails",
+    scope: "per project, all keys together",
   },
 ];
 
-interface Rule {
-  readonly title: string;
-  readonly description: string;
-}
-
-const RULES: readonly Rule[] = [
-  {
-    title: "Strict, not approximate",
-    description:
-      "Counters live in D1 behind a CHECK constraint and are consumed in the same batch that accepts the email, so parallel requests cannot overshoot.",
-  },
-  {
-    title: "Replays are free",
-    description:
-      "Retrying an already accepted Idempotency-Key never consumes the email allowance a second time.",
-  },
-  {
-    title: "Fails closed",
-    description:
-      "Over the limit: 429, code rate_limited, and Retry-After set to the seconds left in the window. Counter store down: 503, never unlimited.",
-  },
+const RULES: readonly string[] = [
+  "Counters live in D1 behind a CHECK constraint and are consumed in the same batch that accepts the email, so parallel requests cannot overshoot.",
+  "Retrying an accepted Idempotency-Key is a replay and never spends the allowance twice.",
+  "If the counters cannot be read the API answers 503. A broken limiter never means unlimited sending.",
+  "Windows are fixed and aligned to UTC, so up to twice a limit can pass across a boundary. Unauthenticated traffic needs a WAF rule in front.",
 ];
+
+const RESPONSE = `HTTP/1.1 429 Too Many Requests
+Retry-After: 1260
+Content-Type: application/json
+
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "The sending allowance for this API key or project is exhausted; retry after the indicated delay",
+    "requestId": "3b1f8a2e-…",
+    "details": { "limit": "accepted_emails" }
+  }
+}`;
 
 @Component({
   selector: "app-limits",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    VoltCard,
-    VoltCardContent,
-    VoltTable,
-    VoltTableHeader,
-    VoltTableBody,
-    VoltTableRow,
-    VoltTableHead,
-    VoltTableCell,
-    VoltTableCaption,
-    MoveInViewDirective,
-    MoveStaggerDirective,
-    AppSectionHeading,
-  ],
+  imports: [MoveInViewDirective, MoveStaggerDirective, AppSectionHeading, AppCodePanel],
   template: `
     <section
       id="limits"
       aria-labelledby="limits-title"
-      class="border-y border-border bg-surface/50"
+      class="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32"
     >
-      <div class="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-        <app-section-heading
-          eyebrow="Sending limits"
-          title="A leaked key can only spend its own allowance."
-          headingId="limits-title"
+      <app-section-heading index="03" eyebrow="Sending limits" headingId="limits-title">
+        <span slot="title"
+          >A leaked key can only spend <em class="text-signal">its own allowance.</em></span
         >
-          <p>
-            Every key has its own allowance and every project an aggregate one. They are an abuse
-            brake, not billing. The owner can tighten them per key.
-          </p>
-        </app-section-heading>
-
-        <div
-          moveInView="fade-up"
-          role="region"
-          aria-label="Default sending limits"
-          tabindex="0"
-          class="mt-10 overflow-x-auto rounded-xl border border-border bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <volt-table class="min-w-[40rem]">
-            <volt-table-caption class="sr-only">
-              Windows are fixed and aligned to UTC.
-            </volt-table-caption>
-            <volt-table-header>
-              <volt-table-row>
-                <volt-table-head>Limit</volt-table-head>
-                <volt-table-head>Scope</volt-table-head>
-                <volt-table-head>Window</volt-table-head>
-                <volt-table-head class="text-right">Default</volt-table-head>
-                <volt-table-head>What counts</volt-table-head>
-              </volt-table-row>
-            </volt-table-header>
-            <volt-table-body>
-              @for (limit of limits; track limit.name) {
-                <volt-table-row>
-                  <volt-table-cell class="font-medium">{{ limit.name }}</volt-table-cell>
-                  <volt-table-cell>{{ limit.scope }}</volt-table-cell>
-                  <volt-table-cell>{{ limit.window }}</volt-table-cell>
-                  <volt-table-cell class="text-right font-mono tabular-nums">{{
-                    limit.defaultValue
-                  }}</volt-table-cell>
-                  <volt-table-cell class="text-muted-foreground">{{
-                    limit.counts
-                  }}</volt-table-cell>
-                </volt-table-row>
-              }
-            </volt-table-body>
-          </volt-table>
-        </div>
-        <p class="mt-3 text-xs text-muted-foreground">
-          Windows are fixed and aligned to UTC, so up to twice a limit can be used across a window
-          boundary. Unauthenticated traffic is not covered; put a WAF rule in front for that.
+        <p>
+          Every key has an allowance and every project an aggregate one. They are an abuse brake,
+          not billing, and the owner can tighten them per key. These are the defaults.
         </p>
+      </app-section-heading>
 
-        <ul class="mt-10 grid gap-4 md:grid-cols-3" [moveStagger]="60">
-          @for (rule of rules; track rule.title) {
-            <li moveInView="fade-up">
-              <volt-card class="h-full">
-                <volt-card-content class="p-5">
-                  <h3 class="text-sm font-semibold">{{ rule.title }}</h3>
-                  <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    {{ rule.description }}
-                  </p>
-                </volt-card-content>
-              </volt-card>
+      <dl
+        class="mt-16 grid grid-cols-2 border-t border-l border-border lg:grid-cols-4"
+        [moveStagger]="60"
+      >
+        @for (limit of limits; track $index) {
+          <div moveInView="fade-up" class="border-r border-b border-border p-5 sm:p-7">
+            <dt class="sr-only">{{ limit.what }} {{ limit.srUnit }}, {{ limit.scope }}</dt>
+            <dd>
+              <span class="flex items-baseline gap-1.5" aria-hidden="true">
+                <span class="font-display text-6xl leading-none tracking-tight sm:text-7xl">{{
+                  limit.value
+                }}</span>
+                <span class="font-mono text-xs text-muted-foreground">{{ limit.unit }}</span>
+              </span>
+              <span class="sr-only">{{ limit.value }}</span>
+              <span class="mt-4 block text-sm font-medium" aria-hidden="true">{{
+                limit.what
+              }}</span>
+              <span class="mt-1 block text-sm text-muted-foreground" aria-hidden="true">{{
+                limit.scope
+              }}</span>
+            </dd>
+          </div>
+        }
+      </dl>
+
+      <div class="mt-16 grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
+        <ul class="flex flex-col gap-5" [moveStagger]="60">
+          @for (rule of rules; track $index) {
+            <li
+              moveInView="fade-up"
+              class="flex gap-4 text-[15px] leading-relaxed text-muted-foreground"
+            >
+              <span
+                class="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-signal"
+                aria-hidden="true"
+              ></span>
+              <span>{{ rule }}</span>
             </li>
           }
         </ul>
+        <div moveInView="fade-up" class="min-w-0">
+          <p class="mb-3 font-mono text-xs text-muted-foreground">
+            What a consumer sees over the limit
+          </p>
+          <app-code-panel
+            filename="POST /v1/emails"
+            language="http"
+            label="Example HTTP 429 response"
+            [code]="response"
+          />
+        </div>
       </div>
     </section>
   `,
@@ -174,4 +130,5 @@ const RULES: readonly Rule[] = [
 export class AppLimits {
   protected readonly limits = LIMITS;
   protected readonly rules = RULES;
+  protected readonly response = RESPONSE;
 }

@@ -8,6 +8,126 @@
  */
 @import "@voltui/components/themes.css";
 
+/* Self-hosted type (OFL): no request to a third-party font CDN. */
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource-variable/geist/wght.css";
+@import "@fontsource-variable/geist-mono/wght.css";
+
+@theme {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Instrument Serif", ui-serif, Georgia, "Times New Roman", serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/*
+ * The landing page's own palette, declared to Volt with `voltCustomColor('andersend')`
+ * (app.config.ts): warm paper and ink with one signal colour. Every Volt control reads these
+ * tokens, so buttons, badges, tabs and tables follow without per-component overrides.
+ */
+:root[data-color="andersend"] {
+  --background: oklch(0.975 0.008 85);
+  --foreground: oklch(0.2 0.012 60);
+  --surface: oklch(0.99 0.004 85);
+  --surface-foreground: oklch(0.2 0.012 60);
+  --muted: oklch(0.94 0.01 80);
+  --muted-foreground: oklch(0.46 0.014 60);
+  --border: oklch(0.88 0.012 75);
+  --input: oklch(0.6 0.014 60);
+  --ring: oklch(0.55 0.19 38);
+
+  --primary: oklch(0.55 0.19 38);
+  --primary-foreground: oklch(0.99 0.004 85);
+  --secondary: oklch(0.93 0.014 75);
+  --secondary-foreground: oklch(0.26 0.02 60);
+
+  --destructive: oklch(0.52 0.2 27);
+  --destructive-foreground: oklch(0.99 0 0);
+  --success: oklch(0.5 0.12 150);
+  --success-foreground: oklch(0.99 0 0);
+  --warning: oklch(0.78 0.15 75);
+  --warning-foreground: oklch(0.26 0.06 70);
+  --error: oklch(0.52 0.2 27);
+  --error-foreground: oklch(0.99 0 0);
+  --info: oklch(0.5 0.11 240);
+  --info-foreground: oklch(0.99 0 0);
+
+  /* Landing-only roles. */
+  --ink: oklch(0.17 0.012 60);
+  --ink-foreground: oklch(0.95 0.01 85);
+  --ink-muted: oklch(0.72 0.014 70);
+  --ink-border: oklch(0.3 0.014 60);
+  --signal: oklch(0.55 0.19 38);
+  --signal-soft: oklch(0.72 0.15 50);
+}
+
+:root.dark[data-color="andersend"] {
+  --background: oklch(0.155 0.01 60);
+  --foreground: oklch(0.95 0.01 85);
+  --surface: oklch(0.19 0.012 60);
+  --surface-foreground: oklch(0.95 0.01 85);
+  --muted: oklch(0.24 0.012 60);
+  --muted-foreground: oklch(0.74 0.014 75);
+  --border: oklch(0.3 0.014 60);
+  --input: oklch(0.55 0.014 60);
+  --ring: oklch(0.74 0.15 50);
+
+  --primary: oklch(0.74 0.15 50);
+  --primary-foreground: oklch(0.17 0.02 50);
+  --secondary: oklch(0.26 0.014 60);
+  --secondary-foreground: oklch(0.92 0.01 85);
+
+  --destructive: oklch(0.7 0.17 27);
+  --destructive-foreground: oklch(0.18 0.05 27);
+  --success: oklch(0.74 0.13 150);
+  --success-foreground: oklch(0.18 0.04 150);
+  --warning: oklch(0.82 0.14 80);
+  --warning-foreground: oklch(0.24 0.06 70);
+  --error: oklch(0.7 0.17 27);
+  --error-foreground: oklch(0.18 0.05 27);
+  --info: oklch(0.74 0.1 240);
+  --info-foreground: oklch(0.18 0.04 240);
+
+  --ink: oklch(0.12 0.008 60);
+  --ink-foreground: oklch(0.95 0.01 85);
+  --ink-muted: oklch(0.72 0.014 70);
+  --ink-border: oklch(0.28 0.012 60);
+  --signal: oklch(0.74 0.15 50);
+  --signal-soft: oklch(0.8 0.12 60);
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-border: var(--ink-border);
+  --color-signal: var(--signal);
+  --color-signal-soft: var(--signal-soft);
+}
+
+/*
+ * An always-dark band inside either theme. Volt's colour utilities are `@theme inline`, so
+ * re-declaring the palette here re-themes every Volt control rendered inside it.
+ */
+.scope-ink {
+  --background: var(--ink);
+  --foreground: var(--ink-foreground);
+  --surface: oklch(0.21 0.012 60);
+  --surface-foreground: var(--ink-foreground);
+  --muted: oklch(0.25 0.012 60);
+  --muted-foreground: var(--ink-muted);
+  --border: var(--ink-border);
+  --ring: var(--signal-soft);
+  --primary: var(--signal-soft);
+  --primary-foreground: oklch(0.17 0.02 50);
+  --secondary: oklch(0.26 0.014 60);
+  --secondary-foreground: var(--ink-foreground);
+  --signal: var(--signal-soft);
+  background-color: var(--ink);
+  color: var(--ink-foreground);
+  color-scheme: dark;
+}
+
 html,
 body {
   height: 100%;
@@ -25,7 +145,42 @@ html {
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: color-mix(in oklch, var(--signal) 28%, transparent);
+}
+
+/* A faint dotted grid that fades out towards the edges; decorative only. */
+.bg-dot-grid {
+  background-image: radial-gradient(
+    color-mix(in oklch, var(--foreground) 18%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black 30%, transparent 75%);
+}
+
+/* Syntax colours for the hand-tokenised code samples (see shared/highlight.ts). */
+.tok-keyword {
+  color: oklch(0.78 0.12 50);
+}
+.tok-string {
+  color: oklch(0.82 0.11 140);
+}
+.tok-comment {
+  color: oklch(0.62 0.014 70);
+  font-style: italic;
+}
+.tok-number {
+  color: oklch(0.8 0.1 250);
+}
+.tok-fn {
+  color: oklch(0.86 0.08 90);
 }
 
 @media (prefers-reduced-motion: reduce) {
