@@ -1,74 +1,76 @@
 import { ChangeDetectionStrategy, Component } from "@angular/core";
-import { MoveEnterDirective, MoveStaggerDirective } from "angular-movement";
-import { TooltipDirective } from "quartz-headless";
+import { MoveInViewDirective, MoveStaggerDirective } from "angular-movement";
+import { AppSectionHeading } from "../shared/section-heading";
 
-interface TechItem {
-  name: string;
-  description: string;
+interface StackGroup {
+  readonly title: string;
+  readonly items: readonly { readonly name: string; readonly role: string }[];
 }
 
-const STACK: TechItem[] = [
-  { name: "Hono", description: "Ultrafast web framework powering the API on Cloudflare Workers." },
+const STACK: readonly StackGroup[] = [
   {
-    name: "Cloudflare Workers",
-    description: "Runs the HTTP API and the queue consumer at the edge.",
+    title: "API",
+    items: [
+      { name: "Cloudflare Workers", role: "HTTP API, queue consumer and cron in one script" },
+      { name: "Hono", role: "Routing and middleware" },
+      { name: "Cloudflare D1", role: "Emails, events, outbox, keys and counters" },
+      { name: "Cloudflare Queues", role: "Decouples acceptance from delivery" },
+    ],
   },
   {
-    name: "Cloudflare D1",
-    description: "SQLite database storing projects, emails, and templates.",
+    title: "Contracts & SDK",
+    items: [
+      { name: "Zod", role: "One schema per API shape, shared everywhere" },
+      { name: "TypeScript", role: "Strict mode across the monorepo" },
+      { name: "@andersseen/andersend", role: "ESM client for Node, Workers and Analog" },
+    ],
   },
   {
-    name: "Cloudflare Queues",
-    description: "Decouples accepting a send from actually delivering it.",
-  },
-  { name: "Zod", description: "Runtime validation shared everywhere via @andersseen/contracts." },
-  { name: "Analog", description: "The meta-framework powering this page and the dashboard." },
-  {
-    name: "Angular 21",
-    description: "Zoneless, signal-based components — no zone.js in the bundle.",
-  },
-  { name: "Tailwind CSS 4", description: "Utility-first styling with CSS-first configuration." },
-  { name: "Volt UI", description: "The copy-and-own Angular component library used throughout." },
-  {
-    name: "Quartz Headless",
-    description: "Unstyled Angular primitives — this tooltip is one of them.",
+    title: "Dashboard & this page",
+    items: [
+      { name: "Analog + Angular 21", role: "Zoneless, signal-based static apps" },
+      { name: "Volt UI", role: "Every styled control" },
+      { name: "Angular Movement", role: "Entrance motion, off under reduced motion" },
+      { name: "Lumen Icons", role: "The only icon set" },
+    ],
   },
   {
-    name: "Angular Movement",
-    description: "Web Animations API-driven motion for every entrance on this page.",
+    title: "Quality",
+    items: [
+      { name: "Vitest", role: "Unit and Workers integration tests" },
+      { name: "Playwright", role: "End-to-end smoke test" },
+      { name: "Turborepo + pnpm", role: "Monorepo tasks and workspaces" },
+    ],
   },
-  { name: "Lumen Icons", description: "The icon set used across the dashboard and this page." },
-  { name: "TypeScript", description: "Strict mode, everywhere in the monorepo." },
-  { name: "Turborepo + pnpm", description: "Monorepo task orchestration and workspaces." },
-  { name: "Vitest + Playwright", description: "Unit, integration, and end-to-end coverage." },
 ];
 
 @Component({
   selector: "app-tech-stack",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MoveEnterDirective, MoveStaggerDirective, TooltipDirective],
+  imports: [MoveInViewDirective, MoveStaggerDirective, AppSectionHeading],
   template: `
-    <section id="stack" class="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-      <div moveEnter="fade-up" class="max-w-2xl">
-        <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">
-          Built with a real, boring stack.
-        </h2>
-        <p class="mt-4 text-muted-foreground">
-          No framework of the week. Hover any item for what it's doing here — including the tooltip
-          itself.
-        </p>
-      </div>
+    <section id="stack" aria-labelledby="stack-title" class="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+      <app-section-heading
+        eyebrow="Stack"
+        title="Boring technology, on purpose."
+        headingId="stack-title"
+      >
+        <p>Everything runs locally under Wrangler, with no Cloudflare account needed to develop.</p>
+      </app-section-heading>
 
-      <div class="mt-10 flex flex-wrap gap-3" [moveStagger]="30">
-        @for (item of stack; track item.name) {
-          <span
-            moveEnter="fade-up"
-            [qzTooltip]="item.description"
-            tooltipPlacement="top"
-            class="cursor-default rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium transition-colors hover:border-primary/50 hover:text-primary"
-          >
-            {{ item.name }}
-          </span>
+      <div class="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4" [moveStagger]="60">
+        @for (group of stack; track group.title) {
+          <div moveInView="fade-up">
+            <h3 class="text-sm font-semibold text-foreground">{{ group.title }}</h3>
+            <ul class="mt-3 flex flex-col gap-3 border-l border-border pl-4">
+              @for (item of group.items; track item.name) {
+                <li>
+                  <span class="block text-sm font-medium">{{ item.name }}</span>
+                  <span class="block text-sm text-muted-foreground">{{ item.role }}</span>
+                </li>
+              }
+            </ul>
+          </div>
         }
       </div>
     </section>

@@ -1,119 +1,115 @@
 import { ChangeDetectionStrategy, Component } from "@angular/core";
-import { VoltBadge, VoltCard, VoltCardContent, buttonVariants } from "@voltui/components";
+import { VoltBadge, buttonVariants } from "@voltui/components";
 import { MoveEnterDirective, MoveStaggerDirective } from "angular-movement";
+import { LmnArrowRightIcon } from "lumen-icons/arrow-right";
 import { LmnGithubIcon } from "lumen-icons/github";
-import { LmnSparklesIcon } from "lumen-icons/sparkles";
+import { AppCodePanel } from "../shared/code-panel";
+import { REPO_URL } from "../shared/links";
 
-const REPO_URL = "https://github.com/Andersseen/andersend";
-
-const SDK_SNIPPET = `import { createAndersendClient } from '@andersseen/andersend';
+const SEND_SNIPPET = `import { createAndersendClient } from "@andersseen/andersend";
 
 const andersend = createAndersendClient({
-  baseUrl: 'http://localhost:8787',
-  apiKey: env.ANDERSEND_API_KEY,
+  apiKey: env.ANDERSEND_API_KEY, // server-side sender key
+  defaultFrom: "Acme <no-reply@example.com>",
 });
 
-await andersend.emails.send({
-  to: ['andrii@andersseen.dev'],
-  template: 'welcome',
-  variables: { name: 'Andrii' },
-});`;
+const { id } = await andersend.send({
+  to: "owner@example.com",
+  subject: "New contact form message",
+  text: message,
+  idempotencyKey: \`contact:\${submissionId}\`,
+});
+// 202: durably accepted and queued, not yet delivered`;
 
 @Component({
   selector: "app-hero",
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     VoltBadge,
-    VoltCard,
-    VoltCardContent,
     MoveEnterDirective,
     MoveStaggerDirective,
+    AppCodePanel,
     LmnGithubIcon,
-    LmnSparklesIcon,
+    LmnArrowRightIcon,
   ],
   template: `
-    <section id="top" class="relative overflow-hidden">
+    <section id="top" aria-labelledby="hero-title" class="relative overflow-hidden">
       <div
         aria-hidden="true"
-        class="pointer-events-none absolute inset-x-0 -top-40 -z-10 h-[32rem] bg-[radial-gradient(50%_50%_at_50%_0%,var(--color-primary)_0%,transparent_70%)] opacity-[0.08]"
+        class="pointer-events-none absolute inset-x-0 -top-40 -z-10 h-[32rem] bg-[radial-gradient(50%_50%_at_50%_0%,var(--color-primary)_0%,transparent_70%)] opacity-[0.10]"
       ></div>
 
       <div
-        class="mx-auto grid max-w-6xl gap-12 px-4 py-20 sm:px-6 sm:py-28 lg:grid-cols-2 lg:items-center"
+        class="mx-auto grid max-w-6xl gap-12 px-4 pb-16 pt-14 sm:px-6 sm:pb-24 sm:pt-20 lg:grid-cols-[1.05fr_1fr] lg:items-center"
       >
-        <div [moveStagger]="90">
-          <volt-badge
-            variant="outline"
-            moveEnter="fade-up"
-            class="inline-flex items-center gap-1.5"
-          >
-            <lmn-sparkles [size]="14" />
-            A local-first foundation, not a SaaS
+        <div [moveStagger]="80">
+          <volt-badge variant="outline" moveEnter="fade-up">
+            Cloudflare Workers · TypeScript SDK
           </volt-badge>
 
           <h1
+            id="hero-title"
             moveEnter="fade-up"
-            class="mt-5 text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl"
+            class="mt-5 text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-[3.4rem] lg:leading-[1.08]"
           >
-            Transactional email, built for one developer's projects.
+            Transactional email that fails safely.
           </h1>
 
           <p
             moveEnter="fade-up"
-            class="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground"
+            class="mt-6 max-w-xl text-lg leading-relaxed text-pretty text-muted-foreground"
           >
-            Andersend is a Resend-style email platform I built for myself: a typed HTTP API, a
-            queue-backed delivery pipeline, a live dashboard, and a typed SDK — running entirely on
-            my machine today, with a real Cloudflare deployment path already wired in.
+            Andersend is a transactional email API on Cloudflare Workers with a typed SDK,
+            <code class="font-mono text-[0.9em] text-foreground">&#64;andersseen/andersend</code>.
+            Every send is idempotent, accepted through a transactional outbox, authorised by a
+            least-privilege key and held to a strict sending limit.
           </p>
 
-          <div moveEnter="fade-up" class="mt-8 flex flex-wrap gap-3">
-            <a [class]="primaryCta" [href]="repoUrl" target="_blank" rel="noopener noreferrer">
-              <lmn-github [size]="16" />
-              View source on GitHub
+          <div moveEnter="fade-up" class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <a [class]="primaryCta" href="#sdk">
+              Send your first email
+              <lmn-arrow-right [size]="16" />
             </a>
-            <a [class]="secondaryCta" href="#how-it-works">See how it works</a>
+            <a [class]="secondaryCta" [href]="repoUrl" target="_blank" rel="noopener noreferrer">
+              <lmn-github [size]="16" />
+              View source
+              <span class="sr-only">(opens in a new tab)</span>
+            </a>
           </div>
 
           <dl
             moveEnter="fade-up"
-            class="mt-10 grid grid-cols-3 gap-6 border-t border-border pt-6 text-sm"
+            class="mt-10 grid grid-cols-1 gap-4 border-t border-border pt-6 text-sm sm:grid-cols-3 sm:gap-6"
           >
             <div>
-              <dt class="text-muted-foreground">Built for</dt>
-              <dd class="font-semibold">1 developer</dd>
-            </div>
-            <div>
-              <dt class="text-muted-foreground">Templates</dt>
-              <dd class="font-semibold">3 built-in</dd>
-            </div>
-            <div>
               <dt class="text-muted-foreground">Runtime</dt>
-              <dd class="font-semibold">Cloudflare Workers</dd>
+              <dd class="mt-0.5 font-semibold">Workers, D1 &amp; Queues</dd>
+            </div>
+            <div>
+              <dt class="text-muted-foreground">Over the limit</dt>
+              <dd class="mt-0.5 font-semibold">429 + Retry-After</dd>
+            </div>
+            <div>
+              <dt class="text-muted-foreground">Built for</dt>
+              <dd class="mt-0.5 font-semibold">One owner's apps</dd>
             </div>
           </dl>
         </div>
 
-        <volt-card moveEnter="fade-left" class="overflow-hidden font-mono">
-          <div class="flex items-center gap-1.5 border-b border-border px-4 py-3">
-            <span class="h-2.5 w-2.5 rounded-full bg-destructive/60"></span>
-            <span class="h-2.5 w-2.5 rounded-full bg-warning/70"></span>
-            <span class="h-2.5 w-2.5 rounded-full bg-success/70"></span>
-            <span class="ml-2 text-xs text-muted-foreground">send-welcome-email.ts</span>
-          </div>
-          <volt-card-content class="p-0">
-            <pre
-              class="overflow-x-auto p-5 text-[13px] leading-relaxed"
-            ><code>{{ snippet }}</code></pre>
-          </volt-card-content>
-        </volt-card>
+        <div moveEnter="fade-up" class="min-w-0">
+          <app-code-panel
+            filename="contact-form.server.ts"
+            label="Example: sending an email with the Andersend SDK"
+            [code]="snippet"
+          />
+        </div>
       </div>
     </section>
   `,
 })
 export class AppHero {
   protected readonly repoUrl = REPO_URL;
-  protected readonly snippet = SDK_SNIPPET;
-  protected readonly primaryCta = buttonVariants({ variant: "solid" });
-  protected readonly secondaryCta = buttonVariants({ variant: "outline" });
+  protected readonly snippet = SEND_SNIPPET;
+  protected readonly primaryCta = buttonVariants({ variant: "solid", size: "lg" });
+  protected readonly secondaryCta = buttonVariants({ variant: "outline", size: "lg" });
 }

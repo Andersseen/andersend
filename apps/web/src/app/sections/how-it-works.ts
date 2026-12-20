@@ -1,38 +1,46 @@
 import { ChangeDetectionStrategy, Component } from "@angular/core";
-import { VoltBadge } from "@voltui/components";
-import { MoveEnterDirective, MoveStaggerDirective } from "angular-movement";
-import { LmnBoltIcon } from "lumen-icons/bolt";
-import { LmnCheckBadgeIcon } from "lumen-icons/check-badge";
-import { LmnPaperAirplaneIcon } from "lumen-icons/paper-airplane";
+import {
+  VoltAlert,
+  VoltAlertDescription,
+  VoltAlertTitle,
+  VoltBadge,
+  VoltCard,
+  VoltCardContent,
+} from "@voltui/components";
+import { MoveInViewDirective, MoveStaggerDirective } from "angular-movement";
+import { LmnInformationCircleIcon } from "lumen-icons/information-circle";
+import { AppSectionHeading } from "../shared/section-heading";
 
 interface Step {
-  icon: string;
-  title: string;
-  description: string;
-  tag: string;
+  readonly tag: string;
+  readonly title: string;
+  readonly description: string;
 }
 
-const STEPS: Step[] = [
+const STEPS: readonly Step[] = [
   {
-    icon: "paper-airplane",
     tag: "POST /v1/emails",
-    title: "Call the API or the SDK",
+    title: "Authenticate and check",
     description:
-      "Send a template with variables, or raw HTML/text, protected by an idempotency key so retries can't double-send.",
+      "The Bearer key resolves to a project and its scopes. The body is validated against the shared contract and the sender address against the allow-list.",
   },
   {
-    icon: "bolt",
+    tag: "One D1 batch",
+    title: "Accept durably",
+    description:
+      "The email, a queued event, an outbox row and the sending allowance are written together. Either all of it lands or none of it does. The API answers 202.",
+  },
+  {
     tag: "Cloudflare Queues",
-    title: "Accepted instantly, queued for delivery",
+    title: "Claim, then send once",
     description:
-      "The request returns right away with a `queued` status. Delivery happens asynchronously, decoupled from the caller.",
+      "The consumer takes an atomic, leased claim on the email and makes at most one provider call per claim. Duplicates and late messages are acknowledged as no-ops.",
   },
   {
-    icon: "check-badge",
-    tag: "D1 + dashboard",
-    title: "Delivered and tracked",
+    tag: "Status",
+    title: "Settle and record",
     description:
-      "The queue consumer renders the template and sends it. Every state change — queued → processing → delivered/failed — lands in the dashboard.",
+      "Every outcome is a token-guarded write to an append-only event trail: sent, failed or, if the provider's answer is unknown, delivery_unknown for an operator to resolve.",
   },
 ];
 
@@ -41,57 +49,71 @@ const STEPS: Step[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     VoltBadge,
-    MoveEnterDirective,
+    VoltCard,
+    VoltCardContent,
+    VoltAlert,
+    VoltAlertTitle,
+    VoltAlertDescription,
+    MoveInViewDirective,
     MoveStaggerDirective,
-    LmnPaperAirplaneIcon,
-    LmnBoltIcon,
-    LmnCheckBadgeIcon,
+    AppSectionHeading,
+    LmnInformationCircleIcon,
   ],
   template: `
-    <section id="how-it-works" class="border-t border-border bg-surface/50">
+    <section
+      id="how-it-works"
+      aria-labelledby="how-title"
+      class="border-y border-border bg-surface/50"
+    >
       <div class="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-        <div moveEnter="fade-up" class="max-w-2xl">
-          <h2 class="text-3xl font-bold tracking-tight sm:text-4xl">
-            How a send moves through the system.
-          </h2>
-          <p class="mt-4 text-muted-foreground">
-            One Cloudflare Worker handles both the HTTP API and the queue consumer — the same
-            pipeline a real product would use, just sized for one developer's traffic.
+        <app-section-heading
+          eyebrow="How it works"
+          title="One Worker, from request to provider."
+          headingId="how-title"
+        >
+          <p>
+            A single Cloudflare Worker serves the HTTP API and consumes the queue. A cron trigger
+            drains the outbox and reconciles claims that expired mid-send.
           </p>
-        </div>
+        </app-section-heading>
 
-        <ol class="mt-12 grid gap-6 sm:grid-cols-3" [moveStagger]="90">
+        <ol class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" [moveStagger]="70">
           @for (step of steps; track step.title; let i = $index) {
-            <li
-              moveEnter="fade-up"
-              class="relative flex flex-col gap-3 rounded-xl border border-border bg-background p-6"
-            >
-              <div class="flex items-center justify-between">
-                <div
-                  class="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary"
-                >
-                  @switch (step.icon) {
-                    @case ("paper-airplane") {
-                      <lmn-paper-airplane [size]="20" />
-                    }
-                    @case ("bolt") {
-                      <lmn-bolt [size]="20" />
-                    }
-                    @case ("check-badge") {
-                      <lmn-check-badge [size]="20" />
-                    }
-                  }
-                </div>
-                <span class="text-sm font-semibold text-muted-foreground">0{{ i + 1 }}</span>
-              </div>
-              <volt-badge variant="secondary" class="w-fit font-mono text-xs">{{
-                step.tag
-              }}</volt-badge>
-              <h3 class="text-lg font-semibold">{{ step.title }}</h3>
-              <p class="text-sm text-muted-foreground">{{ step.description }}</p>
+            <li moveInView="fade-up">
+              <volt-card class="h-full">
+                <volt-card-content class="flex flex-col gap-3 p-6">
+                  <div class="flex items-center justify-between gap-2">
+                    <span
+                      aria-hidden="true"
+                      class="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+                      >{{ i + 1 }}</span
+                    >
+                    <volt-badge variant="secondary" class="font-mono text-xs">{{
+                      step.tag
+                    }}</volt-badge>
+                  </div>
+                  <h3 class="text-lg font-semibold">
+                    <span class="sr-only">Step {{ i + 1 }}: </span>{{ step.title }}
+                  </h3>
+                  <p class="text-sm leading-relaxed text-muted-foreground">
+                    {{ step.description }}
+                  </p>
+                </volt-card-content>
+              </volt-card>
             </li>
           }
         </ol>
+
+        <div moveInView="fade-up" class="mt-8 max-w-3xl">
+          <volt-alert variant="info">
+            <lmn-information-circle slot="icon" [size]="16" />
+            <volt-alert-title>202 means accepted for processing, not delivered.</volt-alert-title>
+            <volt-alert-description>
+              Andersend promises at most one provider call per claim, not exactly-once delivery: an
+              ambiguous provider outcome is never resent automatically.
+            </volt-alert-description>
+          </volt-alert>
+        </div>
       </div>
     </section>
   `,
