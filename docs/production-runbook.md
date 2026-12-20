@@ -290,10 +290,31 @@ migrations apply andersend-db --remote --env production` (0007 first if not yet 
 Rollback: redeploy the previous Worker version; migration 0008 columns are additive and ignored by
 old code (old code would, however, not enforce scopes).
 
+## Sending limits and consumer onboarding
+
+Per-key request limit, per-key and per-project accepted-email allowances (migration 0009,
+`SEND_LIMIT_*`, `pnpm api-key:limits`). Guarantees and limitations are in
+[`consumer-onboarding.md`](consumer-onboarding.md#sending-limits-what-you-are-configuring);
+the end-to-end checklist is [`first-consumer-rollout.md`](first-consumer-rollout.md).
+
+### Rollout (owner-gated; nothing here has been executed)
+
+1. Apply migration **0009** after 0007/0008 (additive): `pnpm db:migrate:remote`. An old Worker
+   ignores it (and does not limit).
+2. Review `SEND_LIMIT_*` in `env.production` (proposed 30/min, 20/h, 100/day, project 200/day) and
+   deploy. The Cron pass also purges counter rows older than two days.
+3. Verify with a deliberately low key (or locally): the Nth+1 send returns `429` with `Retry-After`.
+4. Per-consumer overrides: `pnpm api-key:limits set ... --apply`.
+
+Operating: a consumer reporting `429` is not an outage; read `error.details.limit`
+(`requests_per_minute` vs `accepted_emails`) and `Retry-After`. `503 "Sending is temporarily
+unavailable"` means the counter store failed (D1) and nothing was accepted. Rollback: redeploy the
+previous Worker; never "turn the limiter off" in place, raise the numbers instead.
+
 ## Known remaining risks
 
 Queued/processing sensitive content is plaintext in D1 and the Worker until it settles (no
-application-level encryption); D1 backups/Time Travel are not erased; no rate limiting; no
+application-level encryption); D1 backups/Time Travel are not erased; sending limits are fixed-window and per key/project only (nothing limits unauthenticated traffic; use a WAF rule); no
 delivery/bounce webhooks (`sent` is the ceiling, so `delivery_unknown` needs a human); exactly-once
 delivery is impossible with this provider; recovery depends on the Cron Trigger being deployed;
 Cloudflare Queues without a DLQ drop a message after `max_retries` (recovered from state); the

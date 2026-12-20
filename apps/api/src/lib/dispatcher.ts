@@ -2,6 +2,7 @@ import {
   buildRetentionReport,
   expireDueEmails,
   leaseDispatch,
+  purgeExpiredAllowances,
   leaseDueDispatches,
   markDispatched,
   purgeRecipients,
@@ -206,6 +207,8 @@ export interface MaintenanceSummary {
   redispatch: Awaited<ReturnType<typeof redispatchStaleQueued>>;
   dispatch: DispatchSummary;
   retention: RetentionSummary;
+  /** Expired sending-limit counter rows deleted this pass (bounded; failure is non-fatal). */
+  allowancesPurged: number;
 }
 
 /**
@@ -243,7 +246,23 @@ export async function runMaintenance(
   });
   const dispatch = await runDispatcher(env, now);
   const retention = await runRetention(env, now);
-  const summary = { claims, expired, redispatch, dispatch, retention };
+  const allowancesPurged = await purgeExpiredAllowances(env.DB, {
+    now,
+    limit: DISPATCH_LIMITS.batchSize * 4,
+  }).then(
+    (r) => r.purged,
+    (error: unknown) => {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          message: "Counter cleanup failed; will retry on the next run",
+          errorName: safeErrorName(error),
+        }),
+      );
+      return 0;
+    },
+  );
+  const summary = { claims, expired, redispatch, dispatch, retention, allowancesPurged };
   console.log(JSON.stringify({ level: "info", message: "Maintenance pass", ...summary }));
   return summary;
 }

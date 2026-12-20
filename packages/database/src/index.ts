@@ -15,3 +15,4 @@ export * from "./repositories/processing";
 export * from "./repositories/dispatches";
 export * from "./repositories/recovery";
 export * from "./repositories/retention";
+export * from "./repositories/allowances";

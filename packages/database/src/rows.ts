@@ -16,6 +16,10 @@ export interface ApiKeyRow {
   key_hash: string;
   /** JSON array of scope names; NULL for a key that predates scopes. */
   scopes: string | null;
+  /** Per-key sending-limit overrides (migration 0009); NULL = deployment default. */
+  limit_requests_per_minute?: number | null;
+  limit_emails_per_hour?: number | null;
+  limit_emails_per_day?: number | null;
   last_used_at: string | null;
   created_at: string;
   revoked_at: string | null;

@@ -30,6 +30,7 @@ export default defineConfig(async () => {
       }),
     ],
     test: {
+      reporters: ["default", "./test/exit-after-run.reporter.ts"],
       setupFiles: ["./test/apply-migrations.ts"],
     },
   };

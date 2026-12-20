@@ -14,6 +14,7 @@ jobs:
   build:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,8 +39,21 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      # The Workers test pool (vitest-pool-workers on workerd) intermittently hangs
+      # at startup with no output and no failing test (reproduced on the unchanged
+      # main commit too). Bound every attempt and retry, so a hang fails fast or
+      # recovers instead of blocking the required check for hours. A genuinely
+      # failing test fails all three attempts and still fails the job.
       - name: Test
-        run: pnpm test
+        run: |
+          for attempt in 1 2 3; do
+            if timeout --kill-after=10s 240s pnpm test; then
+              exit 0
+            fi
+            echo "::warning::pnpm test attempt ${attempt} failed or timed out"
+            pkill -f workerd || true
+          done
+          exit 1
 
       - name: Build
         run: pnpm build
@@ -77,6 +91,10 @@ jobs:
 
       - name: Install tarball into isolated consumers (Node, TypeScript, Worker, Analog, adapter)
         run: pnpm --filter @andersseen/andersend test:consumers
+
+      - name: Real-stack integration (packed SDK -> local API, D1, queue, mock provider)
+        if: matrix.node == 24
+        run: pnpm --filter @andersseen/api test:integration
 
       - name: Upload tarball
         if: matrix.node == 24

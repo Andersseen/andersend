@@ -69,6 +69,15 @@ the portfolio and Estética PM/ForgeCMS to send auth codes and recovery links. R
 owner-gated OIDC release workflow. **Not published.** Owner: license, `npm-release` environment, first
 publish/Trusted Publisher — `docs/sdk-release.md`. Next consumers: portfolio, Estética PM, ForgeCMS.
 
+## Phase 1e — First consumer readiness (engineering done in PR; rollout owner-gated)
+
+`first-consumer-readiness`: strict per-key/per-project sending limits (migration 0009), a real-stack
+packed-SDK integration test in CI, consumer onboarding guide, the portfolio contact-form migration
+prepared as a tested patch, and one consolidated rollout checklist (`docs/first-consumer-rollout.md`).
+Open, owner-gated: SDK license + first publish, apply migrations 0007–0009 and deploy, Email Sending
+activation and an inbox-confirmed smoke send, then the portfolio PR and deployment. ForgeCMS and
+Estética PM integrations are later and separate.
+
 ## Phase 2 — API key lifecycle and dashboard login
 
 Database-backed, scoped authentication and CLIs to mint and re-scope keys exist (Phases 1, 1c). Not yet implemented:
@@ -82,7 +91,7 @@ talk to the production API without baking a key into its static bundle.
 - Application-level encryption of queued sensitive content (residual exposure documented in
   `security-sensitive-data/design.md`); optional automated full-record deletion; a Dead Letter Queue
   only if state-based recovery proves insufficient.
-- Per-key rate limiting.
+- Optional Cloudflare WAF rule for unauthenticated traffic on the API hostname (per-key limits exist).
 
 ## Explicitly not planned (revisit only if the project's scope changes)
 

@@ -218,6 +218,26 @@ these decisions fit together and `README.md` for how to run everything.
 - **`0.1.0` is the SDK's first npm version, unrelated to engineering "Minor 04".** `UNLICENSED` until
   the owner decides; releases are blocked on it.
 
+## First-consumer decisions (`first-consumer-readiness`)
+
+- **Sending limits live in D1, not in Cloudflare's rate-limit binding.** That binding is approximate
+  and per location (documented), with only 10 s/60 s periods; the requirement was a strict daily
+  allowance that parallel requests cannot bypass. Since acceptance is already one D1 transaction, a
+  CHECK-guarded counter in the same batch is the simplest strict design.
+- **Two layers**: request-level (all authenticated sends, replays included, because they cost
+  resources) and accepted-email (new logical emails only, atomic with acceptance). A replay of an
+  accepted email must keep working after the allowance is exhausted.
+- **Fail closed, no off switch.** Missing/invalid config falls back to finite defaults; an unavailable
+  limiter returns 503. Raising a limit is an explicit owner action.
+- **Unauthenticated floods are not counted here.** Counting by presented key/IP needs trusted
+  identity and unbounded cardinality; use a Cloudflare WAF rule if wanted.
+- **The first consumer's migration ships as a patch, not a PR**, because the SDK is not on npm and a
+  consumer must never depend on an unpublished package or a local tarball.
+- **A consumer's provider switch is explicit and never a fallback**: an Andersend timeout may already
+  be accepted, so falling back to Resend could send the message twice.
+- **ForgeCMS keeps its own `EmailSender` port**; Andersend is an adapter in the host, never a core
+  dependency.
+
 ## What's next (not built)
 
 Billing, teams/organizations, multi-tenancy, dashboard login, and API key create/rotate/revoke
