@@ -1,420 +1,188 @@
-# Andersend
+<div align="center">
 
-Andersend is a personal transactional email platform, inspired by Resend, built exclusively for
-Andrii's own projects. It provides a typed API, a queue-backed sending pipeline, a polished
-dashboard, and an SDK, all running locally today with a clear path to Cloudflare Workers.
+<img src="./.github/assets/banner.svg" alt="Andersend — transactional email that fails safely. Cloudflare Workers, D1, Queues and a typed TypeScript SDK." width="100%" />
 
-This iteration is a **local-first foundation**, not a production SaaS. There is intentionally no
-billing, authentication beyond a single API key, multi-tenancy, or public registration — see
-[context.md](./context.md) for the full list of deliberate omissions.
+<br />
 
-## Stack
+**A transactional email API on Cloudflare Workers, with a typed TypeScript SDK. Built and run by one developer for their own applications.**
 
-- **Monorepo:** pnpm workspaces + Turborepo, Node.js 22+, TypeScript (strict mode)
-- **Dashboard:** [Analog](https://analogjs.org/) (static Angular 21, zoneless, standalone
-  components, signals), Tailwind CSS 4
-- **API:** [Hono](https://hono.dev/) on Cloudflare Workers (ES modules), Cloudflare D1, Cloudflare
-  Queues, Cloudflare Email Service adapter
-- **Validation:** Zod, shared via `@andersseen/contracts`
-- **UI ecosystem:** Volt UI (`@voltui/components`), Quartz Headless (`quartz-headless`), Angular
-  Movement (`angular-movement`), Lumen Icons (`lumen-icons`)
-- **Testing:** Vitest, `@cloudflare/vitest-pool-workers`, Angular Testing Library, Playwright
+<br />
 
-## Repository structure
+[![CI](https://img.shields.io/github/actions/workflow/status/Andersseen/andersend/ci.yml?branch=main&label=CI&style=flat-square&logo=githubactions&logoColor=white)](https://github.com/Andersseen/andersend/actions/workflows/ci.yml)
+[![SDK](https://img.shields.io/badge/%40andersseen%2Fandersend-0.1.0%20unpublished-6366F1?style=flat-square&logo=npm&logoColor=white)](packages/sdk)
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers%20%C2%B7%20D1%20%C2%B7%20Queues-F38020?style=flat-square&logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/workers/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Node](https://img.shields.io/badge/Node-%E2%89%A5%2022-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 
-```text
-apps/
-  web/                Analog marketing landing page (static SPA)
-  dashboard/          Analog dashboard (static SPA)
-  api/                Hono Cloudflare Worker (HTTP API + queue consumer)
-packages/
-  contracts/          Shared Zod schemas and types
-  database/           D1 migrations, seed data, repositories
-  email-core/         Provider-independent email logic (rendering, lifecycle, providers)
-  email-templates/    Built-in templates (welcome, email-verification, project-notification)
-  sdk/                Typed client (`@andersseen/andersend`, not yet on npm) used by the dashboard and external projects
-  typescript-config/  Shared tsconfig bases
-  eslint-config/       Shared eslint configs
-e2e/                  Playwright smoke test
-```
+**[Website](https://andersend-web.pages.dev)** · **[SDK guide](packages/sdk/README.md)** · **[API guide](docs/api-guide.md)** · **[Consumer onboarding](docs/consumer-onboarding.md)** · **[Architecture](ARCHITECTURE.md)** · **[Status](STATE.md)** · **[Roadmap](ROADMAP.md)**
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for request/queue flow diagrams and entity details.
+</div>
 
-## Requirements
+---
 
-- Node.js 22+
-- pnpm (managed via Corepack — run `corepack enable` once if you haven't)
+> [!NOTE]
+> **Status.** The API, the SDK and the dashboard are built and tested in CI.
+>
+> - `@andersseen/andersend` 0.1.0 is **not on npm yet**; install it from a packed tarball.
+> - The production Worker runs an older build, and **production delivery has not been verified**
+>   end to end.
+>
+> What is deployed, merged and pending is tracked in [STATE.md](STATE.md).
 
-## Installation
+## What is Andersend?
 
-```bash
-git clone <this repo>
-cd andersend
-pnpm install
-```
+Andersend is a small, Resend-style platform for sending transactional email (sign-in codes,
+verification links, contact-form notifications) from my own applications. An application calls one
+HTTP endpoint, or the SDK, with a server-side key. Andersend accepts the message durably, queues it
+and hands it to Cloudflare Email Service. Every state change is recorded for the dashboard.
 
-## Local setup
+It is deliberately **personal**: one owner and a handful of consumer applications. There are no
+customers, billing, teams or public sign-up ([why](context.md)). Inside that scope it is built to
+handle the failures a real sender meets: retried requests, lost queue messages, leaked keys and
+ambiguous provider answers.
 
-```bash
-cp apps/api/.dev.vars.example apps/api/.dev.vars
-cp apps/dashboard/.env.example apps/dashboard/.env   # optional, defaults already match
+## Highlights
 
-pnpm setup:local   # installs deps, applies D1 migrations, seeds local data
-pnpm dev           # runs the API (8787), dashboard (5173), and landing page (4200) together
-```
+| Guarantee                     | What it means                                                                                                                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Idempotent sends**          | Reusing an `Idempotency-Key` returns the email already accepted, even for concurrent retries. The same key with a different payload is a `409`.                                       |
+| **Transactional outbox**      | The email, its first event and a dispatch row are written in one D1 batch before anything is queued. A cron dispatcher drains the outbox and reconciles expired claims.               |
+| **At most one provider call** | The consumer takes an atomic, leased claim before sending. An ambiguous outcome becomes `delivery_unknown` for an operator and is never resent automatically.                         |
+| **Least-privilege keys**      | Every `/v1` route requires a scope. The `sender` preset can only submit mail and read a sanitized status. Keys are stored as a prefix plus a SHA-256 hash.                            |
+| **Sensitive messages**        | `sensitive: true` bounds the lifetime, keeps the content out of every read endpoint and erases it in the same transaction that settles delivery.                                      |
+| **Strict sending limits**     | Per-key and per-project allowances are consumed atomically with acceptance. You get `429` with `Retry-After` when over the limit, and `503`, never "unlimited", if the counters fail. |
+| **Typed end to end**          | One set of Zod contracts validates every request and response in the API, the dashboard and the SDK.                                                                                  |
 
-Open http://localhost:5173. The dashboard is pre-populated with a week of seeded emails across the
-three built-in templates so every page has something to show immediately. Open
-http://localhost:4200 for the marketing landing page that explains the project.
-
-## Commands
-
-| Command                 | Description                                                                                         |
-| ----------------------- | --------------------------------------------------------------------------------------------------- |
-| `pnpm dev`              | Run the API, dashboard, and landing page together via Turborepo                                     |
-| `pnpm dev:api`          | Run only the API (`:8787`)                                                                          |
-| `pnpm dev:dashboard`    | Run only the dashboard (`:5173`)                                                                    |
-| `pnpm dev:web`          | Run only the landing page (`:4200`)                                                                 |
-| `pnpm build`            | Production build of every app/package                                                               |
-| `pnpm lint`             | ESLint across the monorepo                                                                          |
-| `pnpm typecheck`        | TypeScript project checks across the monorepo                                                       |
-| `pnpm test`             | Unit/integration tests (Vitest) across the monorepo                                                 |
-| `pnpm test:e2e`         | Playwright smoke test (starts both dev servers automatically)                                       |
-| `pnpm deploy:dashboard` | Build and deploy the dashboard to Cloudflare Workers                                                |
-| `pnpm deploy:web`       | Build and deploy the landing page to Cloudflare Workers                                             |
-| `pnpm db:migrate:local` | Apply D1 migrations to the local database                                                           |
-| `pnpm db:seed:local`    | Reset and reseed local data (also available at runtime via the dev-only `POST /v1/dev/reset` route) |
-| `pnpm setup:local`      | `install` + `db:migrate:local` + `db:seed:local`                                                    |
-
-## Application URLs
-
-| App          | URL                          |
-| ------------ | ---------------------------- |
-| Landing page | http://localhost:4200        |
-| Dashboard    | http://localhost:5173        |
-| API          | http://localhost:8787        |
-| Health check | http://localhost:8787/health |
-
-## Environment variables
-
-| Variable                      | Where                                 | Purpose                                                                                                                                                         |
-| ----------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ANDERSEND_API_KEY`           | `apps/api/.dev.vars`                  | Bearer token accepted by `/v1/*` routes locally. Defaults to `and_dev_local`.                                                                                   |
-| `EMAIL_PROVIDER`              | `apps/api/wrangler.jsonc` (`vars`)    | `mock` (default) or `cloudflare`.                                                                                                                               |
-| `ENVIRONMENT`                 | `apps/api/wrangler.jsonc` (`vars`)    | `local` in this iteration.                                                                                                                                      |
-| `IDEMPOTENCY_FINGERPRINT_KEY` | Worker secret (`wrangler secret put`) | HMAC key (≥ 16 chars) for idempotency request fingerprints. Required in production for requests that send `Idempotency-Key`; local/test use a built-in dev key. |
-| `VITE_API_BASE_URL`           | `apps/dashboard/.env`                 | Overrides the API origin the dashboard talks to. Defaults to `http://localhost:8787`.                                                                           |
-| `VITE_ANDERSEND_API_KEY`      | `apps/dashboard/.env`                 | Overrides the dev API key the dashboard sends. Defaults to `and_dev_local`.                                                                                     |
-
-Secrets are never committed: `.dev.vars` and `.env` are gitignored, and only `.env.example` /
-`.dev.vars.example` are tracked.
-
-## Database
-
-D1 migrations live in `packages/database/migrations` and are applied from `apps/api` (where
-`wrangler.jsonc` points `migrations_dir` at that folder):
-
-```bash
-pnpm db:migrate:local
-pnpm db:seed:local
-```
-
-Seeding always clears and rebuilds the tables (`projects`, `api_keys`, `templates`, `emails`,
-`email_events`, `email_dispatches`), so it's safe to re-run at any time. It seeds one project (`Andersseen Personal`),
-one development API key display row, the three built-in templates, and roughly twenty emails
-spread across the last seven days with a realistic mix of `delivered`/`failed` statuses.
-
-## Tests
-
-```bash
-pnpm test        # contracts, database, email-core, email-templates, sdk, api, dashboard
-pnpm test:e2e    # Playwright: send an email end-to-end through the mock provider
-```
-
-- `packages/contracts`, `packages/email-core`, `packages/email-templates`, `packages/sdk`: plain
-  Vitest unit tests (validation, rendering, HTML escaping, idempotent processing, provider
-  success/failure, SDK request shaping).
-- `apps/api`: `@cloudflare/vitest-pool-workers` integration tests running against a real
-  (Miniflare-simulated) D1 database — health, auth, send/list/get, idempotency replay, template
-  preview, validation errors, and queue consumer processing (success, failure, and
-  already-processed idempotent skip).
-- `apps/dashboard`: Angular Testing Library — overview statistics rendering, the email status
-  badge, send-email form validation, and successful form submission.
-- `e2e/`: one Playwright flow — send an email from the dashboard, confirm it appears in the emails
-  list, open its details page, and confirm the status reaches `Delivered` with a full event
-  timeline (`queued` → `processing` → `delivered`).
-
-## Deployment
-
-Both apps are plain static builds (`dist/client`), but deploy to different Cloudflare products:
-the dashboard is a Cloudflare Worker with static assets (`apps/dashboard/wrangler.jsonc`) — no
-server-side code, just Cloudflare serving the built files with SPA fallback routing. The landing
-page deploys to **Cloudflare Pages** instead (`apps/web/wrangler.jsonc`'s `pages_build_output_dir`)
-— a deliberate exception for that one app; see `context.md` for why.
-
-**Locally**, once you've run `wrangler login` once:
-
-```bash
-pnpm deploy:dashboard   # builds dist/client, then `wrangler deploy` from apps/dashboard
-pnpm deploy:web         # builds dist/client, then `wrangler pages deploy` from apps/web
-```
-
-The Pages project only needs creating once, before the first deploy (already done for this repo):
-
-```bash
-cd apps/web && npx wrangler pages project create andersend-web --production-branch=main
-```
-
-**In CI**, `.github/workflows/ci.yml` deploys both independently (`deploy-dashboard` and
-`deploy-web` jobs) on every push to `main`, after the shared `build` job passes. Both jobs use
-[`cloudflare/wrangler-action`](https://github.com/cloudflare/wrangler-action) and require two
-repository secrets, set under the GitHub repo's Settings → Secrets and variables → Actions:
-
-| Secret                  | Where to get it                                                                                                                                             |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`  | Cloudflare dashboard → My Profile → API Tokens → a token with **both** "Edit Cloudflare Workers" (dashboard) and "Cloudflare Pages: Edit" (web) permissions |
-| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard → right sidebar of any domain/Workers overview page                                                                                    |
-
-If either secret is missing or invalid, the deploy jobs fail at the `wrangler-action` step —
-lint/typecheck/test/build still run and pass independently on every PR.
-
-The API (`apps/api`) is deployed manually, not from CI yet — see "Production deployment (API)"
-below.
-
-## Security and sensitive data
-
-- **Scoped API keys**: each key carries scopes (`sender` / `reader` / `admin` presets); a consumer
-  key can send and read status only. Details: `docs/production-runbook.md` "Security & sensitive
-  data".
-- **Sensitive messages**: `client.send({ ..., sensitive: true, expiresInSeconds })` — content is not
-  exposed by any read endpoint, is erased once the message settles, and is never sent after expiry.
-- **Retention**: configurable bounded purge (`RETENTION_*`), report-only in production by default.
-- Read endpoints return metadata only; body access is `GET /v1/emails/:id/content` with
-  `emails:content` (never for sensitive messages). All `/v1` responses are `private, no-store`.
-
-## Sending limits and consumer onboarding
-
-Every consumer key is bounded: a per-key request limit (per minute), a per-key accepted-email
-allowance (per hour/day) and a per-project daily aggregate (`SEND_LIMIT_*`, optional per-key
-overrides via `pnpm api-key:limits`). Excess requests get `429` with `Retry-After`. The allowance is
-strict (consumed in the same D1 transaction that accepts the email), replays of an idempotency key
-never consume it, and an unavailable limiter refuses the request instead of allowing it. Windows
-are fixed, so up to 2× a limit can pass across a boundary; unauthenticated traffic is not limited by
-Andersend. Details and the onboarding workflow: `docs/consumer-onboarding.md`; first-consumer
-checklist: `docs/first-consumer-rollout.md`.
-
-## Current limitations
-
-Not implemented (see `context.md` for the reasoning):
-
-- Billing, commercial quotas, subscriptions, teams, organizations, multi-tenancy, public registration
-- API key create/rotate/revoke over HTTP or in the dashboard — keys are minted with
-  `pnpm api-key:create` (default `sender` scopes), re-scoped with `pnpm api-key:scopes` and revoked by
-  setting `revoked_at` in D1; the dashboard view is read-only
-- Delivery/bounce webhooks: production emails stop at `sent` (accepted by Cloudflare)
-- Exactly-once external delivery: Andersend gives at-least-once publication and at most one provider
-  call per ownership claim; an uncertain provider outcome becomes `delivery_unknown` and is never
-  resent automatically (see "Reliability and idempotency")
-- A CI deploy job for the API
-- Advanced analytics and drag-and-drop email building
-
-## Production deployment (API)
-
-`apps/api` has a `production` Wrangler environment (`env.production` in
-`apps/api/wrangler.jsonc`): `ENVIRONMENT=production`, `EMAIL_PROVIDER=cloudflare`, custom domain
-`api.mail.andersseen.dev`. In production only database-backed API keys authenticate — the
-`ANDERSEND_API_KEY` env key and the seeded `and_dev_` key are refused, and `/v1/dev/*` returns 404.
-
-One-time provisioning (from `apps/api`):
-
-1. `npx wrangler d1 create andersend-db` and paste the printed id over the placeholder
-   `database_id` under `env.production` in `wrangler.jsonc`.
-2. `npx wrangler queues create andersend-emails`.
-3. `npx wrangler email sending enable andersseen.dev` (onboards the sending domain; check the
-   Cloudflare plan requirements for Email Sending at this point).
-
-Then, from the repo root:
-
-```bash
-pnpm db:migrate:remote                                   # apply D1 migrations to production
-pnpm deploy:api                                          # wrangler deploy --env production
-pnpm api-key:create --name falcotech --remote            # prints the key once
-curl https://api.mail.andersseen.dev/health              # provider "cloudflare", readiness.configuration "valid"
-```
-
-`/health` reports **configuration** readiness only (`readiness.deliveryVerification` is always
-`not_verified`). The API refuses to send (503) when the provider configuration is invalid — there is
-no mock fallback in production — and rejects any `from` not listed in `ALLOWED_SENDERS` (403).
-Listing a sender there does not verify it with Cloudflare; the domain must be onboarded for Email
-Sending separately.
-
-### Smoke test and delivery confirmation
-
-```bash
-ANDERSEND_API_KEY=<key> pnpm email:smoke --to you@example.com                 # local API, mock, no real email
-ANDERSEND_API_KEY=<key> pnpm email:smoke --api-url https://api.mail.andersseen.dev \
-  --to you@example.com --allow-production-send                                # sends ONE real email
-```
-
-It checks health, authenticates, submits one message, polls the status (bounded by `--timeout`) and
-prints the event types; it never re-sends and never prints keys or bodies. `sent` means Cloudflare
-**accepted** the message — receipt in the inbox must be confirmed independently. Full activation,
-diagnosis and rollback steps: [`docs/production-runbook.md`](docs/production-runbook.md).
-`client.send()` in the SDK likewise confirms acceptance by Andersend (HTTP 202), not delivery.
-
-`api-key:create` also takes `--project-slug` / `--project-name` (default project:
-`andersseen-personal`, created if missing) and works against the local database without
-`--remote`. To revoke a key:
-`npx wrangler d1 execute andersend-db --env production --remote --command "UPDATE api_keys SET revoked_at = datetime('now') WHERE name = 'falcotech'"`.
-
-### Reliability and idempotency
-
-`202` from `POST /v1/emails` means the email is **durably accepted** (stored together with its
-`queued` event and a publish intent in one D1 transaction). It does not mean Cloudflare accepted it
-(`sent`) or that it reached an inbox.
-
-- **Retrying one logical message → reuse the same `Idempotency-Key`.** Same project + same key +
-  equivalent request returns the original `id` (header `Idempotent-Replayed: true`), even when the
-  retries run concurrently; the same key with a different request returns `409 conflict`. Never
-  generate a fresh key per retry — that creates a new email. Keys are 1–255 visible ASCII
-  characters without spaces (a UUID per logical message is ideal), unique per project. Two requests
-  are "equivalent" when they agree on the effective sender, the recipient sets (order ignored),
-  `replyTo`, `subject`/`html`/`text`, and for templates the template slug and `variables`
-  (template edits between retries do not matter; replays are never re-rendered). Requests without a
-  key are never de-duplicated.
-- **Statuses:** `queued` → `processing` → `sent` (provider accepted) → `delivered` (confirmed; only
-  the mock provider sets it today) or `failed` (the provider definitively did not accept it).
-  `delivery_unknown` means the provider call may or may not have been accepted (timeout, crash,
-  lost result); Andersend does not retry it or call it failed, and an operator resolves it
-  (`pnpm queue:recovery`, see `docs/production-runbook.md`).
-- **Retries:** only provider rejections that are safe to replay (rate limiting, sending-not-ready)
-  are retried automatically — at most 3 provider calls with 30 s / 60 s backoff. Interrupted jobs
-  that never started sending are recovered automatically by the cron dispatcher.
-- **Limits:** no exactly-once guarantee (the provider offers no idempotency); the dispatcher runs
-  every minute, so recovery latency is about a minute.
-
-### Calling it from another project
-
-Server-side only (never ship a key to a browser):
+## Quick start (SDK)
 
 ```ts
-const response = await fetch("https://api.mail.andersseen.dev/v1/emails", {
-  method: "POST",
-  headers: {
-    Authorization: `Bearer ${process.env.ANDERSEND_API_KEY}`,
-    "Content-Type": "application/json",
-    // ONE key per logical message, reused on every retry of that message (e.g. a UUID saved with
-    // the form submission). A new key per retry would create a new email.
-    "Idempotency-Key": messageId,
-  },
-  body: JSON.stringify({
-    from: "hello@andersseen.dev",
-    to: ["someone@example.com"],
-    replyTo: "visitor@example.com",
-    subject: "Hello",
-    text: "Plain-text body",
-  }),
+import { createAndersendClient } from "@andersseen/andersend";
+
+const andersend = createAndersendClient({
+  apiKey: process.env.ANDERSEND_API_KEY!, // server-side `sender` key, never in a browser bundle
+  defaultFrom: "Acme <no-reply@example.com>",
 });
-// 202 → { id, status: "queued" }; poll GET /v1/emails/:id for the final status.
+
+const { id } = await andersend.send({
+  to: "user@example.com",
+  subject: "Welcome to Acme",
+  text: "Thanks for signing up.",
+  idempotencyKey: `welcome:${userId}`, // one key per logical message, reused on every retry
+});
+// `id` means "durably accepted and queued" (HTTP 202), not "delivered".
 ```
 
-`from` must be on a domain onboarded in Cloudflare Email Sending. Browser origins that call the
-API (e.g. the deployed dashboard) must be listed in `CORS_ORIGINS`; server-to-server callers don't
-need to be.
+The SDK runs on Node.js 22+, Cloudflare Workers and Analog server routes. Its options, typed errors,
+retry pattern and runtime matrix are documented in the [SDK guide](packages/sdk/README.md). To call
+the HTTP API directly, or to use the SDK from a Worker, see the [API guide](docs/api-guide.md).
 
-### Use from a Cloudflare Worker
+## How it works
 
-`@andersseen/andersend` (package docs: `packages/sdk/README.md`) needs only `fetch` (no Node built-ins, no sockets), so it runs unchanged in a
-Worker. `client.send()` is the minimal "send one transactional email" call:
-
-```ts
-import {
-  createAndersendClient,
-  AndersendRateLimitError,
-  AndersendSendError,
-} from "@andersseen/andersend";
-
-export default {
-  async fetch(request: Request, env: { ANDERSEND_API_KEY: string }): Promise<Response> {
-    const mail = createAndersendClient({
-      apiKey: env.ANDERSEND_API_KEY, // wrangler secret, never a plain var
-      defaultFrom: "ForgeCMS <login@forge.example.com>",
-    });
-
-    try {
-      const { id } = await mail.send({
-        to: "user@example.com",
-        subject: "Your login code",
-        text: "Your code is 482913. It expires in 10 minutes.", // text is mandatory, html optional
-        idempotencyKey: `login:${userId}:${challengeId}`, // stable per logical message; reuse on retry
-      });
-      return Response.json({ id });
-    } catch (error) {
-      if (error instanceof AndersendRateLimitError)
-        return new Response("Slow down", { status: 429 });
-      if (error instanceof AndersendSendError && error.retryable)
-        return new Response("Try again", { status: 503 });
-      throw error;
-    }
-  },
-};
+```mermaid
+flowchart LR
+  App[Consumer app] -->|POST /v1/emails| API[Hono API Worker]
+  Dashboard[Analog dashboard] --> API
+  API -->|email + event + outbox + allowance, one batch| D1[(Cloudflare D1)]
+  API --> Queue[Cloudflare Queue]
+  Cron[Cron dispatcher] -->|drain outbox, reconcile claims| Queue
+  Queue --> Consumer[Queue consumer]
+  Consumer -->|atomic claim, one provider call| Provider[Cloudflare Email Service]
+  Consumer --> D1
 ```
 
-Consumers that don't want to import the library can depend on this structural type; the client
-satisfies it:
+One Worker script exports `fetch`, `queue` and `scheduled`. The request and queue flows, the email
+status lifecycle and the data model are covered in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-```ts
-interface EmailSender {
-  send(message: {
-    to: string;
-    subject: string;
-    text: string;
-    html?: string;
-  }): Promise<{ id: string }>;
-}
+## Repository layout
+
+| Path                                                   | What it is                                                                     |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| [`apps/api`](apps/api)                                 | Hono Cloudflare Worker: HTTP API, queue consumer and cron dispatcher           |
+| [`apps/dashboard`](apps/dashboard)                     | Analog (Angular 21, zoneless, signals) dashboard; talks to the API via the SDK |
+| [`apps/web`](apps/web)                                 | Analog landing page, deployed to Cloudflare Pages                              |
+| [`packages/contracts`](packages/contracts)             | Zod schemas and types: the single source of truth for every API shape          |
+| [`packages/database`](packages/database)               | D1 migrations, repositories, mappers and seed data                             |
+| [`packages/email-core`](packages/email-core)           | Provider interface, template rendering, status lifecycle, processing service   |
+| [`packages/email-templates`](packages/email-templates) | Built-in templates: welcome, email verification, project notification          |
+| [`packages/sdk`](packages/sdk)                         | `@andersseen/andersend`, the only publishable package                          |
+| `packages/typescript-config`, `packages/eslint-config` | Shared tsconfig bases and ESLint flat configs                                  |
+| [`e2e`](e2e)                                           | Playwright smoke test                                                          |
+
+## Local development
+
+Requirements: Node.js 22+ and pnpm 9 through Corepack (`corepack enable`).
+
+```bash
+git clone https://github.com/Andersseen/andersend.git
+cd andersend
+cp apps/api/.dev.vars.example apps/api/.dev.vars
+pnpm setup:local   # install, apply D1 migrations, seed a week of sample emails
+pnpm dev           # API :8787 · dashboard :5173 · landing page :4200
 ```
 
-`send()` resolves with `{ id }` once the API has **accepted and queued** the message (status
-`queued`); delivery to the provider happens afterwards, so a provider rejection shows up as status
-`failed` on `GET /v1/emails/:id`, not as a thrown error.
+Everything runs locally under Wrangler with a mock email provider, so no Cloudflare account is
+needed. Sending to `fail@example.com` exercises the failure path.
 
-**Errors** all extend `AndersendSendError` (itself an `AndersendApiError`) with `kind`, `retryable`,
-`status` (`0` when there was no HTTP response) and `requestId`:
+| Command                                              | What it does                                              |
+| ---------------------------------------------------- | --------------------------------------------------------- |
+| `pnpm dev` / `dev:api` / `dev:dashboard` / `dev:web` | Run everything, or one app                                |
+| `pnpm build`                                         | Production build of every app and package                 |
+| `pnpm format:check` · `lint` · `typecheck` · `test`  | The quality gates CI runs on every pull request           |
+| `pnpm test:e2e`                                      | Playwright smoke test (starts the API and dashboard)      |
+| `pnpm --filter @andersseen/api test:integration`     | Packed SDK tarball against a real local API, D1 and queue |
+| `pnpm db:seed:local`                                 | Wipe and reseed local data                                |
+| `pnpm api-key:create --name <consumer>`              | Mint an API key (printed once)                            |
 
-| Class                        | `kind`          | When                                                                | Retry? |
-| ---------------------------- | --------------- | ------------------------------------------------------------------- | ------ |
-| `AndersendInvalidInputError` | `invalid_input` | Bad address/subject/text, or API 400/409/422 (`fields` lists names) | No     |
-| `AndersendAuthError`         | `auth_config`   | 401/403 (bad or revoked key), 404 (wrong `baseUrl`)                 | No     |
-| `AndersendRateLimitError`    | `rate_limit`    | 429 (`retryAfterSeconds` from `Retry-After`)                        | Yes    |
-| `AndersendProviderError`     | `provider`      | 5xx, 408, network failure, unreadable response                      | Mostly |
+The full command list is in [AGENTS.md](AGENTS.md#commands). Environment variables, the database,
+the test suites and package compatibility notes are in the
+[development guide](docs/development.md).
 
-Error messages are fixed strings: they never contain the API key, recipients, subject or body, and
-the SDK never logs anything and never retries by itself. Don't log the `text` you pass in either —
-for login codes, treat it as a secret. Note the API stores each email's body in D1 (visible in the
-dashboard and `GET /v1/emails/:id`) like any other message.
+## Documentation
 
-**Sender domain (SPF / DKIM / DMARC).** Mail is only deliverable from a domain onboarded to
-Cloudflare Email Sending (`npx wrangler email sending enable <domain>`, or the dashboard). That step
-adds the SPF and DKIM records Cloudflare generates for the domain; copy them as shown rather than
-writing them by hand. Add a DMARC record yourself, e.g. `_dmarc.<domain>` TXT
-`v=DMARC1; p=quarantine; rua=mailto:dmarc-reports@<domain>` (start with `p=none` while checking
-reports if you also send mail from that domain elsewhere). Use a recognisable sender name, always
-send the plain-text part, and send only to real addresses while testing.
+| Document                                           | Read it for                                                              |
+| -------------------------------------------------- | ------------------------------------------------------------------------ |
+| [SDK guide](packages/sdk/README.md)                | Installing and using `@andersseen/andersend`                             |
+| [API guide](docs/api-guide.md)                     | Delivery semantics, idempotency, raw HTTP, Workers usage, sender domains |
+| [Consumer onboarding](docs/consumer-onboarding.md) | Adding an application: project, sender key, limits, verification         |
+| [Architecture](ARCHITECTURE.md)                    | Request and queue flows, status lifecycle, data model                    |
+| [Development guide](docs/development.md)           | Local setup, environment variables, database, tests                      |
+| [Deployment](docs/deployment.md)                   | How the dashboard, landing page and API reach Cloudflare                 |
+| [Production runbook](docs/production-runbook.md)   | Activation, smoke test, diagnosis, recovery and rollback                 |
+| [SDK release](docs/sdk-release.md)                 | Packaging and the owner-gated npm release                                |
+| [context.md](context.md)                           | Why things are built this way, including what is out of scope on purpose |
+| [STATE.md](STATE.md) · [ROADMAP.md](ROADMAP.md)    | What is true today, and where it is going                                |
 
-What `send()` validates: `to` is exactly one plain address (no lists, no display name), `subject` is
-non-empty with no line breaks (header injection), `text` is non-blank, bodies are at most 500 000
-characters, `from`/`replyTo` are well-formed addresses without control characters. What it does
-**not** check: that DNS is configured or that the `from` domain is onboarded — the provider decides
-that later, and a failure surfaces as status `failed` on the email.
+## Scope and limitations
 
-## Package compatibility notes
+Out of scope by design: billing, plans, teams, multi-tenancy and public sign-up.
 
-- Angular is pinned to `^21.2.0` across the dashboard because Volt UI, Quartz Headless, Angular
-  Movement, and Lumen Icons all declare `@angular/core`/`@angular/common` peer ranges of `^21.x`;
-  Angular 22 is out on npm but would fall outside those peer ranges.
-- `@cloudflare/vitest-pool-workers@0.19.0` ships a new `cloudflareTest()` Vitest plugin (replacing
-  the older `defineWorkersConfig` API) and requires Vitest `^4.x`, so the whole monorepo uses
-  Vitest 4 for consistency.
-- Cloudflare's Email Service now sends via a plain JSON `env.EMAIL.send({...})` call; the legacy
-  `EmailMessage`/`mimetext` MIME-construction path is only needed for advanced cases and was not
-  used here.
+Not available yet:
+
+- Delivery or bounce webhooks: production emails stop at `sent`, meaning accepted by Cloudflare.
+- Key management over HTTP. Keys are created, re-scoped and revoked with owner tooling.
+- Exactly-once delivery. The provider offers no idempotency, so Andersend guarantees at most one
+  provider call per claim.
+- Limits for unauthenticated traffic. Sending limits use fixed windows, so up to twice a limit can
+  pass across a window boundary.
+
+The reasoning behind each omission is in [context.md](context.md).
+
+## Security
+
+API keys are server-side secrets: never put one in a browser bundle, in git or in plain Worker
+`vars`. Use one `sender` key per consumer application and environment. Never log message bodies,
+recipients or keys. The rules the codebase enforces are listed under "Security conventions" in
+[AGENTS.md](AGENTS.md#security-conventions).
+
+## Contributing
+
+This is a personal project, but changes follow a written process. [AGENTS.md](AGENTS.md) is the
+single source of truth for commands, architecture and conventions, for people and AI coding agents
+alike. Non-trivial changes go through [OpenSpec](openspec) (`/opsx:propose` → `/opsx:apply` →
+`/opsx:archive`). Every pull request must pass `format:check`, `lint`, `typecheck`, `test` and
+`build`.
+
+## License
+
+No open-source license has been chosen yet, so all rights are reserved for now. The SDK package is
+marked `UNLICENSED` until its first npm release ([docs/sdk-release.md](docs/sdk-release.md)).

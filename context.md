@@ -1,7 +1,7 @@
 # Context
 
 Project decisions and assumptions recorded for future reference. See `ARCHITECTURE.md` for how
-these decisions fit together and `README.md` for how to run everything.
+these decisions fit together and `README.md` / `docs/development.md` for how to run everything.
 
 ## Product framing
 
@@ -25,7 +25,7 @@ these decisions fit together and `README.md` for how to run everything.
   (see "Landing page" below) — same slot, unrelated content.
 - Node.js 22+, TypeScript strict mode throughout.
 - Package versions were resolved against the npm registry at build time rather than assumed from
-  training data (see "Package compatibility notes" in README.md) — in particular, Angular is
+  training data (see "Package compatibility notes" in `docs/development.md`) — in particular, Angular is
   pinned to `^21.2.0` (not the newer 22.x line) because Volt UI, Quartz Headless, Angular Movement,
   and Lumen Icons all declare `^21.x` peer ranges.
 
@@ -120,11 +120,11 @@ these decisions fit together and `README.md` for how to run everything.
   jobs instead of one combined job so either app can fail/redeploy independently and so the Actions
   UI shows per-app status. Requires a `CLOUDFLARE_API_TOKEN` repo secret with **both** "Edit
   Cloudflare Workers" (dashboard) and "Cloudflare Pages: Edit" (web) permissions, plus
-  `CLOUDFLARE_ACCOUNT_ID` — see README "Deployment" section.
+  `CLOUDFLARE_ACCOUNT_ID` — see `docs/deployment.md`.
 - **`apps/api` is deployed manually, not from CI** — it has a `production` Wrangler environment
   (`env.production`, so local dev/tests keep the top-level `local`/`mock` vars untouched) and
   `pnpm deploy:api`, but it needs a provisioned D1 database, queue and onboarded sending domain
-  first (README "Production deployment (API)"). A CI job comes once a manual deploy has worked;
+  first (`docs/deployment.md` "Production deployment (API)"). A CI job comes once a manual deploy has worked;
   until then it would just fail. Wrangler environments don't inherit bindings, which is why every
   binding is repeated under `env.production`.
 
@@ -253,4 +253,4 @@ these decisions fit together and `README.md` for how to run everything.
 ## What's next (not built)
 
 Billing, teams/organizations, multi-tenancy, dashboard login, and API key create/rotate/revoke
-over HTTP are out of scope for this iteration — see README.md's "Current limitations".
+over HTTP are out of scope for this iteration — see README.md's "Scope and limitations".

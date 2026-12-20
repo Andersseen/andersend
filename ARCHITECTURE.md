@@ -222,7 +222,7 @@ Responsibility split for the dashboard's UI ecosystem:
 
 ## Production architecture
 
-`apps/api` has a `production` Wrangler environment (README.md "Production deployment (API)" has
+`apps/api` has a `production` Wrangler environment (`docs/deployment.md` "Production deployment (API)" has
 the exact commands):
 
 - One Worker (`andersend-api-production`) on the custom domain `api.mail.andersseen.dev`, bound to
