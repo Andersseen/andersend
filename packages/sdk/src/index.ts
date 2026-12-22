@@ -25,6 +25,7 @@ export type {
   ApiErrorCode,
   ApiKey,
   ApiKeyPreset,
+  ApiKeySendLimits,
   ApiScope,
   CreateTemplateInput,
   DashboardStats,
