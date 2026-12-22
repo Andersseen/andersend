@@ -6,11 +6,11 @@ rollback) is the [production runbook](production-runbook.md); what is actually d
 
 ## Deploying the dashboard and the landing page
 
-Both apps are plain static builds (`dist/client`), but deploy to different Cloudflare products:
-the dashboard is a Cloudflare Worker with static assets (`apps/dashboard/wrangler.jsonc`) — no
-server-side code, just Cloudflare serving the built files with SPA fallback routing. The landing
-page deploys to **Cloudflare Pages** instead (`apps/web/wrangler.jsonc`'s `pages_build_output_dir`)
-— a deliberate exception for that one app; see `context.md` for why.
+Both deploy to Cloudflare, to different products. The dashboard is a Worker that serves its static
+build (`dist/client`) behind an authentication boundary (`apps/dashboard/worker`): it serves nothing
+until Cloudflare Access and its secrets are configured, see
+[dashboard access](dashboard-access.md). The landing page deploys to **Cloudflare Pages**
+(`apps/web/wrangler.jsonc`'s `pages_build_output_dir`), a deliberate exception; see `context.md`.
 
 **Locally**, once you've run `wrangler login` once:
 

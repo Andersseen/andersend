@@ -7,14 +7,14 @@ in [`production-runbook.md`](production-runbook.md), [`sdk-release.md`](sdk-rele
 
 ## Milestones (separate things)
 
-| Milestone                 | State                                   | Evidence                                                                |
-| ------------------------- | --------------------------------------- | ----------------------------------------------------------------------- |
-| Engineering complete      | **yes** (this change, pending PR merge) | tests, packed-SDK integration run, docs                                 |
-| SDK published             | **no**                                  | `npm view @andersseen/andersend` → 404 (2026-12-19)                     |
-| API deployed (new code)   | **no**                                  | live `/health` 200 with **no** `readiness` block (2026-12-19 17:56 UTC) |
-| Inbox delivery verified   | **no**                                  | no authorised smoke send has been made                                  |
-| First consumer integrated | **prepared, not in the consumer repo**  | patch in `docs/portfolio-migration/`                                    |
-| First consumer deployed   | **no**                                  |                                                                         |
+| Milestone                 | State                                  | Evidence                                                            |
+| ------------------------- | -------------------------------------- | ------------------------------------------------------------------- |
+| Engineering complete      | **yes** (merged, PR #12)               | tests, packed-SDK integration run, docs                             |
+| SDK published             | **no**                                 | `npm view @andersseen/andersend` → 404 (2026-12-22)                 |
+| API deployed (new code)   | **unverified**                         | live `/health` has a `readiness` block (2026-12-22); commit unknown |
+| Inbox delivery verified   | **no**                                 | no authorised smoke send has been made                              |
+| First consumer integrated | **prepared, not in the consumer repo** | patch in `docs/portfolio-migration/`                                |
+| First consumer deployed   | **no**                                 |                                                                     |
 
 ## Checklist
 

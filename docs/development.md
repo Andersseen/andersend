@@ -7,7 +7,7 @@ the conventions every change follows are in [AGENTS.md](../AGENTS.md).
 
 ```bash
 cp apps/api/.dev.vars.example apps/api/.dev.vars
-cp apps/dashboard/.env.example apps/dashboard/.env   # optional, defaults already match
+cp apps/dashboard/.env.example apps/dashboard/.env   # optional, defaults already match (server-side only)
 
 pnpm setup:local   # installs deps, applies D1 migrations, seeds local data
 pnpm dev           # runs the API (8787), dashboard (5173), and landing page (4200) together
@@ -19,14 +19,13 @@ http://localhost:4200 for the marketing landing page that explains the project.
 
 ## Environment variables
 
-| Variable                      | Where                                 | Purpose                                                                                                                                                         |
-| ----------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ANDERSEND_API_KEY`           | `apps/api/.dev.vars`                  | Bearer token accepted by `/v1/*` routes locally. Defaults to `and_dev_local`.                                                                                   |
-| `EMAIL_PROVIDER`              | `apps/api/wrangler.jsonc` (`vars`)    | `mock` (default) or `cloudflare`.                                                                                                                               |
-| `ENVIRONMENT`                 | `apps/api/wrangler.jsonc` (`vars`)    | `local` in this iteration.                                                                                                                                      |
-| `IDEMPOTENCY_FINGERPRINT_KEY` | Worker secret (`wrangler secret put`) | HMAC key (≥ 16 chars) for idempotency request fingerprints. Required in production for requests that send `Idempotency-Key`; local/test use a built-in dev key. |
-| `VITE_API_BASE_URL`           | `apps/dashboard/.env`                 | Overrides the API origin the dashboard talks to. Defaults to `http://localhost:8787`.                                                                           |
-| `VITE_ANDERSEND_API_KEY`      | `apps/dashboard/.env`                 | Overrides the dev API key the dashboard sends. Defaults to `and_dev_local`.                                                                                     |
+| Variable                                 | Where                                 | Purpose                                                                                                                                                         |
+| ---------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ANDERSEND_API_KEY`                      | `apps/api/.dev.vars`                  | Bearer token accepted by `/v1/*` routes locally. Defaults to `and_dev_local`.                                                                                   |
+| `EMAIL_PROVIDER`                         | `apps/api/wrangler.jsonc` (`vars`)    | `mock` (default) or `cloudflare`.                                                                                                                               |
+| `ENVIRONMENT`                            | `apps/api/wrangler.jsonc` (`vars`)    | `local` in this iteration.                                                                                                                                      |
+| `IDEMPOTENCY_FINGERPRINT_KEY`            | Worker secret (`wrangler secret put`) | HMAC key (≥ 16 chars) for idempotency request fingerprints. Required in production for requests that send `Idempotency-Key`; local/test use a built-in dev key. |
+| `ANDERSEND_API_URL`, `ANDERSEND_API_KEY` | `apps/dashboard/.env`                 | Used by the dashboard development backend only. Default to `http://localhost:8787` and `and_dev_local`. Never add `VITE_` keys.                                 |
 
 Secrets are never committed: `.dev.vars` and `.env` are gitignored, and only `.env.example` /
 `.dev.vars.example` are tracked.

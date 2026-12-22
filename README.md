@@ -24,8 +24,9 @@
 > **Status.** The API, the SDK and the dashboard are built and tested in CI.
 >
 > - `@andersseen/andersend` 0.1.0 is **not on npm yet**; install it from a packed tarball.
-> - The production Worker runs an older build, and **production delivery has not been verified**
->   end to end.
+> - Which build the production Worker runs is not verified, and **production delivery has not been
+>   verified** end to end.
+> - The dashboard is closed until the owner configures Cloudflare Access ([guide](docs/dashboard-access.md)).
 >
 > What is deployed, merged and pending is tracked in [STATE.md](STATE.md).
 
@@ -81,7 +82,8 @@ the HTTP API directly, or to use the SDK from a Worker, see the [API guide](docs
 ```mermaid
 flowchart LR
   App[Consumer app] -->|POST /v1/emails| API[Hono API Worker]
-  Dashboard[Analog dashboard] --> API
+  Owner -->|Cloudflare Access| Dashboard[Dashboard Worker]
+  Dashboard -->|server-side key| API
   API -->|email + event + outbox + allowance, one batch| D1[(Cloudflare D1)]
   API --> Queue[Cloudflare Queue]
   Cron[Cron dispatcher] -->|drain outbox, reconcile claims| Queue
@@ -95,18 +97,18 @@ status lifecycle and the data model are covered in [ARCHITECTURE.md](ARCHITECTUR
 
 ## Repository layout
 
-| Path                                                   | What it is                                                                     |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| [`apps/api`](apps/api)                                 | Hono Cloudflare Worker: HTTP API, queue consumer and cron dispatcher           |
-| [`apps/dashboard`](apps/dashboard)                     | Analog (Angular 21, zoneless, signals) dashboard; talks to the API via the SDK |
-| [`apps/web`](apps/web)                                 | Analog landing page, deployed to Cloudflare Pages                              |
-| [`packages/contracts`](packages/contracts)             | Zod schemas and types: the single source of truth for every API shape          |
-| [`packages/database`](packages/database)               | D1 migrations, repositories, mappers and seed data                             |
-| [`packages/email-core`](packages/email-core)           | Provider interface, template rendering, status lifecycle, processing service   |
-| [`packages/email-templates`](packages/email-templates) | Built-in templates: welcome, email verification, project notification          |
-| [`packages/sdk`](packages/sdk)                         | `@andersseen/andersend`, the only publishable package                          |
-| `packages/typescript-config`, `packages/eslint-config` | Shared tsconfig bases and ESLint flat configs                                  |
-| [`e2e`](e2e)                                           | Playwright smoke test                                                          |
+| Path                                                   | What it is                                                                   |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| [`apps/api`](apps/api)                                 | Hono Cloudflare Worker: HTTP API, queue consumer and cron dispatcher         |
+| [`apps/dashboard`](apps/dashboard)                     | Owner-only dashboard (Angular 21) and its authenticated backend Worker       |
+| [`apps/web`](apps/web)                                 | Analog landing page, deployed to Cloudflare Pages                            |
+| [`packages/contracts`](packages/contracts)             | Zod schemas and types: the single source of truth for every API shape        |
+| [`packages/database`](packages/database)               | D1 migrations, repositories, mappers and seed data                           |
+| [`packages/email-core`](packages/email-core)           | Provider interface, template rendering, status lifecycle, processing service |
+| [`packages/email-templates`](packages/email-templates) | Built-in templates: welcome, email verification, project notification        |
+| [`packages/sdk`](packages/sdk)                         | `@andersseen/andersend`, the only publishable package                        |
+| `packages/typescript-config`, `packages/eslint-config` | Shared tsconfig bases and ESLint flat configs                                |
+| [`e2e`](e2e)                                           | Playwright browser tests                                                     |
 
 ## Local development
 
@@ -128,7 +130,7 @@ needed. Sending to `fail@example.com` exercises the failure path.
 | `pnpm dev` / `dev:api` / `dev:dashboard` / `dev:web` | Run everything, or one app                                |
 | `pnpm build`                                         | Production build of every app and package                 |
 | `pnpm format:check` · `lint` · `typecheck` · `test`  | The quality gates CI runs on every pull request           |
-| `pnpm test:e2e`                                      | Playwright smoke test (starts the API and dashboard)      |
+| `pnpm test:e2e`                                      | Browser tests (run `pnpm build` first)                    |
 | `pnpm --filter @andersseen/api test:integration`     | Packed SDK tarball against a real local API, D1 and queue |
 | `pnpm db:seed:local`                                 | Wipe and reseed local data                                |
 | `pnpm api-key:create --name <consumer>`              | Mint an API key (printed once)                            |
@@ -146,6 +148,7 @@ the test suites and package compatibility notes are in the
 | [Consumer onboarding](docs/consumer-onboarding.md) | Adding an application: project, sender key, limits, verification         |
 | [Architecture](ARCHITECTURE.md)                    | Request and queue flows, status lifecycle, data model                    |
 | [Development guide](docs/development.md)           | Local setup, environment variables, database, tests                      |
+| [Dashboard access](docs/dashboard-access.md)       | Owner authentication and how to activate the dashboard                   |
 | [Deployment](docs/deployment.md)                   | How the dashboard, landing page and API reach Cloudflare                 |
 | [Production runbook](docs/production-runbook.md)   | Activation, smoke test, diagnosis, recovery and rollback                 |
 | [SDK release](docs/sdk-release.md)                 | Packaging and the owner-gated npm release                                |

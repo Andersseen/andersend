@@ -5,48 +5,60 @@ changes it. This is the "what's true today" doc; `ROADMAP.md` is "where we're he
 `context.md` is "why we built it this way." Don't let this file go stale — a wrong STATE.md is worse
 than none, since the next session will trust it.
 
-**Last updated:** 2026-12-19 (first-consumer-readiness)
+**Last updated:** 2026-12-22 (secure-dashboard-access)
 
 ## Current phase
 
-**Phase 1: `apps/api` is deployed, but the live Worker is OLD code.** `andersend-api-production` on
-`https://api.mail.andersseen.dev` (D1 `andersend-db` in WEUR, queue `andersend-emails`, one key
-`falcotech`) answers `/health` **without** a `readiness` block (observed 2026-12-18 20:44 UTC and again
-2026-12-19 17:56 UTC), i.e. it
-predates PR #7. Migrations 0001–0006 are reported applied (historical); **0007 and 0008 have not been
-verified on production** and nothing newer than that report is assumed. **Cloudflare Email Sending for
-`andersseen.dev` is not verified**, so production delivery is **not verified**. See `ROADMAP.md`
-Phase 1.
+**Phase 1: `apps/api` is deployed; delivery is not verified.** On 2026-12-22 20:37 UTC
+`https://api.mail.andersseen.dev/health` answered `ok`, `provider: cloudflare`, with a `readiness`
+block (`configuration: valid`, database/queue/email bindings present, restricted senders,
+`deliveryVerification: not_verified`). Earlier observations (2026-12-19) had no `readiness` block, so
+it has been redeployed since. **Which commit is live is unknown**, the manual deployment workflow has
+no recorded runs, and **migrations 0007-0009 are not verified** on production. **Cloudflare Email
+Sending for `andersseen.dev` is not verified**, so production delivery is **not verified**.
+
+## Secure dashboard access (PR open)
+
+| Item                             | State                                                 |
+| -------------------------------- | ----------------------------------------------------- |
+| Authentication implementation    | done in the branch, not merged                        |
+| Local verification               | unit, integration, browser tests (simulated identity) |
+| Cloudflare Access configuration  | not done (owner)                                      |
+| Dashboard -> API integration     | verified against the local API only                   |
+| Authenticated production session | never verified                                        |
+
+Merging deploys a dashboard with no public address that refuses every request until the owner follows
+`docs/dashboard-access.md`.
 
 ## Merged vs deployed
 
-| Change                                                    | In `main`                   | Deployed to production                                 |
-| --------------------------------------------------------- | --------------------------- | ------------------------------------------------------ |
-| PR #6 `sdk-send-api`                                      | merged 2026-12-16           | n/a (SDK unpublished)                                  |
-| PR #7 `production-email-readiness`                        | merged 2026-12-18           | **no** (live `/health` lacks `readiness`)              |
-| PR #8 `queue-reliability` (migration 0007)                | merged 2026-12-18           | **no / unverified**                                    |
-| PR #9 manually gated API deployment workflow              | merged 2026-12-18           | workflow exists; **never run**                         |
-| PR #10 `security-sensitive-data` (migration 0008)         | merged 2026-12-18           | **no**                                                 |
-| PR #11 `sdk-distribution` (`@andersseen/andersend` 0.1.0) | merged 2026-12-19 (8efaa94) | n/a — **not published** (`npm view` → 404, 2026-12-19) |
-| `first-consumer-readiness` (migration 0009)               | PR open (not merged)        | **no**                                                 |
+| Change                                                    | In `main` | Production                                                    |
+| --------------------------------------------------------- | --------- | ------------------------------------------------------------- |
+| PR #7 `production-email-readiness`                        | merged    | live (has `readiness`)                                        |
+| PR #8 `queue-reliability` (migration 0007)                | merged    | **unverified**                                                |
+| PR #10 `security-sensitive-data` (migration 0008)         | merged    | **unverified**                                                |
+| PR #11 `sdk-distribution` (`@andersseen/andersend` 0.1.0) | merged    | **not published** (npm 404, 2026-12-22); license `UNLICENSED` |
+| PR #12 `first-consumer-readiness` (migration 0009)        | merged    | **unverified**                                                |
+| PR #13-#15 landing page and documentation                 | merged    | landing page deployed by CI                                   |
 
-CI on `main` @ `87061e2` (run 50378114928): build, **Deploy dashboard** and **Deploy landing page**
-all **passed** (verified with `gh run view`). The earlier dashboard `Authentication error [code:
-10000]` failure is resolved on `main`; failed runs on older commits are history, not current state.
+CI on `main` @ `840eeb5` (run 50662080159): all five jobs passed (verified 2026-12-22). A successful
+dashboard deploy job is not a verified authenticated session.
+
+The portfolio migration is prepared as a patch only and is not ready to apply until the SDK is
+published and delivery is inbox-confirmed (`docs/first-consumer-rollout.md`).
 
 ## What's live
 
 - `apps/api`: deployed manually; see above — it is old code. Locally it uses the mock provider.
-- `apps/dashboard` and `apps/web`: built and CI-deployed to Cloudflare on every push to `main`
-  (`deploy-dashboard` / `deploy-web` in `.github/workflows/ci.yml`). The deployed dashboard is not
-  pointed at a production API and its bundle never carries a production key (see `context.md`).
+- `apps/dashboard` and `apps/web`: built and CI-deployed on every push to `main`. The dashboard
+  currently deployed from `main` is still the old static bundle with no production access.
 - `main` branch protection: GitHub rulesets on `Andersseen/andersend` and `Andersseen/imageryx`
   (PR required, 1 approval, required status check `Lint, typecheck, test, build`, no
   force-push/deletion, single bypass actor `Andersseen`).
 - Agentic-dev scaffolding: `AGENTS.md`, OpenSpec 1.7.0 (run via
   `pnpm dlx @fission-ai/openspec@1.7.0` — not installed as a dependency), `ROADMAP.md`, this file.
 
-## In flight / not yet committed
+## Recently landed
 
 - `security-sensitive-data` (PR #10, **merged to `main`, not deployed**): scoped API keys (`emails:send|status|read|content`, `templates:read|write`,
   `api-keys:read`, `stats:read`, `dev:reset`) enforced by `requireScope()` on every route; existing
@@ -58,11 +70,10 @@ all **passed** (verified with `gh run view`). The earlier dashboard `Authenticat
   migration `0008_security_sensitive_data.sql` — **not applied to production**. Rollout (migrate →
   deploy → upgrade owner keys → flip retention to `enforce`) is owner-gated: runbook section
   "Security & sensitive data: rollout".
-- `feat/first-consumer-readiness` (OpenSpec `first-consumer-readiness`, **PR open, not merged, nothing
-  deployed/published**): strict sending limits (per-key requests/min, per-key emails/hour+day,
+- `first-consumer-readiness` (PR #12, merged): strict sending limits (per-key requests/min, per-key emails/hour+day,
   per-project emails/day; D1 CHECK-guarded counters consumed atomically with acceptance; 429 +
   `Retry-After`; fail closed; bounded cleanup; per-key overrides via `pnpm api-key:limits`), migration
-  `0009_sending_limits.sql` (**not applied anywhere remote**), a real-stack integration test (packed
+  `0009_sending_limits.sql` (**remote state unverified**), a real-stack integration test (packed
   SDK tarball → `wrangler dev` Worker with local D1/queue/mock provider; CI step), consumer onboarding
   guide, portfolio contact-form patch (`docs/portfolio-migration/`, unit tested, **not in the
   portfolio repo** because the SDK is unpublished), consolidated checklist
@@ -95,8 +106,8 @@ all **passed** (verified with `gh run view`). The earlier dashboard `Authenticat
 - Queued/processing sensitive content is plaintext in D1 and in the Worker until delivery settles
   (no application-level encryption); backups/Time Travel are Cloudflare's and are not erased on demand.
 - Sending limits are strict per key/project but fixed-window (≤ 2× across a boundary) and do not cover
-  unauthenticated traffic; no key create/rotate/revoke endpoints or UI (owner CLI only); no production
-  dashboard login.
+  unauthenticated traffic; no key create/rotate/revoke endpoints or UI (owner CLI only); the production
+  dashboard login is not activated yet.
 - No exactly-once delivery (provider has no idempotency). Uncertain provider outcomes become
   `delivery_unknown` and need an operator (`pnpm queue:recovery`); sensitive ones are erased and not
   resendable. Recovery needs the Cron Trigger deployed. Real production delivery remains

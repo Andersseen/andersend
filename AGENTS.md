@@ -54,7 +54,8 @@ pnpm lint                # ESLint across the monorepo
 pnpm typecheck           # tsc --noEmit across the monorepo
 pnpm test                # Vitest across every package/app (contracts, database, email-core,
                           # email-templates, sdk, api, dashboard)
-pnpm test:e2e            # Playwright smoke test (auto-starts API + dashboard dev servers)
+pnpm test:e2e            # Playwright tests (auto-starts servers; run `pnpm build` first)
+pnpm --filter @andersseen/dashboard test:integration  # dashboard Worker -> real local API
 
 pnpm setup:local         # install + db:migrate:local + db:seed:local (first-time / reset setup)
 pnpm db:migrate:local    # apply D1 migrations locally
@@ -104,7 +105,7 @@ such dependency.
 ```text
 apps/
   api/          Hono Cloudflare Worker — exports both `fetch` and `queue` from one script
-  dashboard/    Analog (Angular 21, zoneless, signals) static SPA — talks only to the API via the SDK
+  dashboard/    Analog (Angular 21, zoneless, signals) SPA + auth Worker (worker/) — the browser only calls /bff
   web/          Analog static marketing page — no API calls, no SDK dependency
 packages/
   contracts/         Zod schemas + inferred types — single source of truth for every API shape
@@ -179,11 +180,13 @@ Both are swapped purely via environment/config — never touch route or queue co
 
 ### Dashboard
 
-The dashboard never talks to D1 or builds SQL — it only calls `@andersseen/andersend`
-(`apps/dashboard/src/app/core/api-client.service.ts` is the single instantiation point), which
-validates every request/response against `@andersseen/contracts`. No hardcoded arrays stand in for
-API data anywhere. The one exception: the template editor imports `renderTemplate` from
-`email-core` directly for a live, unsaved-edit preview (the server can only preview what's stored).
+The dashboard never talks to D1 or builds SQL, and browser code never holds an API key. Pages call
+`ApiClientService`, whose credential-free adapter (`app/core/dashboard-api.ts`) talks to the
+dashboard's own Worker (`apps/dashboard/worker`). That Worker verifies Cloudflare Access on every
+request and only performs the operations listed in `worker/routes.ts`; a new page feature needs a
+line there and tests. Never add a `VITE_*` value, a passthrough route or an authentication bypass.
+See `docs/dashboard-access.md`. No hardcoded arrays stand in for API data. The template editor
+imports `renderTemplate` from `email-core` for a live, unsaved-edit preview.
 
 UI ecosystem responsibility split — keep this consistent when adding UI:
 

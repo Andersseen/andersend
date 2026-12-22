@@ -33,9 +33,8 @@ these decisions fit together and `README.md` / `docs/development.md` for how to 
 
 - **Analog**, not a hand-rolled Vite+Angular setup — it's the framework named in the brief and
   gives file-based routing (`src/app/pages/**/*.page.ts`) for free.
-- **Static** dashboard (`analog({ ssr: false })`), not SSR — there's no server-rendering benefit
-  for an internal tool that only ever talks to a local/authenticated API; it also means the deploy
-  (see "Deployment" below) is a plain static site with no server runtime to operate.
+- **Static** dashboard build (`analog({ ssr: false })`), not SSR: there's no server-rendering benefit
+  for an owner-only tool. The only server code is the authentication boundary in `worker/`.
 - **Zoneless** change detection (`provideZonelessChangeDetection()`), no `zone.js` in the app
   bundle — signals are the state model throughout (`signal`/`computed`/`effect`), consistent with
   "use signals for local and shared UI state." `zone.js` is still a _test-only_ devDependency
@@ -89,11 +88,13 @@ these decisions fit together and `README.md` / `docs/development.md` for how to 
   `apps/dashboard`. `apps/web` was switched to Pages anyway at explicit user request (simplicity
   preference for what is a single static marketing page with zero server logic) — noted here so a
   future "fix" doesn't quietly revert it back to Workers to match the dashboard.
-- **No `main` script in `apps/dashboard`'s `wrangler.jsonc`** — an assets-only Worker (just
-  `directory` + `not_found_handling`) is a first-class supported config; writing a
-  `return env.ASSETS.fetch(request)` passthrough Worker would be pure boilerplate for an app with no
-  server-side logic at all. `apps/web`'s Pages config has no equivalent `main`/`assets` keys — Pages
-  takes a build output directory directly.
+- **`apps/dashboard` has a small Worker (`worker/`)** since `secure-dashboard-access`: it runs before
+  every asset so that nothing is served without authentication.
+- **Access JWT verified in the Worker** rather than trusting the edge: a second hostname, preview URL
+  or over-broad policy must not be enough.
+- **A dashboard-specific browser adapter, not the SDK**: the SDK requires an API key by design.
+- **Volt UI, Angular Movement and Quartz were not upgraded** with the authentication work: nothing in
+  it needs the newer versions, and Volt 1.x brings new peer packages. It is a separate change.
 - `not_found_handling: "single-page-application"` on the dashboard's Worker config — needed for deep
   links into Analog's file-based routes (`/emails/123`). `apps/web` has exactly one route (anchor
   links only, no deep links), so its Pages config has no `_redirects` file / SPA fallback — nothing
@@ -199,9 +200,9 @@ these decisions fit together and `README.md` / `docs/development.md` for how to 
 - **Keys are minted by a CLI script, not an HTTP endpoint** — the first production key can't be
   created over an API that needs a key, and create/rotate/revoke endpoints + dashboard UI are the
   rest of ROADMAP Phase 2. Revocation today is a manual `UPDATE api_keys SET revoked_at = ...`.
-- **The deployed dashboard is not pointed at the production API yet**: it is a static SPA, so any
-  key it used would be baked into a public bundle. That needs a real dashboard login first;
-  `CORS_ORIGINS` is ready for when it exists.
+- **The dashboard reaches production only through its authenticated Worker**, with the operator key
+  as a Worker secret. Activating it is owner-gated (`docs/dashboard-access.md`). One administrative
+  project; no project selection.
 
 ## Security & sensitive data (`security-sensitive-data`)
 
@@ -216,8 +217,8 @@ these decisions fit together and `README.md` / `docs/development.md` for how to 
   an ambiguous outcome would be worse than asking the user to request a new one.
 - **Retention ships in `report` mode in production** so the owner sees counts before any deletion;
   record deletion stays manual.
-- **The dashboard bundle only embeds the env key in dev mode**; the deployed bundle never carries
-  a production key.
+- **The browser bundle never carries a key**, in any mode. Only Analog's own env prefix is exposed,
+  because Analog inlines the whole `import.meta.env` object.
 
 ## SDK distribution decisions
 
@@ -252,5 +253,5 @@ these decisions fit together and `README.md` / `docs/development.md` for how to 
 
 ## What's next (not built)
 
-Billing, teams/organizations, multi-tenancy, dashboard login, and API key create/rotate/revoke
+Billing, teams/organizations, multi-tenancy, and API key create/rotate/revoke
 over HTTP are out of scope for this iteration — see README.md's "Scope and limitations".
