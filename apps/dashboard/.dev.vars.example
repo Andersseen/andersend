@@ -1,0 +1,5 @@
+# Copy to `.dev.vars` (gitignored) to run the built dashboard Worker locally with `wrangler dev`.
+# `pnpm dev` does not need it. Local mode only ever works with a loopback API and request host.
+DASHBOARD_AUTH_MODE=local
+ANDERSEND_API_URL=http://localhost:8787
+ANDERSEND_API_KEY=and_dev_local

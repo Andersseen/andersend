@@ -8,14 +8,16 @@
     "start": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "typecheck": "tsc -p tsconfig.app.json --noEmit",
-    "test": "vitest run",
-    "deploy": "wrangler deploy"
+    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.worker.json --noEmit",
+    "test": "vitest run && vitest run -c vitest.worker.config.ts",
+    "deploy": "wrangler deploy",
+    "check:worker": "wrangler deploy --dry-run --outdir dist/worker",
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "test:integration": "tsx integration/run.ts"
   },
   "dependencies": {
     "@andersseen/contracts": "workspace:*",
     "@andersseen/email-core": "workspace:*",
-    "@andersseen/andersend": "workspace:*",
     "@analogjs/router": "^2.6.4",
     "@angular/cdk": "^21.2.0",
     "@angular/common": "^21.2.0",
@@ -31,12 +33,15 @@
     "quartz-headless": "^0.0.3",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
-    "@voltui/components": "^0.7.0"
+    "@voltui/components": "^0.7.0",
+    "jose": "^6.3.1"
   },
   "devDependencies": {
     "@analogjs/platform": "^2.6.4",
     "@analogjs/vite-plugin-angular": "^2.6.4",
     "@analogjs/vitest-angular": "^2.6.4",
+    "@cloudflare/workers-types": "^5.20260729.1",
+    "@types/node": "^22.20.1",
     "@andersseen/eslint-config": "workspace:*",
     "@andersseen/typescript-config": "workspace:*",
     "@angular/build": "^21.2.0",
@@ -54,6 +59,8 @@
     "vite": "^8.1.5",
     "vitest": "^4.1.10",
     "wrangler": "^4.115.0",
-    "zone.js": "^0.16.2"
+    "zone.js": "^0.16.2",
+    "tsx": "^4.20.6",
+    "@andersseen/database": "workspace:*"
   }
 }

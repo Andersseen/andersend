@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from "
 import { DomSanitizer, type SafeHtml } from "@angular/platform-browser";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import type { EmailContentResponse, EmailEvent, EmailResponse } from "@andersseen/contracts";
-import { AndersendApiError } from "@andersseen/andersend";
 import {
   VoltBadge,
   VoltCard,
@@ -22,6 +21,7 @@ import { LmnClockIcon } from "lumen-icons/clock";
 import { LmnArrowPathIcon } from "lumen-icons/arrow-path";
 import { LmnXCircleIcon } from "lumen-icons/x-circle";
 import { ApiClientService } from "../../core/api-client.service";
+import { DashboardApiError } from "../../core/dashboard-api";
 import { AppErrorState } from "../../shared/error-state";
 import { formatDateTime } from "../../shared/format";
 import { emailSubjectLabel } from "../../shared/email-labels";
@@ -347,7 +347,7 @@ export default class EmailDetailsPage {
       }
     } catch (error) {
       this.contentView.set(
-        error instanceof AndersendApiError && error.status === 403 ? "restricted" : "error",
+        error instanceof DashboardApiError && error.status === 403 ? "restricted" : "error",
       );
     }
   }

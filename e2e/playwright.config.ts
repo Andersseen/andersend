@@ -3,6 +3,19 @@ import { defineConfig, devices } from "@playwright/test";
 const DASHBOARD_URL = "http://localhost:5173";
 const API_HEALTH_URL = "http://localhost:8787/health";
 
+/** The built dashboard Worker under `wrangler dev`, with explicit variables only. */
+const worker = (port: number, vars: Record<string, string>) => ({
+  command: [
+    "pnpm --filter @andersseen/dashboard exec wrangler dev --ip 127.0.0.1",
+    `--port ${port} --inspector-port ${port + 1000}`,
+    ...Object.entries(vars).map(([name, value]) => `--var ${name}:${value}`),
+  ].join(" "),
+  cwd: "..",
+  port,
+  timeout: 120_000,
+  reuseExistingServer: !process.env.CI,
+});
+
 export default defineConfig({
   fullyParallel: false,
   workers: 1,
@@ -27,6 +40,13 @@ export default defineConfig({
       timeout: 60_000,
       reuseExistingServer: !process.env.CI,
     },
+    // Both need `pnpm build` first: they serve the built assets.
+    worker(8788, {
+      DASHBOARD_AUTH_MODE: "local",
+      ANDERSEND_API_URL: "http://localhost:8787",
+      ANDERSEND_API_KEY: "and_dev_local",
+    }),
+    worker(8789, { DASHBOARD_AUTH_MODE: "access" }),
   ],
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });

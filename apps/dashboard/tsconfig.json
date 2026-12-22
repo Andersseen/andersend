@@ -6,8 +6,7 @@
     "outDir": "./dist/out-tsc",
     "paths": {
       "@andersseen/contracts": ["../../packages/contracts/src/index.ts"],
-      "@andersseen/email-core": ["../../packages/email-core/src/index.ts"],
-      "@andersseen/andersend": ["../../packages/sdk/src/index.ts"]
+      "@andersseen/email-core": ["../../packages/email-core/src/index.ts"]
     },
     "forceConsistentCasingInFileNames": true,
     "strict": true,
