@@ -103,7 +103,7 @@ import { AppStatusBadge } from "../shared/status-badge";
           <volt-card>
             <volt-card-header>
               <volt-card-title>Platform status</volt-card-title>
-              <volt-card-description>Local development environment.</volt-card-description>
+              <volt-card-description>As reported by the API.</volt-card-description>
             </volt-card-header>
             <volt-card-content class="flex flex-col gap-3 text-sm">
               <div class="flex items-center justify-between">
@@ -111,12 +111,12 @@ import { AppStatusBadge } from "../shared/status-badge";
                 <volt-badge variant="secondary">{{ providerLabel() }}</volt-badge>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-muted-foreground">andersseen.dev</span>
-                <volt-badge variant="outline">Not onboarded (local)</volt-badge>
+                <span class="text-muted-foreground">Environment</span>
+                <volt-badge variant="outline">{{ environment() }}</volt-badge>
               </div>
               <div class="flex items-center justify-between">
                 <span class="text-muted-foreground">Database</span>
-                <volt-badge variant="secondary">D1 (local)</volt-badge>
+                <volt-badge variant="secondary">{{ database() }}</volt-badge>
               </div>
             </volt-card-content>
           </volt-card>
@@ -170,6 +170,8 @@ export default class OverviewPage {
   protected readonly error = signal<string | null>(null);
   protected readonly stats = signal<DashboardStats | null>(null);
   protected readonly providerLabel = signal("Mock provider");
+  protected readonly environment = signal("");
+  protected readonly database = signal("");
   protected readonly quickSendClass = buttonVariants({ variant: "solid" });
   protected readonly formatDateTime = formatDateTime;
   protected readonly subjectLabel = emailSubjectLabel;
@@ -187,6 +189,8 @@ export default class OverviewPage {
         this.api.client.health.get(),
       ]);
       this.stats.set(stats);
+      this.environment.set(health.environment);
+      this.database.set(health.database);
       this.providerLabel.set(
         health.provider === "cloudflare"
           ? "Cloudflare Email Service"

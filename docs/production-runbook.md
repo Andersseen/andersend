@@ -311,6 +311,11 @@ Operating: a consumer reporting `429` is not an outage; read `error.details.limi
 unavailable"` means the counter store failed (D1) and nothing was accepted. Rollback: redeploy the
 previous Worker; never "turn the limiter off" in place, raise the numbers instead.
 
+## Dashboard access
+
+Activating the authenticated dashboard is a separate, owner-gated procedure that needs this API
+deployed first: [dashboard access](dashboard-access.md).
+
 ## Known remaining risks
 
 Queued/processing sensitive content is plaintext in D1 and the Worker until it settles (no

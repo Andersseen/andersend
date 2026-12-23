@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, inject } from "@angular/core";
 import { RouterLink, RouterOutlet } from "@angular/router";
 import {
   VoltAvatar,
@@ -10,12 +10,12 @@ import {
   VoltDrawerTitle,
 } from "@voltui/components";
 import { LmnBars3Icon } from "lumen-icons/bars-3";
+import { ApiClientService } from "../core/api-client.service";
+import { SessionService } from "../core/session.service";
+import { AppSessionGate } from "./session-gate";
 import { AppApiStatusIndicator } from "./api-status-indicator";
 import { AppNavList } from "./nav-list";
 import { AppThemeSwitcher } from "./theme-switcher";
-
-// eslint-disable-next-line turbo/no-undeclared-env-vars -- `DEV` is Vite's built-in flag, not a project env var.
-const ENVIRONMENT_LABEL = import.meta.env.DEV ? "Local" : "Production";
 
 @Component({
   selector: "app-shell",
@@ -26,6 +26,7 @@ const ENVIRONMENT_LABEL = import.meta.env.DEV ? "Local" : "Production";
     AppNavList,
     AppThemeSwitcher,
     AppApiStatusIndicator,
+    AppSessionGate,
     VoltAvatar,
     VoltAvatarFallback,
     VoltBadge,
@@ -60,7 +61,9 @@ const ENVIRONMENT_LABEL = import.meta.env.DEV ? "Local" : "Production";
           </a>
           <app-nav-list class="flex-1" />
           <div class="border-t border-border pt-4">
-            <app-api-status-indicator />
+            @if (ready()) {
+              <app-api-status-indicator />
+            }
           </div>
         </aside>
 
@@ -81,22 +84,44 @@ const ENVIRONMENT_LABEL = import.meta.env.DEV ? "Local" : "Production";
             </div>
 
             <div class="hidden items-center gap-2 md:flex">
-              <volt-badge variant="outline">{{ environmentLabel }}</volt-badge>
+              @if (sessions.session(); as session) {
+                <volt-badge variant="outline">{{
+                  session.mode === "local" ? "Local" : "Production"
+                }}</volt-badge>
+              }
             </div>
 
-            <div class="flex items-center gap-3">
+            <div class="flex min-w-0 items-center gap-3">
               <app-theme-switcher />
-              <div class="flex items-center gap-2 rounded-lg border border-border px-2 py-1.5">
-                <volt-avatar class="h-7 w-7">
-                  <volt-avatar-fallback class="text-xs">A</volt-avatar-fallback>
-                </volt-avatar>
-                <span class="hidden text-sm font-medium sm:inline">Andrii</span>
-              </div>
+              @if (sessions.session(); as session) {
+                <div
+                  class="flex min-w-0 items-center gap-2 rounded-lg border border-border px-2 py-1.5"
+                >
+                  <volt-avatar class="h-7 w-7">
+                    <volt-avatar-fallback class="text-xs">{{ initial() }}</volt-avatar-fallback>
+                  </volt-avatar>
+                  <span class="hidden truncate text-sm font-medium sm:inline">{{
+                    session.email ?? "Local development"
+                  }}</span>
+                </div>
+                @if (session.mode === "access") {
+                  <a
+                    href="/cdn-cgi/access/logout"
+                    class="whitespace-nowrap rounded-md text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Sign out
+                  </a>
+                }
+              }
             </div>
           </header>
 
           <main id="main-content" class="flex-1 p-4 sm:p-6 lg:p-8">
-            <router-outlet />
+            @if (ready()) {
+              <router-outlet />
+            } @else {
+              <app-session-gate (retry)="loadSession()" />
+            }
           </main>
         </div>
       </div>
@@ -112,5 +137,19 @@ const ENVIRONMENT_LABEL = import.meta.env.DEV ? "Local" : "Production";
   `,
 })
 export class AppShell {
-  protected readonly environmentLabel = ENVIRONMENT_LABEL;
+  protected readonly sessions = inject(SessionService);
+  private readonly api = inject(ApiClientService);
+
+  protected readonly ready = computed(() => this.sessions.session()?.apiConfigured === true);
+  protected readonly initial = computed(() =>
+    (this.sessions.session()?.email ?? "L").charAt(0).toUpperCase(),
+  );
+
+  constructor() {
+    this.loadSession();
+  }
+
+  protected loadSession(): void {
+    void this.sessions.load(this.api.client);
+  }
 }

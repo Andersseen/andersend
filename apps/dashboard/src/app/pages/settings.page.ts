@@ -4,7 +4,6 @@ import {
   VoltBadge,
   VoltCard,
   VoltCardContent,
-  VoltCardDescription,
   VoltCardHeader,
   VoltCardTitle,
   VoltSkeleton,
@@ -27,7 +26,6 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
     VoltCard,
     VoltCardHeader,
     VoltCardTitle,
-    VoltCardDescription,
     VoltCardContent,
     VoltSkeleton,
     AppErrorState,
@@ -36,9 +34,7 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
     <div class="flex flex-col gap-6">
       <div>
         <h1 class="text-2xl font-semibold tracking-tight">Settings</h1>
-        <p class="text-sm text-muted-foreground">
-          Project configuration for this local environment.
-        </p>
+        <p class="text-sm text-muted-foreground">How this dashboard is connected.</p>
       </div>
 
       <volt-card>
@@ -46,21 +42,13 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
           <volt-card-title>Project</volt-card-title>
         </volt-card-header>
         <volt-card-content class="flex flex-col gap-3 text-sm">
-          <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">Project name</span>
-            <span>Andersseen Personal</span>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-muted-foreground">Scope</span>
+            <span class="text-right">The single project of the dashboard's API key</span>
           </div>
-          <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">Dashboard domain</span>
-            <span class="font-mono text-xs">mail.andersseen.dev</span>
-          </div>
-          <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">API domain</span>
-            <span class="font-mono text-xs">api.mail.andersseen.dev</span>
-          </div>
-          <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">Sender domain</span>
-            <span class="font-mono text-xs">andersseen.dev</span>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-muted-foreground">Dashboard address</span>
+            <span class="font-mono text-xs">{{ host }}</span>
           </div>
         </volt-card-content>
       </volt-card>
@@ -101,29 +89,6 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
 
       <volt-card>
         <volt-card-header>
-          <volt-card-title>Cloudflare resources</volt-card-title>
-          <volt-card-description
-            >All resources run locally via Miniflare in this iteration.</volt-card-description
-          >
-        </volt-card-header>
-        <volt-card-content class="flex flex-col gap-3 text-sm">
-          <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">D1 database</span>
-            <volt-badge variant="outline">Local</volt-badge>
-          </div>
-          <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">Queue (andersend-emails)</span>
-            <volt-badge variant="outline">Local</volt-badge>
-          </div>
-          <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">Email Service binding</span>
-            <volt-badge variant="outline">Not onboarded (mocked)</volt-badge>
-          </div>
-        </volt-card-content>
-      </volt-card>
-
-      <volt-card>
-        <volt-card-header>
           <volt-card-title>Appearance</volt-card-title>
         </volt-card-header>
         <volt-card-content>
@@ -155,6 +120,7 @@ export default class SettingsPage {
   protected readonly theme = inject(ThemeService);
 
   protected readonly themeOptions = THEME_OPTIONS;
+  protected readonly host = window.location.host;
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
   protected readonly health = signal<HealthResponse | null>(null);

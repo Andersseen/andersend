@@ -6,6 +6,11 @@ All notable changes to `@andersseen/andersend` are documented here. The format f
 
 ## [Unreleased]
 
+### Added
+
+- `ApiKey.sendLimits` (optional) and the `ApiKeySendLimits` type: the effective per-key sending
+  limits reported by `apiKeys.list()`. Absent when the server predates it.
+
 ## [0.1.0] - Unreleased
 
 First public package version. The SDK previously existed only inside the Andersend monorepo as the

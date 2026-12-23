@@ -12,8 +12,7 @@ directly — see `AGENTS.md`.
 
 - `apps/api` (Hono on Cloudflare Workers): auth, projects, templates, emails, queue-driven send
   pipeline, event audit trail.
-- `apps/dashboard` (Analog/Angular, zoneless): full CRUD UI over the API via `@andersseen/andersend`, no
-  hardcoded data.
+- `apps/dashboard` (Analog/Angular, zoneless): full CRUD UI over the API, no hardcoded data.
 - `apps/web`: static marketing/landing page.
 - Shared packages: `contracts`, `database`, `email-core`, `email-templates`, `sdk`.
 - Local dev loop: `pnpm dev`, D1 migrations + seed, mock email provider with deterministic failure
@@ -78,11 +77,17 @@ Open, owner-gated: SDK license + first publish, apply migrations 0007–0009 and
 activation and an inbox-confirmed smoke send, then the portfolio PR and deployment. ForgeCMS and
 Estética PM integrations are later and separate.
 
-## Phase 2 — API key lifecycle and dashboard login
+## Phase 2a — Secure dashboard access (engineering done in PR; activation owner-gated)
 
-Database-backed, scoped authentication and CLIs to mint and re-scope keys exist (Phases 1, 1c). Not yet implemented:
-create/rotate/revoke endpoints + dashboard UI, and a dashboard login so the deployed dashboard can
-talk to the production API without baking a key into its static bundle.
+`secure-dashboard-access`: Cloudflare Access verified in the dashboard Worker, a same-origin backend
+holding the operator key, read-only key inventory. Owner: deploy the API, create the operator key and
+Access application, set secrets, attach the hostname, verify a live session
+(`docs/dashboard-access.md`).
+
+## Phase 2b — API key lifecycle
+
+create/rotate/revoke endpoints and dashboard UI, on top of the authenticated boundary. Also pending:
+dashboard UI library upgrades to the landing page's versions.
 
 ## Later
 

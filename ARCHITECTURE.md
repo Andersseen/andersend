@@ -5,7 +5,8 @@
 ```mermaid
 flowchart LR
   Project[Personal project] --> API[Hono API Worker]
-  Dashboard[Analog dashboard] --> API
+  Owner -->|Cloudflare Access| Dashboard[Dashboard Worker]
+  Dashboard -->|server-side key| API
   API --> D1[(Cloudflare D1)]
   API --> Queue[Cloudflare Queue]
   Queue --> Consumer[Email consumer]
@@ -14,7 +15,7 @@ flowchart LR
   Consumer --> D1
 ```
 
-Today, `Project` and `Dashboard` both call the same local Hono Worker (`localhost:8787`), which is
+Locally, `Project` and the dashboard Worker both call the same Hono Worker (`localhost:8787`), which is
 itself the queue consumer (one Worker script exports both `fetch` and `queue`). `Provider` is the
 `MockEmailProvider` by default; `CloudflareEmailProvider` is implemented and selectable but unused
 locally.
@@ -199,15 +200,21 @@ without touching `authMiddleware` or any route.
 
 ## Dashboard / API separation
 
-The dashboard never talks to D1 or constructs SQL — it only calls `@andersseen/andersend`, which is a
-thin, provider-agnostic `fetch` wrapper validating every request/response against
-`@andersseen/contracts`. `ApiClientService` (`apps/dashboard/src/app/core/api-client.service.ts`)
-is the single place the SDK is instantiated; every page injects it and calls
-`api.client.<resource>.<method>()` — there are no hardcoded arrays standing in for API data
-anywhere in the dashboard. The one exception where a package is reused directly rather than
-through the API is the template editor's live preview, which imports `renderTemplate` from
-`@andersseen/email-core` to reflect _unsaved_ edits client-side (the server's preview endpoint can
-only render what's already stored).
+The dashboard never talks to D1 or constructs SQL, and the browser never holds an API key.
+
+```text
+browser (Angular) --same origin /bff--> dashboard Worker --operator key--> API
+```
+
+- `apps/dashboard/worker` authenticates every request (assets included) with a Cloudflare Access JWT
+  and an owner allow-list, then serves assets or one of the operations listed in `worker/routes.ts`.
+  Responses are re-validated with `@andersseen/contracts`, which drops unknown fields.
+- `apps/dashboard/src/app/core/dashboard-api.ts` is the browser's credential-free adapter. The SDK is
+  deliberately not used in the browser: it requires a key.
+- In development the same handler runs inside the Vite server in local mode.
+
+See [dashboard access](docs/dashboard-access.md). The one place a package is used directly by the UI
+is `@andersseen/email-core`'s template renderer, for the in-browser template preview.
 
 Responsibility split for the dashboard's UI ecosystem:
 
@@ -232,7 +239,7 @@ the exact commands):
   `pnpm api-key:create --remote`); the env dev key and the seeded `and_dev_` key are refused, and
   `/v1/dev/*` returns 404.
 - Callers are other projects' servers (e.g. a contact-form endpoint). The deployed dashboard is
-  not pointed at it yet — that needs a dashboard login so no key ships in a static bundle.
+  a server-side caller too, through its Worker, once the owner configures it.
 - Everything else — contracts, the queue-processing logic, the provider abstraction, the schema —
   was already production-shaped; deployment was a configuration change, not a rewrite.
 

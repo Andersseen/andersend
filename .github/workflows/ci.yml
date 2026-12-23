@@ -58,6 +58,16 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Scan the dashboard browser bundle for credentials
+        run: pnpm --filter @andersseen/dashboard check:bundle
+
+      - name: Check the dashboard Worker (dry run, nothing is deployed)
+        run: pnpm --filter @andersseen/dashboard check:worker
+
+      - name: Dashboard integration (Worker -> local API, simulated Access identity)
+        timeout-minutes: 5
+        run: pnpm --filter @andersseen/dashboard test:integration
+
   sdk-package:
     name: SDK package (Node ${{ matrix.node }})
     runs-on: ubuntu-latest

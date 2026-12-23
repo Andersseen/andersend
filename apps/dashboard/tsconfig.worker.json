@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/worker",
+    "target": "es2022",
+    "lib": ["ES2023", "dom", "dom.iterable"],
+    "types": ["node", "@cloudflare/workers-types"]
+  },
+  "include": ["worker/**/*.ts", "shared/**/*.ts", "dev/**/*.ts", "integration/**/*.ts"]
+}

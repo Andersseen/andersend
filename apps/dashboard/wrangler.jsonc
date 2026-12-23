@@ -1,12 +1,30 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "andersend-dashboard",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-07-29",
+  // Only an owner-configured custom domain protected by Cloudflare Access may reach this Worker.
+  // The Worker also verifies the Access token itself and refuses any other host.
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "directory": "./dist/client",
+    "binding": "ASSETS",
+    // The Worker runs before every asset, so nothing is served without authentication.
+    "run_worker_first": true,
     // The dashboard uses Analog's file-based Angular router (deep links like
     // /emails/123), so any path that isn't a built asset must still fall
     // back to index.html for the client-side router to take over.
-    "not_found_handling": "single-page-application"
-  }
+    "not_found_handling": "single-page-application",
+  },
+  // Secrets (ACCESS_TEAM_DOMAIN, ACCESS_AUD, ACCESS_OWNER_EMAILS, DASHBOARD_ORIGIN,
+  // ANDERSEND_API_KEY) are set with `wrangler secret put`. See docs/dashboard-access.md.
+  "vars": {
+    "ANDERSEND_API_URL": "https://api.mail.andersseen.dev",
+  },
+  // Invocation logs would record request headers; the Worker writes its own minimal entries.
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false },
+  },
 }

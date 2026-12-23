@@ -29,6 +29,7 @@ import {
   VoltTextarea,
 } from "@voltui/components";
 import { ApiClientService } from "../../core/api-client.service";
+import { DashboardApiError } from "../../core/dashboard-api";
 import { ToastService } from "../../core/toast.service";
 
 function parseRecipients(value: string): string[] {
@@ -327,8 +328,13 @@ export default class SendEmailPage {
 
       this.toast.success(`Email queued (${response.status}).`, "Sent");
       await this.router.navigate(["/emails", response.id]);
-    } catch {
-      this.toast.error("Failed to send the email. Check the form and try again.");
+    } catch (error) {
+      // Backend messages are fixed or sanitized, and say when a send may still have happened.
+      this.toast.error(
+        error instanceof DashboardApiError
+          ? error.message
+          : "Failed to send the email. Check the form and try again.",
+      );
     } finally {
       this.sending.set(false);
     }
