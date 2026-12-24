@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import type { Template } from "@andersseen/contracts";
+import { extractVariableNames } from "@andersseen/email-core";
 import {
   VoltBadge,
   VoltCard,
@@ -103,7 +104,7 @@ export default class TemplatesPage {
   }
 
   protected variableSummary(template: Template): string {
-    const names = Object.keys(template.variables);
+    const names = extractVariableNames(`${template.subject}${template.html}${template.text}`);
     return names.length ? `Variables: ${names.join(", ")}` : "No variables";
   }
 }

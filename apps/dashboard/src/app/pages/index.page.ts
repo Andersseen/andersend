@@ -74,8 +74,9 @@ import { AppStatusBadge } from "../shared/status-badge";
           />
           <app-stat-tile
             moveEnter="fade-up"
-            label="Delivery rate"
-            [value]="data.deliveryRate + '%'"
+            label="Accepted by the provider"
+            [value]="data.acceptedRate == null ? '—' : data.acceptedRate + '%'"
+            hint="Of emails with a known result"
           />
           <app-stat-tile
             moveEnter="fade-up"
@@ -89,11 +90,13 @@ import { AppStatusBadge } from "../shared/status-badge";
           />
         </div>
 
-        <div class="grid gap-4 lg:grid-cols-3">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <volt-card class="lg:col-span-2">
             <volt-card-header>
               <volt-card-title>Last 7 days</volt-card-title>
-              <volt-card-description>Delivered vs. failed sends per day.</volt-card-description>
+              <volt-card-description
+                >Emails accepted by the provider and failed, per day.</volt-card-description
+              >
             </volt-card-header>
             <volt-card-content>
               <app-activity-chart [data]="data.recentActivity" />

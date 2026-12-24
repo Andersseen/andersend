@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from "@angular/core";
-import { DomSanitizer, type SafeHtml } from "@angular/platform-browser";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import type { EmailContentResponse, EmailEvent, EmailResponse } from "@andersseen/contracts";
 import {
@@ -25,7 +24,7 @@ import { DashboardApiError } from "../../core/dashboard-api";
 import { AppErrorState } from "../../shared/error-state";
 import { formatDateTime } from "../../shared/format";
 import { emailSubjectLabel } from "../../shared/email-labels";
-import { buildPreviewDocument } from "../../shared/safe-preview";
+import { AppEmailPreview } from "../../shared/email-preview";
 import { AppStatusBadge } from "../../shared/status-badge";
 
 @Component({
@@ -44,6 +43,7 @@ import { AppStatusBadge } from "../../shared/status-badge";
     VoltTabsList,
     VoltTabsTrigger,
     VoltTabsContent,
+    AppEmailPreview,
     AppErrorState,
     AppStatusBadge,
     LmnArrowLeftIcon,
@@ -69,11 +69,11 @@ import { AppStatusBadge } from "../../shared/status-badge";
         <volt-skeleton height="16rem" />
       } @else if (email(); as email) {
         <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 class="text-2xl font-semibold tracking-tight">
+          <div class="min-w-0">
+            <h1 class="text-2xl font-semibold tracking-tight wrap-anywhere">
               {{ subjectLabel(email) }}
             </h1>
-            <p class="text-sm text-muted-foreground">{{ email.id }}</p>
+            <p class="text-sm text-muted-foreground wrap-anywhere">{{ email.id }}</p>
           </div>
           <div class="flex items-center gap-2">
             @if (email.sensitive) {
@@ -99,10 +99,7 @@ import { AppStatusBadge } from "../../shared/status-badge";
         }
 
         @if (email.status === "delivery_unknown") {
-          <div
-            class="rounded-lg border border-warning/30 bg-warning/5 p-4 text-sm text-warning"
-            role="status"
-          >
+          <div class="rounded-lg border border-warning/30 bg-warning/5 p-4 text-sm" role="status">
             <p class="font-medium">Delivery outcome unknown</p>
             <p>
               The provider call started but its result could not be confirmed. The message may or
@@ -112,7 +109,7 @@ import { AppStatusBadge } from "../../shared/status-badge";
           </div>
         }
 
-        <div class="grid gap-4 lg:grid-cols-3">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <volt-card class="lg:col-span-2">
             <volt-card-header>
               <volt-card-title>Content</volt-card-title>
@@ -168,18 +165,11 @@ import { AppStatusBadge } from "../../shared/status-badge";
                       <volt-tabs-trigger value="text">Plain text</volt-tabs-trigger>
                     </volt-tabs-list>
                     <volt-tabs-content value="html">
-                      <!-- Untrusted HTML: sandboxed (no scripts/navigation) + CSP that blocks every request. -->
-                      <iframe
-                        sandbox=""
-                        referrerpolicy="no-referrer"
-                        title="Email HTML preview"
-                        class="h-96 w-full rounded-lg border border-border bg-white"
-                        [srcdoc]="previewDocument()"
-                      ></iframe>
+                      <app-email-preview [html]="content()?.html ?? ''" />
                     </volt-tabs-content>
                     <volt-tabs-content value="text">
                       <pre
-                        class="whitespace-pre-wrap rounded-lg border border-border bg-background p-4 text-sm"
+                        class="whitespace-pre-wrap wrap-anywhere rounded-lg border border-border bg-background p-4 text-sm"
                         >{{ content()?.text }}</pre
                       >
                     </volt-tabs-content>
@@ -195,37 +185,37 @@ import { AppStatusBadge } from "../../shared/status-badge";
             </volt-card-header>
             <volt-card-content class="flex flex-col gap-3 text-sm">
               <div class="flex justify-between gap-2">
-                <span class="text-muted-foreground">From</span>
-                <span class="truncate text-right">{{ email.from }}</span>
+                <span class="shrink-0 text-muted-foreground">From</span>
+                <span class="min-w-0 truncate text-right">{{ email.from }}</span>
               </div>
               <div class="flex justify-between gap-2">
-                <span class="text-muted-foreground">To</span>
-                <span class="truncate text-right">{{ email.to.join(", ") }}</span>
+                <span class="shrink-0 text-muted-foreground">To</span>
+                <span class="min-w-0 truncate text-right">{{ email.to.join(", ") }}</span>
               </div>
               @if (email.cc.length) {
                 <div class="flex justify-between gap-2">
-                  <span class="text-muted-foreground">Cc</span>
-                  <span class="truncate text-right">{{ email.cc.join(", ") }}</span>
+                  <span class="shrink-0 text-muted-foreground">Cc</span>
+                  <span class="min-w-0 truncate text-right">{{ email.cc.join(", ") }}</span>
                 </div>
               }
               <div class="flex justify-between gap-2">
-                <span class="text-muted-foreground">Template</span>
+                <span class="shrink-0 text-muted-foreground">Template</span>
                 <span>{{ email.templateSlug ?? "—" }}</span>
               </div>
               <div class="flex justify-between gap-2">
-                <span class="text-muted-foreground">Provider ID</span>
-                <span class="truncate text-right font-mono text-xs">{{
+                <span class="shrink-0 text-muted-foreground">Provider ID</span>
+                <span class="min-w-0 truncate text-right font-mono text-xs">{{
                   email.providerMessageId ?? "—"
                 }}</span>
               </div>
               <div class="flex justify-between gap-2">
-                <span class="text-muted-foreground">Idempotency key</span>
-                <span class="truncate text-right font-mono text-xs">{{
+                <span class="shrink-0 text-muted-foreground">Idempotency key</span>
+                <span class="min-w-0 truncate text-right font-mono text-xs">{{
                   content()?.idempotencyKey ?? "—"
                 }}</span>
               </div>
               <div class="flex justify-between gap-2">
-                <span class="text-muted-foreground">Created</span>
+                <span class="shrink-0 text-muted-foreground">Created</span>
                 <span>{{ formatDateTime(email.createdAt) }}</span>
               </div>
             </volt-card-content>
@@ -289,10 +279,8 @@ export default class EmailDetailsPage {
   protected readonly contentView = signal<
     "stored" | "sensitive" | "purged" | "restricted" | "error"
   >("restricted");
-  protected readonly previewDocument = signal<SafeHtml>("");
   protected readonly formatDateTime = formatDateTime;
   protected readonly subjectLabel = emailSubjectLabel;
-  private readonly sanitizer = inject(DomSanitizer);
 
   private pollTimeoutId: ReturnType<typeof setTimeout> | undefined;
 
@@ -338,13 +326,6 @@ export default class EmailDetailsPage {
       const content = await this.api.client.emails.getContent(email.id);
       this.content.set(content);
       this.contentView.set(content.contentState);
-      if (content.contentState === "stored") {
-        // The iframe is sandboxed and its document carries a CSP (see safe-preview.ts), so trusting
-        // this string as HTML for `srcdoc` cannot run script or reach the network.
-        this.previewDocument.set(
-          this.sanitizer.bypassSecurityTrustHtml(buildPreviewDocument(content.html ?? "")),
-        );
-      }
     } catch (error) {
       this.contentView.set(
         error instanceof DashboardApiError && error.status === 403 ? "restricted" : "error",

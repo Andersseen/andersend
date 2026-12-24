@@ -29,6 +29,7 @@
     "sdk:check": "pnpm --filter @andersseen/andersend check:dist"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.10.0",
     "@playwright/test": "^1.62.0",
     "prettier": "^3.7.4",
     "turbo": "^2.10.7",

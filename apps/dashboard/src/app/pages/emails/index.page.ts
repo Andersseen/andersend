@@ -101,7 +101,8 @@ const PAGE_SIZE = 20;
           >
         </app-empty-state>
       } @else {
-        <div class="overflow-x-auto rounded-xl border border-border">
+        <!-- "relative" keeps the visually hidden header inside the scroll area instead of widening the page. -->
+        <div class="relative overflow-x-auto rounded-xl border border-border">
           <volt-table>
             <volt-table-header>
               <volt-table-row>

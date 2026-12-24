@@ -67,7 +67,7 @@ import { AppThemeSwitcher } from "./theme-switcher";
           </div>
         </aside>
 
-        <div class="flex min-h-screen flex-1 flex-col">
+        <div class="flex min-h-screen min-w-0 flex-1 flex-col">
           <header
             class="sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur sm:px-6"
           >
