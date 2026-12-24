@@ -193,3 +193,28 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Hero entrance. It runs with the first paint, so the prerendered page never shows, hides and shows. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rise-in {
+    animation: rise-in 500ms ease-out backwards;
+  }
+  .rise-in-group > .rise-in:nth-child(2) {
+    animation-delay: 60ms;
+  }
+  .rise-in-group > .rise-in:nth-child(3) {
+    animation-delay: 120ms;
+  }
+  .rise-in-group > .rise-in:nth-child(4) {
+    animation-delay: 180ms;
+  }
+  .rise-in-group > .rise-in:nth-child(5) {
+    animation-delay: 240ms;
+  }
+}

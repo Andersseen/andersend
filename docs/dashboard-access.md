@@ -2,7 +2,7 @@
 
 The dashboard is an owner-only console. In production, Cloudflare Access signs the owner in and the
 dashboard Worker verifies the result itself before serving anything. Design and threat model:
-[`openspec/changes/secure-dashboard-access`](../openspec/changes/secure-dashboard-access/design.md).
+[`secure-dashboard-access`](../openspec/changes/archive/2026-12-24-secure-dashboard-access/design.md).
 
 ```text
 Browser -> Cloudflare Access -> Dashboard Worker (/bff/*) -> Andersend API -> D1 / Queues
@@ -10,17 +10,8 @@ Browser -> Cloudflare Access -> Dashboard Worker (/bff/*) -> Andersend API -> D1
 
 The browser holds no API key. Andersend's own email delivery plays no part in signing in.
 
-## Status
-
-| Item                             | State                                                    |
-| -------------------------------- | -------------------------------------------------------- |
-| Authentication implementation    | done in code                                             |
-| Local verification               | unit, integration and browser tests; simulated identity  |
-| Cloudflare Access configuration  | **not done** (owner)                                     |
-| Dashboard -> production API      | **not done** (needs a verified API deployment and a key) |
-| Authenticated production session | **never verified**                                       |
-
-A green "Deploy dashboard" CI job means the Worker was uploaded. It does not mean anyone can sign in.
+Whether it is activated is in [STATE.md](../STATE.md). A green "Deploy dashboard" CI job means the
+Worker was uploaded. It does not mean anyone can sign in.
 
 ## Local development
 
@@ -46,8 +37,7 @@ and it answers 503 to everything until configured. The order below matters for a
 intermediate state exposes data.
 
 1. **Deploy the API first** (migrations 0007-0009 and the current Worker): the
-   [production runbook](production-runbook.md). The dashboard rejects responses from an older one. Which commit is live, and whether these
-   migrations are applied, has not been verified.
+   [production runbook](production-runbook.md). The dashboard rejects responses from an older one. Check with `pnpm api:status`.
 2. **Create the operator key**, on the project whose mail the dashboard should manage. It is printed
    once. If that project is not the default, add `--project-slug <slug>`.
 

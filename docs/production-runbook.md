@@ -32,22 +32,22 @@ proves configuration readiness, not delivery; perform the inbox-confirmed smoke 
 | **[historical]** | Reported in STATE.md / past PRs; not re-verified.                             |
 | **[owner]**      | Needs the owner's authenticated action in Cloudflare.                         |
 
-## Current status (2026-12-18)
+## Current status
 
-- Worker, D1 id, queue, custom domain, `send_email` binding `EMAIL`, sender vars: **[repo]**
-  (`apps/api/wrangler.jsonc`, `env.production`; `wrangler deploy --env production --dry-run` passes).
-- `https://api.mail.andersseen.dev/health` returns `ok`, `provider: cloudflare`, `database:
-connected`: **[observed]**. It has no `readiness` block, so the deployed Worker predates this
-  change and has not been redeployed.
-- Public DNS shows `cf-bounce.andersseen.dev` with an SPF TXT (`include:_spf.mx.cloudflare.net`)
-  and Cloudflare MX records, and `_dmarc.andersseen.dev` = `v=DMARC1; p=none;`: **[observed]**.
-  This is consistent with onboarding having started; it does **not** prove the domain is
-  _active_ for sending nor that DKIM is published (the DKIM selector is not discoverable from
-  outside).
-- D1 migrations 0001–0006, queue `andersend-emails`, key `falcotech`: **[historical]**.
-- Email Sending enabled, domain verified, a real send, inbox receipt: **not verified**.
-  No Cloudflare credentials were available to the engineering session
-  (`wrangler whoami`: not authenticated), so no authenticated check was made.
+What is deployed and verified is in [STATE.md](../STATE.md). To see which commit is live and which
+migrations are applied (read only, needs your Cloudflare session):
+
+```bash
+pnpm api:status
+```
+
+The commit is the tag that `pnpm deploy:api` writes on each version; an older deployment shows
+"unknown". It is not in `/health` because the repository is public: the live commit would tell anyone
+which known defects are still unfixed in production.
+
+Public DNS on 2026-12-18 showed `cf-bounce.andersseen.dev` with Cloudflare's SPF and MX records and
+`_dmarc.andersseen.dev` = `v=DMARC1; p=none;`: **[observed]**. That suggests onboarding had started; it
+does not prove that the domain can send, nor that DKIM is published.
 
 ## Cloudflare requirements (from official docs, verify before acting)
 

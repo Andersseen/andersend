@@ -71,14 +71,6 @@ const LINES: readonly TraceLine[] = [
 
 const STEP_MS = 650;
 
-/** True in a browser that has not asked for reduced motion (false while prerendering). */
-function willAnimate(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
 const HOLD_MS = 2600;
 
 /**
@@ -185,8 +177,8 @@ export class AppSendTrace {
   protected readonly stages = STAGES;
   protected readonly lines = LINES;
 
-  /** Number of trace lines revealed. Starts complete so the static (prerendered) page is whole. */
-  protected readonly shown = signal(willAnimate() ? 0 : LINES.length);
+  /** Number of trace lines revealed. Starts complete, like the page's HTML, and then replays. */
+  protected readonly shown = signal(LINES.length);
   protected readonly canAnimate = signal(false);
   protected readonly userPaused = signal(false);
   private readonly visible = signal(true);
@@ -214,20 +206,20 @@ export class AppSendTrace {
           this.stop();
           this.shown.set(LINES.length);
         } else {
-          this.schedule(0);
+          this.schedule();
         }
       };
       reduced.addEventListener("change", sync);
 
       const observer = new IntersectionObserver(([entry]) => {
         this.visible.set(entry?.isIntersecting ?? true);
-        this.schedule(0);
+        this.schedule();
       });
       observer.observe(this.host.nativeElement);
 
       const onVisibility = () => {
         this.visible.set(document.visibilityState === "visible");
-        this.schedule(0);
+        this.schedule();
       };
       document.addEventListener("visibilitychange", onVisibility);
 
@@ -246,13 +238,14 @@ export class AppSendTrace {
     this.userPaused.update((paused) => !paused);
     // A paused trace is shown whole, like the reduced-motion presentation.
     if (this.userPaused()) this.shown.set(LINES.length);
-    this.schedule(0);
+    this.schedule();
   }
 
-  private schedule(delay: number): void {
+  private schedule(): void {
     this.stop();
     if (!this.playing()) return;
-    this.timer = setTimeout(() => this.tick(), delay || STEP_MS);
+    const complete = this.shown() >= LINES.length;
+    this.timer = setTimeout(() => this.tick(), complete ? HOLD_MS : STEP_MS);
   }
 
   private tick(): void {

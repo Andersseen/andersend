@@ -16,7 +16,7 @@ until Cloudflare Access and its secrets are configured, see
 
 ```bash
 pnpm deploy:dashboard   # builds dist/client, then `wrangler deploy` from apps/dashboard
-pnpm deploy:web         # builds dist/client, then `wrangler pages deploy` from apps/web
+pnpm deploy:web         # builds dist/analog/public, then `wrangler pages deploy` from apps/web
 ```
 
 The Pages project only needs creating once, before the first deploy (already done for this repo):
@@ -60,7 +60,8 @@ Then, from the repo root:
 
 ```bash
 pnpm db:migrate:remote                                   # apply D1 migrations to production
-pnpm deploy:api                                          # wrangler deploy --env production
+pnpm deploy:api                                          # wrangler deploy --env production, tagged with the commit
+pnpm api:status                                          # live commit and pending migrations (read only)
 pnpm api-key:create --name falcotech --remote            # prints the key once
 curl https://api.mail.andersseen.dev/health              # provider "cloudflare", readiness.configuration "valid"
 ```

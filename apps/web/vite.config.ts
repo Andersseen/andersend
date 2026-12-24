@@ -12,5 +12,12 @@ export default defineConfig(() => ({
   server: {
     port: 4200,
   },
-  plugins: [analog({ ssr: false }), tailwindcss()],
+  // Analog builds the server bundle as if it were the browser's, so Angular would run browser-only
+  // work such as `afterNextRender` while writing the HTML.
+  environments: { ssr: { define: { ngServerMode: "true" } } },
+  plugins: [
+    // Static site: the page is rendered at build time, and no server is deployed.
+    analog({ ssr: true, static: true, prerender: { routes: ["/"] } }),
+    tailwindcss(),
+  ],
 }));

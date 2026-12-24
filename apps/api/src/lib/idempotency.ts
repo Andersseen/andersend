@@ -3,7 +3,7 @@ import { AppError } from "./errors";
 import { isProductionEnvironment } from "./config";
 
 /**
- * Request equivalence for `Idempotency-Key` (documented in openspec/changes/queue-reliability):
+ * Request equivalence for `Idempotency-Key` (documented in openspec/changes/archive/2026-12-24-queue-reliability):
  * two requests are the same logical send when, after validation, they agree on
  *   - the EFFECTIVE sender (an omitted `from` equals an explicit default sender),
  *   - the to/cc/bcc recipient SETS (order-insensitive; omitted cc/bcc equal `[]`),

@@ -5,16 +5,7 @@ repository or a dated observation; everything owner-gated stays unchecked. Detai
 in [`production-runbook.md`](production-runbook.md), [`sdk-release.md`](sdk-release.md) and
 [`consumer-onboarding.md`](consumer-onboarding.md).
 
-## Milestones (separate things)
-
-| Milestone                 | State                                  | Evidence                                                            |
-| ------------------------- | -------------------------------------- | ------------------------------------------------------------------- |
-| Engineering complete      | **yes** (merged, PR #12)               | tests, packed-SDK integration run, docs                             |
-| SDK published             | **no**                                 | `npm view @andersseen/andersend` → 404 (2026-12-22)                 |
-| API deployed (new code)   | **unverified**                         | live `/health` has a `readiness` block (2026-12-22); commit unknown |
-| Inbox delivery verified   | **no**                                 | no authorised smoke send has been made                              |
-| First consumer integrated | **prepared, not in the consumer repo** | patch in `docs/portfolio-migration/`                                |
-| First consumer deployed   | **no**                                 |                                                                     |
+The overall state of each piece is in [STATE.md](../STATE.md); this list tracks the steps.
 
 ## Checklist
 

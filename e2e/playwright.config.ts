@@ -41,6 +41,14 @@ export default defineConfig({
       timeout: 60_000,
       reuseExistingServer: !process.env.CI,
     },
+    {
+      // Also needs `pnpm build`: it serves the built landing page.
+      command: "pnpm --filter @andersseen/web exec wrangler pages dev --ip 127.0.0.1 --port 4310",
+      cwd: "..",
+      port: 4310,
+      timeout: 120_000,
+      reuseExistingServer: !process.env.CI,
+    },
     // Both need `pnpm build` first: they serve the built assets.
     worker(8788, {
       DASHBOARD_AUTH_MODE: "local",
