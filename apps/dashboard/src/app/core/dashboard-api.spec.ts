@@ -1,5 +1,7 @@
+import { TestBed } from "@angular/core/testing";
 import { describe, expect, it, vi } from "vitest";
 import { DashboardApiError, createDashboardApi } from "./dashboard-api";
+import { projectFromPath } from "./project";
 import { SessionService } from "./session.service";
 
 const failure = (status: number, code: string) =>
@@ -15,6 +17,29 @@ describe("createDashboardApi", () => {
     expect(init.headers).not.toHaveProperty("Authorization");
     expect(init.headers["X-Requested-With"]).toBe("XMLHttpRequest");
     expect(init.cache).toBe("no-store");
+  });
+
+  it("names the project in its operations, not in the session or the health check", async () => {
+    const fetch = vi.fn().mockImplementation(async () => Response.json({}));
+    const api = createDashboardApi({ fetch, project: "portfolio" });
+    for (const call of [api.stats.get, api.session.get, api.health.get]) {
+      await call().catch(() => undefined);
+    }
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      "/bff/p/portfolio/v1/stats",
+      "/bff/session",
+      "/bff/health",
+    ]);
+  });
+
+  it.each([
+    ["/", null],
+    ["/emails/p", null],
+    ["/p/portfolio", "portfolio"],
+    ["/p/forge-cms/emails/1", "forge-cms"],
+    ["/p/Not%20A%20Name/emails", null],
+  ])("reads the project in %s", (path, project) => {
+    expect(projectFromPath(path)).toBe(project);
   });
 
   it.each([
@@ -42,7 +67,7 @@ describe("createDashboardApi", () => {
     [403, "forbidden"],
     [503, "unavailable"],
   ])("turns a %i session answer into the %s state", async (status, kind) => {
-    const sessions = new SessionService();
+    const sessions = TestBed.inject(SessionService);
     const fetch = vi.fn().mockResolvedValue(failure(status, "x"));
     await sessions.load(createDashboardApi({ fetch }));
     expect(sessions.state().kind).toBe(kind);

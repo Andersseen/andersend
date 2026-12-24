@@ -55,6 +55,12 @@ export default defineConfig({
       ANDERSEND_API_URL: "http://localhost:8787",
       ANDERSEND_API_KEY: "and_dev_local",
     }),
+    // Two projects; the local API refuses the second one's key.
+    worker(8790, {
+      DASHBOARD_AUTH_MODE: "local",
+      ANDERSEND_API_URL: "http://localhost:8787",
+      ANDERSEND_API_KEYS: "personal=and_dev_local,other=and_dev_unknown",
+    }),
     worker(8789, { DASHBOARD_AUTH_MODE: "access" }),
   ],
   projects: [

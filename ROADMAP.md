@@ -33,11 +33,6 @@ built. What is missing is the owner's activation, in the order [`STATE.md`](STAT
 first consumer: FalcoTech's or the portfolio's contact form, keeping Resend as a fallback until
 Andersend has proven itself, and an `apps/api` deploy job in CI.
 
-## Phase 2a — Several projects in one dashboard
-
-The dashboard's key sees one project, while the guide recommends one project per application. Needs a
-design decision first; it must not widen what a sending key can do.
-
 ## Phase 2b — API key lifecycle
 
 create/rotate/revoke endpoints and dashboard UI, on top of the authenticated boundary.

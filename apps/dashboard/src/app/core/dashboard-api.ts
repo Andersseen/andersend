@@ -39,6 +39,8 @@ interface Schema<T> {
 
 export interface DashboardApiOptions {
   fetch?: typeof fetch;
+  /** Sent with every project operation; `null` for a dashboard with one unnamed project. */
+  project?: string | null;
   /** Called when the identity is no longer accepted, so the app can take the content down. */
   onAuthFailure?: (status: 401 | 403) => void;
 }
@@ -49,6 +51,7 @@ const sessionSchema: Schema<DashboardSession> = {
     return value &&
       (value.mode === "access" || value.mode === "local") &&
       typeof value.apiConfigured === "boolean" &&
+      Array.isArray(value.projects) &&
       Array.isArray(value.missingConfig)
       ? { success: true, data: value as DashboardSession }
       : { success: false };
@@ -73,9 +76,10 @@ export function createDashboardApi(options: DashboardApiOptions = {}) {
     };
     if (init.body !== undefined) headers["Content-Type"] = "application/json";
 
+    const scope = options.project && path.startsWith("/v1/") ? `/p/${options.project}` : "";
     let response: Response;
     try {
-      response = await fetchImpl(`/bff${path}`, {
+      response = await fetchImpl(`/bff${scope}${path}`, {
         method: init.method ?? "GET",
         headers,
         body: init.body === undefined ? undefined : JSON.stringify(init.body),

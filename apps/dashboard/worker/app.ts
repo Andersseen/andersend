@@ -1,4 +1,4 @@
-import { DASHBOARD_HEADER, type DashboardSession } from "../shared/session";
+import { DASHBOARD_HEADER, PROJECT_PATH, type DashboardSession } from "../shared/session";
 import { remoteKeys, verifyAccess, type KeyResolver } from "./access";
 import { isLoopbackUrl, readApiConfig, readAuthConfig, type DashboardEnv } from "./config";
 import { errorJson, errorPage, json, secured } from "./responses";
@@ -118,7 +118,10 @@ export function createDashboardWorker(deps: DashboardDeps = {}) {
       return refuse(403, "forbidden_origin", "Cross-site requests are not allowed.");
     }
 
-    const path = url.pathname.slice(BFF_PREFIX.length);
+    const fullPath = url.pathname.slice(BFF_PREFIX.length);
+    // `/p/<project>/v1/…` names the project; its key is looked up here and never leaves the Worker.
+    const [, project, projectPath] = PROJECT_PATH.exec(fullPath) ?? [];
+    const path = project && projectPath?.startsWith("/v1/") ? projectPath : fullPath;
     const api = readApiConfig(env);
 
     if (path === "/session") {
@@ -128,6 +131,7 @@ export function createDashboardWorker(deps: DashboardDeps = {}) {
         mode: auth.mode,
         email,
         apiConfigured: api.missing.length === 0,
+        projects: [...api.projects.keys()],
         missingConfig: api.missing,
       };
       return done(json(session));
@@ -163,8 +167,13 @@ export function createDashboardWorker(deps: DashboardDeps = {}) {
       if (!allowed) return refuse(400, "validation_error", "Unsupported query parameters.");
     }
 
-    if (!api.url || !api.key) {
+    if (!api.url || api.missing.length > 0) {
       return refuse(503, "not_configured", `Missing or invalid: ${api.missing.join(", ")}.`);
+    }
+    // No fallback to another project: the owner would read, or send from, the wrong one.
+    const key = project ? api.projects.get(project) : api.key;
+    if (!key && route.authenticated !== false) {
+      return refuse(404, "unknown_project", "This dashboard does not manage that project.");
     }
 
     let body: string | undefined;
@@ -181,7 +190,7 @@ export function createDashboardWorker(deps: DashboardDeps = {}) {
       route,
       {
         url: api.url,
-        key: api.key,
+        key: key ?? "",
         id: route.pattern.exec(path)?.[1] ?? "",
         search: params.length > 0 ? `?${url.searchParams}` : "",
       },

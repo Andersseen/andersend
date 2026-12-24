@@ -73,6 +73,9 @@ intermediate state exposes data.
    cd apps/dashboard && npx wrangler secret put ANDERSEND_API_KEY
    ```
 
+   To manage more than one project, set `ANDERSEND_API_KEYS` instead of the last one: see
+   [Several projects](#several-projects).
+
    `DASHBOARD_ORIGIN` is the exact origin, for example `https://mail.andersseen.dev`.
    `ANDERSEND_API_URL` is already in `wrangler.jsonc`.
 
@@ -91,6 +94,31 @@ intermediate state exposes data.
 
 No CORS change is needed on the API: the Worker calls it server to server.
 
+## Several projects
+
+An API key belongs to one project, so the dashboard holds one operator key per project and never one
+key that opens them all. To add a project:
+
+1. Create its operator key with the command of step 2 above and `--project-slug <slug>`.
+2. Set the whole list, `name=key` pairs separated by commas. It replaces `ANDERSEND_API_KEY`.
+
+   ```bash
+   cd apps/dashboard && npx wrangler secret put ANDERSEND_API_KEYS
+   ```
+
+   ```text
+   portfolio=and_…,forge-cms=and_…
+   ```
+
+Cloudflare never shows a secret again, so keep the list in your password manager: adding a project
+means entering all of it. Names use lowercase letters, digits and hyphens. They appear in the address
+(`/p/portfolio/emails`) and in the selector; use the project's slug, because nothing checks that the
+name matches the key's project. A repeated name or key, or one malformed entry, invalidates the whole
+setting, so no project disappears unnoticed.
+
+An address without a project asks which one, and an unknown project is refused. Neither falls back to
+another project. Deleting the secret returns to `ANDERSEND_API_KEY`, if it is still set.
+
 ## Troubleshooting
 
 | You see                               | Cause                                        |
@@ -99,7 +127,8 @@ No CORS change is needed on the API: the Worker calls it server to server.
 | 401 after signing in                  | wrong `ACCESS_AUD` or team domain            |
 | 403 "not allowed"                     | the address is not in `ACCESS_OWNER_EMAILS`  |
 | 403 "not the approved address"        | the host differs from `DASHBOARD_ORIGIN`     |
-| "API connection not configured"       | `ANDERSEND_API_KEY` or `ANDERSEND_API_URL`   |
+| "API connection not configured"       | the setting it names is missing or malformed |
+| "Unknown project"                     | the name is not in `ANDERSEND_API_KEYS`      |
 | "rejected the dashboard's credential" | the key is wrong or revoked                  |
 | "unexpected response ... compatible"  | the deployed API is older than the dashboard |
 
@@ -108,13 +137,14 @@ request headers are not recorded.
 
 ## Rotation and rollback
 
-- Rotate the operator key: create a new one, `secret put ANDERSEND_API_KEY`, revoke the old one.
-- Lock the dashboard out at once: revoke the operator key, or delete the Access allow policy.
+- Rotate an operator key: create a new one, `secret put ANDERSEND_API_KEY` (or the whole
+  `ANDERSEND_API_KEYS` list), revoke the old one.
+- Lock the dashboard out at once: revoke its operator keys, or delete the Access allow policy.
 - Roll back code: `wrangler rollback` in `apps/dashboard`. Versions from before this change are a
   static bundle with no production key; they cannot reach the production API.
 
 ## Limitations
 
-One administrative project; key inventory is read-only; no template creation or deletion; the
+One project on screen at a time, with no combined view; key inventory is read-only; no template creation or deletion; the
 sending limits of the operator key apply to mail sent from the dashboard. Whoever controls the
 owner's identity provider account controls the dashboard.

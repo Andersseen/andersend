@@ -68,14 +68,18 @@ async function main() {
     const sql = [
       `INSERT INTO projects (id, name, slug, created_at, updated_at) VALUES ('proj_dash','Dash','dash',${q(now)},${q(now)});`,
     ];
-    for (const [name, scopes, perHour] of [
-      ["operator", OPERATOR_SCOPES, 3],
-      ["sender", ["emails:send", "emails:status"] as ApiScope[], null],
+    sql.push(
+      `INSERT INTO projects (id, name, slug, created_at, updated_at) VALUES ('proj_other','Other','other',${q(now)},${q(now)});`,
+    );
+    for (const [name, scopes, perHour, project] of [
+      ["operator", OPERATOR_SCOPES, 3, "proj_dash"],
+      ["sender", ["emails:send", "emails:status"] as ApiScope[], null, "proj_dash"],
+      ["other", OPERATOR_SCOPES, null, "proj_other"],
     ] as const) {
       const { key, prefix } = generateApiKey();
       keys[name] = key;
       sql.push(
-        `INSERT INTO api_keys (id, project_id, name, prefix, key_hash, scopes, limit_emails_per_hour, created_at) VALUES (${q(`key_${name}`)}, 'proj_dash', ${q(name)}, ${q(prefix)}, ${q(await hashApiKey(key))}, ${q(serializeScopes(scopes))}, ${perHour ?? "NULL"}, ${q(now)});`,
+        `INSERT INTO api_keys (id, project_id, name, prefix, key_hash, scopes, limit_emails_per_hour, created_at) VALUES (${q(`key_${name}`)}, ${q(project)}, ${q(name)}, ${q(prefix)}, ${q(await hashApiKey(key))}, ${q(serializeScopes(scopes))}, ${perHour ?? "NULL"}, ${q(now)});`,
       );
     }
     writeFileSync(path.join(work, "seed.sql"), sql.join("\n"));
@@ -116,17 +120,18 @@ async function main() {
       },
       log: (entry) => log.push(JSON.stringify(entry)),
     });
-    const env = (key: string): DashboardEnv => ({
+    const env = (key: string, several?: string): DashboardEnv => ({
       ACCESS_TEAM_DOMAIN: TEAM,
       ACCESS_AUD: AUDIENCE,
       ACCESS_OWNER_EMAILS: OWNER,
       DASHBOARD_ORIGIN: ORIGIN,
       ANDERSEND_API_URL: apiUrl,
       ANDERSEND_API_KEY: key,
+      ANDERSEND_API_KEYS: several,
     });
     const call = async (
       route: string,
-      options: { body?: unknown; key?: string; anonymous?: boolean } = {},
+      options: { body?: unknown; key?: string; several?: string; anonymous?: boolean } = {},
     ) => {
       const headers = new Headers({ Origin: ORIGIN, "X-Andersend-Dashboard": "1" });
       if (!options.anonymous) headers.set("Cf-Access-Jwt-Assertion", token);
@@ -137,7 +142,7 @@ async function main() {
           headers,
           body: options.body ? JSON.stringify(options.body) : undefined,
         }),
-        env(options.key ?? keys["operator"]!),
+        env(options.key ?? keys["operator"]!, options.several),
       );
       const text = await response.text();
       return { status: response.status, text, body: JSON.parse(text), headers: response.headers };
@@ -189,6 +194,18 @@ async function main() {
       "inventory holds no key or hash",
       !inventory.text.includes(keys["operator"]!) && !/[a-f0-9]{64}/.test(inventory.text),
     );
+
+    const several = `dash=${keys["operator"]},other=${keys["other"]}`;
+    const inProject = (project: string, route: string) =>
+      call(`/p/${project}${route}`, { several });
+    const mine = await inProject("dash", `/v1/emails/${plain.body.id}`);
+    check("a named project shows its own email", mine.status === 200);
+    check(
+      "another project does not see it",
+      (await inProject("other", `/v1/emails/${plain.body.id}`)).status === 404 &&
+        (await inProject("other", "/v1/emails")).body.data.length === 0,
+    );
+    check("no project is chosen by default", (await call("/v1/stats", { several })).status === 404);
 
     const third = await call("/v1/emails", {
       body: { to: ["c@example.com"], subject: "3", text: "3" },

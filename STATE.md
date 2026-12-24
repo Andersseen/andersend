@@ -54,5 +54,6 @@ it.
 - Queued sensitive content is plaintext in D1 until delivery settles.
 - Sending limits use fixed windows (up to twice the limit across a boundary) and do not cover
   unauthenticated traffic.
-- API keys are managed with owner commands only; the dashboard shows one project.
+- API keys are managed with owner commands only, and a new project needs its key added to the
+  dashboard by hand.
 - The `main` ruleset requires only "Lint, typecheck, test, build", not the browser tests.

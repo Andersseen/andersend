@@ -1,5 +1,6 @@
 import { Injectable, inject } from "@angular/core";
 import { createDashboardApi, type DashboardApi } from "./dashboard-api";
+import { CURRENT_PROJECT } from "./project";
 import { SessionService } from "./session.service";
 
 /**
@@ -11,6 +12,7 @@ export class ApiClientService {
   private readonly session = inject(SessionService);
 
   readonly client: DashboardApi = createDashboardApi({
+    project: inject(CURRENT_PROJECT),
     onAuthFailure: (status) => this.session.expire(status),
   });
 }

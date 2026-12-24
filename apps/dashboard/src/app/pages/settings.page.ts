@@ -9,6 +9,7 @@ import {
   VoltSkeleton,
 } from "@voltui/components";
 import { ApiClientService } from "../core/api-client.service";
+import { CURRENT_PROJECT } from "../core/project";
 import { ThemeService, type ThemePreference } from "../core/theme.service";
 import { AppErrorState } from "../shared/error-state";
 
@@ -43,8 +44,10 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
         </volt-card-header>
         <volt-card-content class="flex flex-col gap-3 text-sm">
           <div class="flex items-center justify-between gap-3">
-            <span class="text-muted-foreground">Scope</span>
-            <span class="text-right">The single project of the dashboard's API key</span>
+            <span class="text-muted-foreground">{{ project ? "Name" : "Scope" }}</span>
+            <span class="text-right">{{
+              project ?? "The single project of the dashboard's API key"
+            }}</span>
           </div>
           <div class="flex items-center justify-between gap-3">
             <span class="text-muted-foreground">Dashboard address</span>
@@ -117,6 +120,7 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
 })
 export default class SettingsPage {
   private readonly api = inject(ApiClientService);
+  protected readonly project = inject(CURRENT_PROJECT);
   protected readonly theme = inject(ThemeService);
 
   protected readonly themeOptions = THEME_OPTIONS;

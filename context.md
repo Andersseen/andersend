@@ -200,8 +200,9 @@ these decisions fit together and `README.md` / `docs/development.md` for how to 
   created over an API that needs a key, and create/rotate/revoke endpoints + dashboard UI are the
   rest of ROADMAP Phase 2. Revocation is `pnpm api-key:revoke`.
 - **The dashboard reaches production only through its authenticated Worker**, with the operator key
-  as a Worker secret. Activating it is owner-gated (`docs/dashboard-access.md`). One administrative
-  project; no project selection.
+  as a Worker secret. Activating it is owner-gated (`docs/dashboard-access.md`). It holds
+  one operator key per project instead of one key for all of them: the API needs no cross-project
+  permission, and a leaked key opens one project. The cost is adding each new project by hand.
 
 ## Security & sensitive data (`security-sensitive-data`)
 
