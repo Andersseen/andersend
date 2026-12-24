@@ -17,7 +17,8 @@ test.beforeAll(async ({ request }) => {
     data: {
       to: [`${"long-recipient-".repeat(3)}@a-rather-long-domain-name.example.com`],
       subject: `Layout check with a subject that is much longer than the column ${"word ".repeat(12)}`,
-      html: `<p style="color:#0a0">${"unbroken".repeat(40)}</p>`,
+      // A readable color: Firefox lets axe into the preview, where it measures the email itself.
+      html: `<p style="color:#060">${"unbroken".repeat(40)}</p>`,
     },
   });
   expect(sent.status()).toBe(202);
