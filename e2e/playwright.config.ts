@@ -19,7 +19,8 @@ const worker = (port: number, vars: Record<string, string>) => ({
 export default defineConfig({
   fullyParallel: false,
   workers: 1,
-  retries: process.env.CI ? 1 : 0,
+  // A test that needs a second try has a cause to find.
+  retries: 0,
   reporter: "list",
   use: {
     baseURL: DASHBOARD_URL,
@@ -48,5 +49,9 @@ export default defineConfig({
     }),
     worker(8789, { DASHBOARD_AUTH_MODE: "access" }),
   ],
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+  ],
 });

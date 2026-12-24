@@ -54,7 +54,7 @@ pnpm lint                # ESLint across the monorepo
 pnpm typecheck           # tsc --noEmit across the monorepo
 pnpm test                # Vitest across every package/app (contracts, database, email-core,
                           # email-templates, sdk, api, dashboard)
-pnpm test:e2e            # Playwright tests (auto-starts servers; run `pnpm build` first)
+pnpm test:e2e            # Playwright in three browsers, with axe and overflow checks (auto-starts servers; run `pnpm build` first)
 pnpm --filter @andersseen/dashboard test:integration  # dashboard Worker -> real local API
 
 pnpm setup:local         # install + db:migrate:local + db:seed:local (first-time / reset setup)
