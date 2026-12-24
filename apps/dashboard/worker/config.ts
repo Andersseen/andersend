@@ -11,6 +11,8 @@ export interface DashboardEnv {
   DASHBOARD_ORIGIN?: string;
   ANDERSEND_API_URL?: string;
   ANDERSEND_API_KEY?: string;
+  /** Several projects: `name=key` pairs separated by commas. Replaces `ANDERSEND_API_KEY`. */
+  ANDERSEND_API_KEYS?: string;
   ASSETS?: { fetch(request: Request): Promise<Response> };
 }
 
@@ -28,7 +30,10 @@ export type AuthConfig =
 
 export interface ApiConfig {
   url: string | null;
+  /** The key of a dashboard with one unnamed project. */
   key: string | null;
+  /** The key of each named project; `key` is `null` when there are any. */
+  projects: ReadonlyMap<string, string>;
   missing: string[];
 }
 
@@ -54,17 +59,45 @@ function parseOrigin(value: string | undefined): string | null {
   }
 }
 
+/** `null` when anything is wrong: one bad entry must not silently hide a project. */
+function parseProjectKeys(
+  value: string,
+  usable: (key: string) => boolean,
+): Map<string, string> | null {
+  const projects = new Map<string, string>();
+  const keys = new Set<string>();
+  for (const entry of value.split(",")) {
+    const match = /^\s*([a-z0-9][a-z0-9-]{0,62})\s*=\s*(\S+)\s*$/.exec(entry);
+    if (!match) return null;
+    const [, name, key] = match as unknown as [string, string, string];
+    // A repeated key would show one project under two names.
+    if (projects.has(name) || keys.has(key) || !usable(key)) return null;
+    projects.set(name, key);
+    keys.add(key);
+  }
+  return projects;
+}
+
 export function readApiConfig(env: DashboardEnv): ApiConfig {
   const url = parseOrigin(env.ANDERSEND_API_URL);
-  let key = env.ANDERSEND_API_KEY?.trim() || null;
-  if (key && /\s/.test(key)) key = null;
   // A development key may only ever travel to a development API.
-  if (key?.startsWith(DEV_KEY_PREFIX) && !(url && isLoopbackUrl(url))) key = null;
+  const usable = (key: string) =>
+    !/\s/.test(key) && (!key.startsWith(DEV_KEY_PREFIX) || (url !== null && isLoopbackUrl(url)));
 
   const missing: string[] = [];
   if (!url) missing.push("ANDERSEND_API_URL");
+
+  const several = env.ANDERSEND_API_KEYS?.trim();
+  if (several) {
+    const projects = parseProjectKeys(several, usable);
+    if (!projects) missing.push("ANDERSEND_API_KEYS");
+    return { url, key: null, projects: projects ?? new Map(), missing };
+  }
+
+  const single = env.ANDERSEND_API_KEY?.trim();
+  const key = single && usable(single) ? single : null;
   if (!key) missing.push("ANDERSEND_API_KEY");
-  return { url, key, missing };
+  return { url, key, projects: new Map(), missing };
 }
 
 export function readAuthConfig(env: DashboardEnv): AuthConfig {

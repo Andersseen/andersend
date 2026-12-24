@@ -18,6 +18,11 @@ export default defineConfig(() => ({
   server: {
     port: 5173,
   },
+  // Pages load lazily, so Vite only met their dependencies on the first visit, and then reloaded the
+  // page under the user: the click that opened it was lost. Scanning them at startup avoids that.
+  optimizeDeps: {
+    entries: ["index.html", "src/**/*.ts", "!src/**/*.spec.ts", "!src/test-setup.ts"],
+  },
   plugins: [dashboardBffDev(), analog({ ssr: false }), tailwindcss()],
   test: {
     globals: true,

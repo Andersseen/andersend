@@ -8,14 +8,17 @@ import {
   output,
   viewChild,
 } from "@angular/core";
-import { VoltButton, VoltSkeleton } from "@voltui/components";
+import { VoltButton, VoltSkeleton, buttonVariants } from "@voltui/components";
+import { projectBase } from "../core/project";
 import { SessionService } from "../core/session.service";
 
 interface Notice {
   title: string;
   detail: string;
-  action: "reload" | "retry";
-  actionLabel: string;
+  action?: "reload" | "retry" | "home";
+  actionLabel?: string;
+  /** Projects to choose from. */
+  projects?: string[];
 }
 
 /** Shown instead of the routed page whenever the dashboard cannot or must not show data. */
@@ -34,8 +37,19 @@ interface Notice {
       >
         <h1 class="text-xl font-semibold tracking-tight">{{ notice.title }}</h1>
         <p class="text-sm text-muted-foreground">{{ notice.detail }}</p>
+        @if (notice.projects; as projects) {
+          <ul class="flex flex-wrap gap-2" aria-label="Projects">
+            @for (name of projects; track name) {
+              <li>
+                <a [class]="projectLink" [href]="base(name)">{{ name }}</a>
+              </li>
+            }
+          </ul>
+        }
         <div class="flex flex-wrap items-center gap-4">
-          <volt-button (click)="act(notice.action)">{{ notice.actionLabel }}</volt-button>
+          @if (notice.action; as action) {
+            <volt-button (click)="act(action)">{{ notice.actionLabel }}</volt-button>
+          }
           @if (showLogout()) {
             <a class="text-sm font-medium text-primary hover:underline" [href]="logoutUrl">
               Sign out
@@ -56,6 +70,8 @@ export class AppSessionGate {
   private readonly sessions = inject(SessionService);
   private readonly panel = viewChild<ElementRef<HTMLElement>>("panel");
 
+  protected readonly base = projectBase;
+  protected readonly projectLink = buttonVariants({ variant: "outline" });
   readonly retry = output<void>();
   protected readonly logoutUrl = "/cdn-cgi/access/logout";
   protected readonly showLogout = computed(() => this.sessions.state().kind === "forbidden");
@@ -85,14 +101,15 @@ export class AppSessionGate {
           actionLabel: "Try again",
         };
       case "ready":
-        return state.session.apiConfigured
-          ? null
-          : {
-              title: "API connection not configured",
-              detail: `The dashboard server is missing or has an invalid value for: ${state.session.missingConfig.join(", ")}.`,
-              action: "retry",
-              actionLabel: "Check again",
-            };
+        if (!state.session.apiConfigured) {
+          return {
+            title: "API connection not configured",
+            detail: `The dashboard server is missing or has an invalid value for: ${state.session.missingConfig.join(", ")}.`,
+            action: "retry",
+            actionLabel: "Check again",
+          };
+        }
+        return this.sessions.projectKnown() ? null : this.projectNotice(state.session.projects);
       default:
         return null;
     }
@@ -103,8 +120,28 @@ export class AppSessionGate {
     effect(() => this.panel()?.nativeElement.focus());
   }
 
-  protected act(action: Notice["action"]): void {
-    if (action === "reload") window.location.reload();
+  private projectNotice(projects: string[]): Notice {
+    const { project } = this.sessions;
+    if (projects.length === 0) {
+      return {
+        title: "Unknown project",
+        detail: `This dashboard has one project and no names, so "${project}" is not an address here.`,
+        action: "home",
+        actionLabel: "Go to the dashboard",
+      };
+    }
+    return {
+      title: project ? "Unknown project" : "Choose a project",
+      detail: project
+        ? `This dashboard does not manage "${project}". Choose one of its projects.`
+        : "This address does not say which project it belongs to.",
+      projects,
+    };
+  }
+
+  protected act(action: NonNullable<Notice["action"]>): void {
+    if (action === "home") window.location.assign(projectBase(null));
+    else if (action === "reload") window.location.reload();
     else this.retry.emit();
   }
 }

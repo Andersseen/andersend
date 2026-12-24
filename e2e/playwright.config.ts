@@ -19,7 +19,8 @@ const worker = (port: number, vars: Record<string, string>) => ({
 export default defineConfig({
   fullyParallel: false,
   workers: 1,
-  retries: process.env.CI ? 1 : 0,
+  // A test that needs a second try has a cause to find.
+  retries: 0,
   reporter: "list",
   use: {
     baseURL: DASHBOARD_URL,
@@ -40,13 +41,31 @@ export default defineConfig({
       timeout: 60_000,
       reuseExistingServer: !process.env.CI,
     },
+    {
+      // Also needs `pnpm build`: it serves the built landing page.
+      command: "pnpm --filter @andersseen/web exec wrangler pages dev --ip 127.0.0.1 --port 4310",
+      cwd: "..",
+      port: 4310,
+      timeout: 120_000,
+      reuseExistingServer: !process.env.CI,
+    },
     // Both need `pnpm build` first: they serve the built assets.
     worker(8788, {
       DASHBOARD_AUTH_MODE: "local",
       ANDERSEND_API_URL: "http://localhost:8787",
       ANDERSEND_API_KEY: "and_dev_local",
     }),
+    // Two projects; the local API refuses the second one's key.
+    worker(8790, {
+      DASHBOARD_AUTH_MODE: "local",
+      ANDERSEND_API_URL: "http://localhost:8787",
+      ANDERSEND_API_KEYS: "personal=and_dev_local,other=and_dev_unknown",
+    }),
     worker(8789, { DASHBOARD_AUTH_MODE: "access" }),
   ],
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+  ],
 });

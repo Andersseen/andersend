@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  viewChild,
+} from "@angular/core";
 import { RouterLink, RouterOutlet } from "@angular/router";
 import {
   VoltAvatar,
@@ -14,6 +21,7 @@ import { ApiClientService } from "../core/api-client.service";
 import { SessionService } from "../core/session.service";
 import { AppSessionGate } from "./session-gate";
 import { AppApiStatusIndicator } from "./api-status-indicator";
+import { AppProjectSwitcher } from "./project-switcher";
 import { AppNavList } from "./nav-list";
 import { AppThemeSwitcher } from "./theme-switcher";
 
@@ -24,6 +32,7 @@ import { AppThemeSwitcher } from "./theme-switcher";
     RouterLink,
     RouterOutlet,
     AppNavList,
+    AppProjectSwitcher,
     AppThemeSwitcher,
     AppApiStatusIndicator,
     AppSessionGate,
@@ -40,6 +49,7 @@ import { AppThemeSwitcher } from "./theme-switcher";
     <div class="min-h-screen bg-background text-foreground">
       <a
         href="#main-content"
+        (click)="skipToContent($event)"
         class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
       >
         Skip to content
@@ -80,12 +90,13 @@ import { AppThemeSwitcher } from "./theme-switcher";
               >
                 <lmn-bars-3 [size]="16" />
               </button>
-              <span class="text-sm font-semibold">Andersend</span>
+              <span class="hidden text-sm font-semibold sm:inline">Andersend</span>
             </div>
 
-            <div class="hidden items-center gap-2 md:flex">
+            <div class="flex min-w-0 flex-1 items-center gap-2">
+              <app-project-switcher />
               @if (sessions.session(); as session) {
-                <volt-badge variant="outline">{{
+                <volt-badge variant="outline" class="hidden md:inline-flex">{{
                   session.mode === "local" ? "Local" : "Production"
                 }}</volt-badge>
               }
@@ -116,7 +127,7 @@ import { AppThemeSwitcher } from "./theme-switcher";
             </div>
           </header>
 
-          <main id="main-content" class="flex-1 p-4 sm:p-6 lg:p-8">
+          <main #main id="main-content" tabindex="-1" class="flex-1 outline-none p-4 sm:p-6 lg:p-8">
             @if (ready()) {
               <router-outlet />
             } @else {
@@ -140,13 +151,21 @@ export class AppShell {
   protected readonly sessions = inject(SessionService);
   private readonly api = inject(ApiClientService);
 
-  protected readonly ready = computed(() => this.sessions.session()?.apiConfigured === true);
+  protected readonly ready = this.sessions.ready;
   protected readonly initial = computed(() =>
     (this.sessions.session()?.email ?? "L").charAt(0).toUpperCase(),
   );
 
+  private readonly main = viewChild.required<ElementRef<HTMLElement>>("main");
+
   constructor() {
     this.loadSession();
+  }
+
+  /** The browser would resolve the link against `<base href="/">` and leave the page. */
+  protected skipToContent(event: Event): void {
+    event.preventDefault();
+    this.main().nativeElement.focus();
   }
 
   protected loadSession(): void {

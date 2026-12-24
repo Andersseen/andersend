@@ -49,6 +49,7 @@ export function dashboardBffDev(): Plugin {
         DASHBOARD_AUTH_MODE: "local",
         ANDERSEND_API_URL: file["ANDERSEND_API_URL"] ?? "http://localhost:8787",
         ANDERSEND_API_KEY: file["ANDERSEND_API_KEY"] ?? "and_dev_local",
+        ANDERSEND_API_KEYS: file["ANDERSEND_API_KEYS"],
       };
       let worker: ReturnType<typeof import("../worker/app").createDashboardWorker> | undefined;
 

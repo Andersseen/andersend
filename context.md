@@ -52,11 +52,10 @@ these decisions fit together and `README.md` / `docs/development.md` for how to 
 
 ## Landing page
 
-- **Analog too** (`analog({ ssr: false })`), but without `@analogjs/router` — it's a single static
-  page, not a multi-route app, so file-based routing would be an abstraction with nothing to route
-  between. Anchor links do the navigation.
-  `main.server.ts` / `app.config.server.ts` are still present, matching the dashboard, purely for
-  Analog's build-time prerendering pass to `dist/client/index.html`.
+- **Analog too**, prerendered (`static: true`): the HTML already has the content and the scripts
+  hydrate it. Pages serves `dist/analog/public`; no server is deployed.
+- **No `@analogjs/router`**: it is a single page, so file-based routing would have nothing to route
+  between. Anchor links do the navigation, and `main.server.ts` renders the page itself.
 - **No `ApiClientService` and no `@andersseen/sdk` dependency** — the page is static marketing
   copy, not a data-driven view, so it never calls `apps/api`.
 - Runs on port 4200 (Angular CLI's conventional default) specifically so it doesn't collide with
@@ -93,12 +92,12 @@ these decisions fit together and `README.md` / `docs/development.md` for how to 
 - **Access JWT verified in the Worker** rather than trusting the edge: a second hostname, preview URL
   or over-broad policy must not be enough.
 - **A dashboard-specific browser adapter, not the SDK**: the SDK requires an API key by design.
-- **Volt UI, Angular Movement and Quartz were not upgraded** with the authentication work: nothing in
-  it needs the newer versions, and Volt 1.x brings new peer packages. It is a separate change.
+- **Volt UI, Angular Movement and `ng-primitives` move together**, at the versions the landing page
+  uses: a second copy of `ng-primitives` leaves the toasts outside the providers they need.
 - `not_found_handling: "single-page-application"` on the dashboard's Worker config — needed for deep
   links into Analog's file-based routes (`/emails/123`). `apps/web` has exactly one route (anchor
-  links only, no deep links), so its Pages config has no `_redirects` file / SPA fallback — nothing
-  to fall back to yet.
+  links only, no deep links), so it has no SPA fallback: `public/404.html` makes Pages answer an unknown
+  address with a real 404.
 - **`deploy` is a Turborepo task** (`dependsOn: ["build"]`, `cache: false`) rather than a raw shell
   chain in the root scripts, so `pnpm deploy:dashboard` / `pnpm deploy:web` get turbo's build
   caching for free (skips the rebuild if `dist/client` is already current) instead of always
@@ -201,8 +200,9 @@ these decisions fit together and `README.md` / `docs/development.md` for how to 
   created over an API that needs a key, and create/rotate/revoke endpoints + dashboard UI are the
   rest of ROADMAP Phase 2. Revocation is `pnpm api-key:revoke`.
 - **The dashboard reaches production only through its authenticated Worker**, with the operator key
-  as a Worker secret. Activating it is owner-gated (`docs/dashboard-access.md`). One administrative
-  project; no project selection.
+  as a Worker secret. Activating it is owner-gated (`docs/dashboard-access.md`). It holds
+  one operator key per project instead of one key for all of them: the API needs no cross-project
+  permission, and a leaked key opens one project. The cost is adding each new project by hand.
 
 ## Security & sensitive data (`security-sensitive-data`)
 

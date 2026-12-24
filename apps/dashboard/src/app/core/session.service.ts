@@ -1,5 +1,6 @@
-import { Injectable, computed, signal } from "@angular/core";
+import { Injectable, computed, inject, signal } from "@angular/core";
 import type { DashboardSession } from "../../../shared/session";
+import { CURRENT_PROJECT } from "./project";
 import { DashboardApiError, type DashboardApi } from "./dashboard-api";
 
 export type SessionState =
@@ -12,11 +13,20 @@ export type SessionState =
 /** What the signed-in browser knows about itself. Access owns the actual session. */
 @Injectable({ providedIn: "root" })
 export class SessionService {
+  readonly project = inject(CURRENT_PROJECT);
   readonly state = signal<SessionState>({ kind: "loading" });
   readonly session = computed(() => {
     const state = this.state();
     return state.kind === "ready" ? state.session : null;
   });
+
+  /** Whether the address names a project this dashboard manages (or needs none). */
+  readonly projectKnown = computed(() => {
+    const projects = this.session()?.projects ?? [];
+    return this.project ? projects.includes(this.project) : projects.length === 0;
+  });
+  /** Pages may be shown. */
+  readonly ready = computed(() => this.session()?.apiConfigured === true && this.projectKnown());
 
   async load(api: DashboardApi): Promise<void> {
     this.state.set({ kind: "loading" });

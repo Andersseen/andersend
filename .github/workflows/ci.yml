@@ -40,17 +40,17 @@ jobs:
         run: pnpm typecheck
 
       # The Workers test pool (vitest-pool-workers on workerd) intermittently hangs
-      # at startup with no output and no failing test (reproduced on the unchanged
-      # main commit too). Bound every attempt and retry, so a hang fails fast or
-      # recovers instead of blocking the required check for hours. A genuinely
-      # failing test fails all three attempts and still fails the job.
+      # at startup with no output and no failing test. Only that is retried: `timeout`
+      # reports it as 124 (or 137 when it had to kill). A failing test ends the job at once.
       - name: Test
         run: |
           for attempt in 1 2 3; do
-            if timeout --kill-after=10s 240s pnpm test; then
-              exit 0
+            code=0
+            timeout --kill-after=10s 240s pnpm test || code=$?
+            if [ "$code" -ne 124 ] && [ "$code" -ne 137 ]; then
+              exit "$code"
             fi
-            echo "::warning::pnpm test attempt ${attempt} failed or timed out"
+            echo "::warning::pnpm test attempt ${attempt} hung and was stopped"
             pkill -f workerd || true
           done
           exit 1
@@ -67,6 +67,51 @@ jobs:
       - name: Dashboard integration (Worker -> local API, simulated Access identity)
         timeout-minutes: 5
         run: pnpm --filter @andersseen/dashboard test:integration
+
+  browser-tests:
+    name: Browser tests (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install the browser
+        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Prepare the local database
+        run: pnpm db:migrate:local && pnpm db:seed:local
+
+      - name: Build
+        run: pnpm build
+
+      - name: Browser tests (journeys, axe and overflow at 360 and 1280 px)
+        run: pnpm test:e2e --project=${{ matrix.browser }}
+
+      - name: Upload traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-${{ matrix.browser }}
+          path: |
+            test-results
+            e2e/test-results
+          if-no-files-found: ignore
 
   sdk-package:
     name: SDK package (Node ${{ matrix.node }})
@@ -117,7 +162,7 @@ jobs:
   deploy-dashboard:
     name: Deploy dashboard
     runs-on: ubuntu-latest
-    needs: build
+    needs: [build, browser-tests]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - name: Checkout
@@ -148,7 +193,7 @@ jobs:
   deploy-web:
     name: Deploy landing page
     runs-on: ubuntu-latest
-    needs: build
+    needs: [build, browser-tests]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - name: Checkout

@@ -3,6 +3,7 @@ import {
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
 } from "@angular/core";
+import { provideClientHydration } from "@angular/platform-browser";
 import { provideVoltTheme, voltCustomColor } from "@voltui/components";
 import { provideMovement } from "angular-movement";
 
@@ -13,6 +14,8 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideZonelessChangeDetection(),
+    // Keeps the HTML written at build time instead of rendering the page again.
+    provideClientHydration(),
     provideVoltTheme({ color: andersendPalette, style: "sharp" }),
     // angular-movement >= 1.2 honours `prefers-reduced-motion: reduce` on its own, and live (a
     // `matchMedia(...).matches` snapshot passed as `disabled` would freeze it at startup). The

@@ -18,7 +18,7 @@
     "not_found_handling": "single-page-application",
   },
   // Secrets (ACCESS_TEAM_DOMAIN, ACCESS_AUD, ACCESS_OWNER_EMAILS, DASHBOARD_ORIGIN,
-  // ANDERSEND_API_KEY) are set with `wrangler secret put`. See docs/dashboard-access.md.
+  // ANDERSEND_API_KEY or ANDERSEND_API_KEYS) are set with `wrangler secret put`. See docs/dashboard-access.md.
   "vars": {
     "ANDERSEND_API_URL": "https://api.mail.andersseen.dev",
   },

@@ -67,7 +67,7 @@ function safeMessage(body: unknown, key: string, fallback: string): string {
   if (!parsed.success) return fallback;
   return (
     parsed.data.error.message
-      .split(key)
+      .split(key || "\0")
       .join("[redacted]")
       .replace(/and_[A-Za-z0-9]{3,}_[A-Za-z0-9_-]+/g, "[redacted]")
       // eslint-disable-next-line no-control-regex

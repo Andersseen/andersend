@@ -49,7 +49,7 @@ spread across the last seven days with a realistic mix of `delivered`/`failed` s
 
 ```bash
 pnpm test        # contracts, database, email-core, email-templates, sdk, api, dashboard
-pnpm test:e2e    # Playwright: send an email end-to-end through the mock provider
+pnpm test:e2e    # Playwright in Chromium, Firefox and WebKit (add --project=chromium for one). Run `pnpm build` first
 ```
 
 - `packages/contracts`, `packages/email-core`, `packages/email-templates`, `packages/sdk`: plain

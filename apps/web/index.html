@@ -7,9 +7,38 @@
       name="description"
       content="Andersend is a transactional email API on Cloudflare Workers with a typed TypeScript SDK: idempotent sends, a transactional outbox, least-privilege keys, sensitive-message erasure and strict sending limits."
     />
+    <link rel="canonical" href="https://andersend-web.pages.dev/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Andersend" />
+    <meta property="og:url" content="https://andersend-web.pages.dev/" />
+    <meta property="og:title" content="Andersend: send it once, know what happened" />
+    <meta
+      property="og:description"
+      content="An email API on Cloudflare Workers with a typed SDK. Idempotent sends, scoped keys, strict limits, and every outcome recorded."
+    />
+    <meta property="og:image" content="https://andersend-web.pages.dev/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Andersend. Send it once. Know what happened." />
+    <meta name="twitter:card" content="summary_large_image" />
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      // The page arrives already drawn, so the color scheme is chosen before the first paint.
+      // Same key and rule as ThemeService.
+      (() => {
+        let theme = null;
+        try {
+          theme = localStorage.getItem("andersend-theme");
+        } catch {}
+        const dark =
+          theme === "dark" ||
+          (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
+        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/src/styles.css" />
   </head>

@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- Source of `public/og.png`. After editing: `node og/render.mjs` from apps/web. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: "Instrument Serif";
+        src: url("../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2");
+      }
+      @font-face {
+        font-family: "Instrument Serif";
+        font-style: italic;
+        src: url("../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2");
+      }
+      @font-face {
+        font-family: "Geist Mono";
+        src: url("../node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2");
+      }
+      body {
+        margin: 0;
+        width: 1200px;
+        height: 630px;
+        box-sizing: border-box;
+        padding: 72px 80px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        background: oklch(0.155 0.01 60);
+        color: oklch(0.95 0.01 85);
+        font:
+          26px "Geist Mono",
+          monospace;
+      }
+      h1 {
+        margin: 0;
+        font:
+          400 136px/0.98 "Instrument Serif",
+          serif;
+        letter-spacing: -0.02em;
+      }
+      em {
+        display: block;
+        color: oklch(0.74 0.15 50);
+      }
+      p {
+        margin: 0;
+        color: oklch(0.74 0.014 75);
+      }
+      strong {
+        color: oklch(0.95 0.01 85);
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <p><strong>Andersend</strong></p>
+    <h1>Send it once. <em>Know what happened.</em></h1>
+    <p>Transactional email API · Cloudflare Workers · TypeScript SDK</p>
+  </body>
+</html>

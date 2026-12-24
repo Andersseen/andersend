@@ -26,68 +26,16 @@ directly — see `AGENTS.md`.
   just points to it), OpenSpec (`openspec/`) for spec-driven changes, `ROADMAP.md`/`STATE.md` for
   direction and live status.
 
-## Phase 1 — Real Cloudflare deployment for `apps/api` (deployed; first verified send pending)
+## Phase 1 — First real email
 
-Code side landed with the `api-production-deployment` OpenSpec change: `env.production` Wrangler
-environment (`EMAIL_PROVIDER=cloudflare`, custom domain `api.mail.andersseen.dev`),
-database-backed API keys, `CORS_ORIGINS`, `pnpm deploy:api` / `db:migrate:remote` /
-`api-key:create`. Production-readiness hardening (`production-email-readiness`: fail-closed config, sender policy,
-readiness health, smoke test, runbook) is in PR. Provisioning steps 1–2 and the migration/deploy/key
-steps below are reported done in STATE.md; the open gate is Email Sending activation and an
-inbox-confirmed smoke send (`docs/production-runbook.md`). Original list (`docs/deployment.md` "Production deployment (API)"):
-
-1. `wrangler d1 create andersend-db` — paste the id into `env.production` in
-   `apps/api/wrangler.jsonc`.
-2. `wrangler queues create andersend-emails`.
-3. `wrangler email sending enable andersseen.dev`.
-4. `pnpm db:migrate:remote`, `pnpm deploy:api`, mint a key with `--remote`.
-5. Dogfood: switch FalcoTech's contact form (`src/server/routes/api/contact.post.ts`) from
-   Resend to Andersend, keeping Resend as a fallback until it has proven itself.
-6. Wire an `apps/api` deploy job into CI (mirroring `deploy-dashboard`/`deploy-web`, `needs: build`,
-   push to `main` only).
-
-## Phase 1b — Queue reliability (engineering done in PR; rollout pending)
-
-`queue-reliability`: transactional outbox, race-safe idempotency, atomic claims, bounded retries,
-`delivery_unknown` + operator recovery (`pnpm queue:recovery`). Rollout is owner-gated (migration
-0007, `IDEMPOTENCY_FINGERPRINT_KEY`, deploy with the Cron Trigger). It does not close the Phase 1
-gate: a real inbox-confirmed send is still outstanding.
-
-## Phase 1c — Security & sensitive data (engineering done in PR; rollout pending)
-
-`security-sensitive-data`: scoped keys with a least-privilege default and migration, sensitive
-messages with expiry and erase-on-settle, metadata-only read contracts, sanitized errors/logs,
-automated retention (shipped as `report` mode for production), safe dashboard previews. Prepares
-the portfolio and Estética PM/ForgeCMS to send auth codes and recovery links. Rollout is owner-gated
-(migration 0008 → deploy → upgrade owner keys → `RETENTION_MODE=enforce`).
-
-## Phase 1d — SDK distribution (engineering done in PR; first npm publish owner-gated)
-
-`sdk-distribution`: `@andersseen/andersend` `0.1.0` as an independently installable ESM package
-(contracts bundled, `zod` only dependency), packed-tarball consumer tests in CI, hardened transport,
-owner-gated OIDC release workflow. **Not published.** Owner: license, `npm-release` environment, first
-publish/Trusted Publisher — `docs/sdk-release.md`. Next consumers: portfolio, Estética PM, ForgeCMS.
-
-## Phase 1e — First consumer readiness (engineering done in PR; rollout owner-gated)
-
-`first-consumer-readiness`: strict per-key/per-project sending limits (migration 0009), a real-stack
-packed-SDK integration test in CI, consumer onboarding guide, the portfolio contact-form migration
-prepared as a tested patch, and one consolidated rollout checklist (`docs/first-consumer-rollout.md`).
-Open, owner-gated: SDK license + first publish, apply migrations 0007–0009 and deploy, Email Sending
-activation and an inbox-confirmed smoke send, then the portfolio PR and deployment. ForgeCMS and
-Estética PM integrations are later and separate.
-
-## Phase 2a — Secure dashboard access (engineering done in PR; activation owner-gated)
-
-`secure-dashboard-access`: Cloudflare Access verified in the dashboard Worker, a same-origin backend
-holding the operator key, read-only key inventory. Owner: deploy the API, create the operator key and
-Access application, set secrets, attach the hostname, verify a live session
-(`docs/dashboard-access.md`).
+The API, queue reliability, sensitive data, SDK package, sending limits and dashboard sign-in are
+built. What is missing is the owner's activation, in the order [`STATE.md`](STATE.md) lists. Then the
+first consumer: FalcoTech's or the portfolio's contact form, keeping Resend as a fallback until
+Andersend has proven itself, and an `apps/api` deploy job in CI.
 
 ## Phase 2b — API key lifecycle
 
-create/rotate/revoke endpoints and dashboard UI, on top of the authenticated boundary. Also pending:
-dashboard UI library upgrades to the landing page's versions.
+create/rotate/revoke endpoints and dashboard UI, on top of the authenticated boundary.
 
 ## Later
 

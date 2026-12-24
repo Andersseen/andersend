@@ -171,7 +171,7 @@ async function callProvider(
 /**
  * Claims the email, performs AT MOST ONE provider call, and records the outcome.
  *
- * Guarantees (see openspec/changes/queue-reliability):
+ * Guarantees (see openspec/changes/archive/2026-12-24-queue-reliability):
  *  - only the holder of an atomic claim may send; duplicate/concurrent deliveries no-op;
  *  - "send started" is persisted before the provider is called;
  *  - provider execution and outcome persistence are separate steps: a storage failure after a

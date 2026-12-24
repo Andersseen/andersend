@@ -98,6 +98,7 @@ describe("authentication", () => {
       mode: "access",
       email: OWNER,
       apiConfigured: true,
+      projects: [],
       missingConfig: [],
     });
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
@@ -283,6 +284,87 @@ describe("allow-list", () => {
     const { worker } = setup(() => Response.json({ ...stats, html: "<p>secret body</p>" }));
     const response = await worker.fetch(await request("/bff/v1/stats"), env());
     expect(await response.text()).not.toContain("secret body");
+  });
+});
+
+describe("several projects", () => {
+  const PORTFOLIO = "and_portfol1_SECRETPORTFOLIOSECRET";
+  const FORGE = "and_forgecm1_SECRETFORGESECRETFORG";
+  const several = (value = `portfolio=${PORTFOLIO}, forge-cms=${FORGE}`) =>
+    env({ ANDERSEND_API_KEY: undefined, ANDERSEND_API_KEYS: value });
+
+  it("tells the browser the names and never the keys", async () => {
+    const { worker } = setup();
+    const text = await (await worker.fetch(await request("/bff/session"), several())).text();
+    expect(JSON.parse(text)).toMatchObject({
+      apiConfigured: true,
+      projects: ["portfolio", "forge-cms"],
+    });
+    expect(text).not.toContain("SECRET");
+  });
+
+  it.each([
+    ["portfolio", PORTFOLIO],
+    ["forge-cms", FORGE],
+  ])("uses the key of the project in the address: %s", async (name, key) => {
+    const { worker, upstream } = setup();
+    const response = await worker.fetch(await request(`/bff/p/${name}/v1/stats`), several());
+    expect(response.status).toBe(200);
+    const [url, init] = upstream.mock.calls[0]!;
+    expect(url).toBe(`${API}/v1/stats`);
+    expect(new Headers(init!.headers).get("Authorization")).toBe(`Bearer ${key}`);
+  });
+
+  it("applies the write rules and the allow-list to a named project", async () => {
+    const { worker, upstream } = setup();
+    const forged = await write("/bff/p/portfolio/v1/emails", email, {
+      Origin: "https://evil.test",
+    });
+    expect((await worker.fetch(forged, several())).status).toBe(403);
+    for (const path of ["/v1/dev/reset", "/session", "/health", "", "/p/forge-cms/v1/stats"]) {
+      const response = await worker.fetch(await request(`/bff/p/portfolio${path}`), several());
+      expect(response.status, path).toBe(404);
+    }
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an unknown project", "/bff/p/other/v1/stats", several],
+    ["no project", "/bff/v1/stats", several],
+    ["a project when the only key has no name", "/bff/p/portfolio/v1/stats", env],
+  ])("answers 404 without using another key: %s", async (_name, path, environment) => {
+    const { worker, upstream } = setup();
+    const response = await worker.fetch(await request(path), environment());
+    expect(response.status).toBe(404);
+    expect(await code(response)).toBe("unknown_project");
+    expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("checks the API's health without a project or a key", async () => {
+    const { worker, upstream } = setup(() => Response.json({}));
+    await worker.fetch(await request("/bff/health"), several());
+    expect(new Headers(upstream.mock.calls[0]![1]!.headers).has("Authorization")).toBe(false);
+  });
+
+  it.each([
+    ["no name", PORTFOLIO],
+    ["a repeated name", `a=${PORTFOLIO},a=${FORGE}`],
+    ["a repeated key", `a=${PORTFOLIO},b=${PORTFOLIO}`],
+    ["a name that is not an address", `My App=${PORTFOLIO}`],
+    ["an empty entry", `a=${PORTFOLIO},`],
+    ["a development key", `a=${PORTFOLIO},b=and_dev_local`],
+  ])("reports the whole setting as invalid, with %s", async (_name, value) => {
+    const { worker, upstream } = setup();
+    // The single key is present and must not be used instead.
+    const broken = { ...several(value), ANDERSEND_API_KEY: KEY };
+    const session = await (await worker.fetch(await request("/bff/session"), broken)).json();
+    expect(session).toMatchObject({
+      apiConfigured: false,
+      projects: [],
+      missingConfig: ["ANDERSEND_API_KEYS"],
+    });
+    expect((await worker.fetch(await request("/bff/v1/stats"), broken)).status).toBe(503);
+    expect(upstream).not.toHaveBeenCalled();
   });
 });
 

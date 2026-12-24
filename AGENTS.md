@@ -54,7 +54,7 @@ pnpm lint                # ESLint across the monorepo
 pnpm typecheck           # tsc --noEmit across the monorepo
 pnpm test                # Vitest across every package/app (contracts, database, email-core,
                           # email-templates, sdk, api, dashboard)
-pnpm test:e2e            # Playwright tests (auto-starts servers; run `pnpm build` first)
+pnpm test:e2e            # Playwright in three browsers, with axe and overflow checks (auto-starts servers; run `pnpm build` first)
 pnpm --filter @andersseen/dashboard test:integration  # dashboard Worker -> real local API
 
 pnpm setup:local         # install + db:migrate:local + db:seed:local (first-time / reset setup)
@@ -64,6 +64,7 @@ pnpm db:seed:local       # wipe + reseed local D1 data (also POST /v1/dev/reset 
 pnpm deploy:dashboard    # build + wrangler deploy for apps/dashboard (Cloudflare Worker)
 pnpm deploy:web          # build + wrangler pages deploy for apps/web (Cloudflare Pages)
 pnpm deploy:api          # wrangler deploy --env production for apps/api (manual, not in CI)
+pnpm api:status          # which commit and migrations production has (read only)
 pnpm db:migrate:remote   # apply D1 migrations to the production database
 pnpm api-key:create --name <consumer> [--remote]   # mint an API key; prints it once
 pnpm email:smoke --to <addr> [--api-url <url> --allow-production-send]   # one-send smoke test; REAL email when non-local
@@ -150,7 +151,7 @@ stale claims. Rules to keep: never add a status write that is not conditional on
 never auto-resend an `unknown` provider outcome; never put recipients/subjects/bodies in logs or
 diagnostics. Local Cloudflare Queues run in-process via Miniflare (bundled with Wrangler), so
 `wrangler dev` runs producer and consumer together with no extra setup. See
-`openspec/changes/queue-reliability/design.md`.
+`openspec/changes/archive/2026-12-24-queue-reliability/design.md`.
 
 Email status lifecycle (`packages/contracts/src/email-status.ts`, enforced by
 `canTransitionEmailStatus`):

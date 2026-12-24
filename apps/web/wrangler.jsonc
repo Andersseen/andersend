@@ -1,5 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "andersend-web",
-  "pages_build_output_dir": "./dist/client"
+  "compatibility_date": "2026-07-29",
+  "pages_build_output_dir": "./dist/analog/public"
 }

@@ -64,7 +64,7 @@ export) — the repository/mapper code that the API uses at request time has no 
 Delivery semantics are **at-least-once publication, at-most-one provider call per ownership
 claim**. Andersend never promises exactly-once external delivery (Cloudflare Email Service has no
 documented idempotency or "definitely not accepted" signal). Full rationale and failure analysis:
-`openspec/changes/queue-reliability/design.md`.
+`openspec/changes/archive/2026-12-24-queue-reliability/design.md`.
 
 ```mermaid
 flowchart TD
