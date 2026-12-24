@@ -126,7 +126,10 @@ import { AppErrorState } from "../../shared/error-state";
                     </div>
                   }
                 </div>
-                <volt-hint>Used to seed the Send email form and this preview.</volt-hint>
+                <volt-hint
+                  >Examples for this preview and the Send email form. They are never
+                  sent.</volt-hint
+                >
               </volt-form-field>
             }
           </div>

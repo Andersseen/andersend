@@ -263,7 +263,11 @@ describe("least-privilege transactional sender (portfolio / ForgeCMS)", () => {
   it("can send with a stored template without any template permission", async () => {
     const key = await mintKey(API_KEY_PRESETS.sender);
     const response = await post(
-      { to: ["user@example.com"], template: "welcome", variables: { name: "Ana" } },
+      {
+        to: ["user@example.com"],
+        template: "welcome",
+        variables: { name: "Ana", projectName: "P", actionUrl: "https://x.dev" },
+      },
       { "Idempotency-Key": uniqueKey() },
       env,
       key,
