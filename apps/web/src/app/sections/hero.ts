@@ -42,8 +42,8 @@ import { AppSendTrace } from "../shared/send-trace";
           </p>
 
           <div class="rise-in mt-9 flex flex-col gap-3 sm:flex-row">
-            <a [class]="primaryCta" href="#sdk">
-              Send your first email
+            <a [class]="primaryCta" href="#start">
+              Run it on your laptop
               <lmn-arrow-right [size]="16" />
             </a>
             <a [class]="secondaryCta" [href]="repoUrl" target="_blank" rel="noopener noreferrer">

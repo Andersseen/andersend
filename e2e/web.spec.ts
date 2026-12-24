@@ -27,6 +27,12 @@ test("an unknown address answers 404 and robots.txt exists", async ({ request })
   expect(await robots.text()).toContain("User-agent: *");
 });
 
+test("the main button leads to the commands a visitor can run", async ({ page }) => {
+  await page.goto(WEB);
+  await page.getByRole("link", { name: "Run it on your laptop" }).click();
+  await expect(page.getByText("pnpm setup:local")).toBeInViewport();
+});
+
 test("scripts take over the page without redrawing it or failing", async ({ page }) => {
   const problems: string[] = [];
   page.on("pageerror", (error) => problems.push(error.message));
