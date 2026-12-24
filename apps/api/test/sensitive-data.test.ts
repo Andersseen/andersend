@@ -94,7 +94,12 @@ describe("sensitive messages are unreadable through the API, before and after di
     const id = await accept({
       to: ["ana.private@example.com"],
       template: "email-verification",
-      variables: { code: CODE, name: "Ana" },
+      variables: {
+        name: "Ana",
+        projectName: "P",
+        expiresInMinutes: 15,
+        verificationUrl: `https://x.dev/verify/${CODE}`,
+      },
       sensitive: true,
     });
     const stored = await row<{ variables: string | null; template_id: string | null }>(

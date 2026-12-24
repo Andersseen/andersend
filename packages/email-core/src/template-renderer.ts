@@ -49,7 +49,7 @@ function interpolate(
   const missing: string[] = [];
 
   const result = source.replace(VARIABLE_PATTERN, (_match, name: string) => {
-    if (!(name in variables)) {
+    if (!Object.hasOwn(variables, name)) {
       missing.push(name);
       return "";
     }

@@ -31,6 +31,15 @@ limits) is [consumer-onboarding.md](consumer-onboarding.md).
 - **Limits:** no exactly-once guarantee (the provider offers no idempotency); the dispatcher runs
   every minute, so recovery latency is about a minute.
 
+## Templates and variables
+
+Send `template` (its slug) with `variables`. Every `{{variable}}` the template uses must be in the
+request: a missing or misspelled one answers `422 validation_error` with the missing **names** in
+`message` and `details`, and nothing is stored. The example values saved with a template only appear
+in previews. Variables the template does not use are ignored. If you replace a part with your own
+`subject`, `html` or `text`, the variables of that part are not required. The final subject must not
+be empty, exceed 998 characters or contain control characters.
+
 ## Calling it from another project
 
 Server-side only (never ship a key to a browser):

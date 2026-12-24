@@ -62,6 +62,22 @@ export function parseEmailAddress(address: string): ParsedEmailAddress | null {
   return { name, email: mailbox.toLowerCase(), domain: (bare[1] ?? "").toLowerCase() };
 }
 
+export const MAX_SUBJECT_LENGTH = 998;
+
+/**
+ * Why a final subject line cannot be sent, or `null` when it can. The result is a fixed string: it
+ * never contains the subject. Applied after rendering, because a variable can empty it, make it too
+ * long or carry a line break.
+ */
+export function subjectProblem(subject: string): string | null {
+  if (!subject.trim()) return "The subject is empty";
+  if (subject.length > MAX_SUBJECT_LENGTH) {
+    return `The subject is longer than ${MAX_SUBJECT_LENGTH} characters`;
+  }
+  if (CONTROL_CHARACTERS.test(subject)) return "The subject contains control characters";
+  return null;
+}
+
 export const templateVariablesSchema = z.record(
   z.string(),
   z.union([z.string(), z.number(), z.boolean()]),

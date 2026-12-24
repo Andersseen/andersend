@@ -10,6 +10,7 @@ import {
 } from "@angular/forms";
 import { Router } from "@angular/router";
 import { DEFAULT_FROM_ADDRESS, type Template } from "@andersseen/contracts";
+import { extractVariableNames } from "@andersseen/email-core";
 import {
   VoltButton,
   VoltCard,
@@ -132,11 +133,23 @@ function sendFormValidator(control: AbstractControl): ValidationErrors | null {
                       class="text-xs font-medium text-muted-foreground"
                       >{{ name }}</label
                     >
-                    <volt-input [id]="'var-' + name" [formControl]="variableControl(name)" />
+                    <volt-input
+                      [id]="'var-' + name"
+                      [formControl]="variableControl(name)"
+                      [placeholder]="examplePlaceholder(name)"
+                    />
+                    @if (isVariableMissing(name)) {
+                      <p class="text-sm font-medium text-destructive" role="alert">
+                        {{ name }} is required.
+                      </p>
+                    }
                   </div>
                 }
               </div>
-              <volt-hint>Values default to the template's example variables.</volt-hint>
+              <volt-hint
+                >Every variable is required. Empty fields show the example value in the preview
+                only; it is never sent.</volt-hint
+              >
             </volt-form-field>
           } @else {
             <volt-form-field>
@@ -264,12 +277,13 @@ export default class SendEmailPage {
 
     this.variablesGroup = new FormGroup<Record<string, FormControl<string>>>({});
     if (template) {
-      const names = Object.keys(template.variables);
+      // What the content uses, not what has an example: the API requires exactly these.
+      const names = extractVariableNames(`${template.subject}${template.html}${template.text}`);
       this.variableNames.set(names);
       for (const name of names) {
         this.variablesGroup.addControl(
           name,
-          new FormControl(String(template.variables[name] ?? ""), { nonNullable: true }),
+          new FormControl("", { nonNullable: true, validators: [Validators.required] }),
         );
       }
       this.variablesGroup.valueChanges.subscribe(() => this.previewFromTemplate());
@@ -285,6 +299,17 @@ export default class SendEmailPage {
     return this.variablesGroup.controls[name]!;
   }
 
+  /** The template's example is only a hint: it is never a value, so it can never be sent. */
+  protected examplePlaceholder(name: string): string {
+    const examples = this.selectedTemplate()?.variables ?? {};
+    return Object.hasOwn(examples, name) ? `Example: ${examples[name]}` : "";
+  }
+
+  protected isVariableMissing(name: string): boolean {
+    const control = this.variableControl(name);
+    return control.invalid && (control.touched || control.dirty);
+  }
+
   private async previewFromTemplate(): Promise<void> {
     const template = this.selectedTemplate();
     if (!template) return;
@@ -292,7 +317,10 @@ export default class SendEmailPage {
     try {
       const rendered = await this.api.client.templates.preview(
         template.id,
-        this.variablesGroup.value as Record<string, string>,
+        // Untouched fields are left out so the preview falls back to the example.
+        Object.fromEntries(
+          Object.entries(this.variablesGroup.getRawValue()).filter(([, value]) => value !== ""),
+        ),
       );
       this.previewSubject.set(rendered.subject);
       this.previewHtml.set(rendered.html);
@@ -309,7 +337,8 @@ export default class SendEmailPage {
 
   async submit(): Promise<void> {
     this.form.markAllAsTouched();
-    if (this.form.invalid) return;
+    this.variablesGroup.markAllAsTouched();
+    if (this.form.invalid || (this.selectedTemplate() && this.variablesGroup.invalid)) return;
 
     this.sending.set(true);
     try {
@@ -320,7 +349,7 @@ export default class SendEmailPage {
         from: value.from || undefined,
         to: parseRecipients(value.to),
         template: template?.slug,
-        variables: template ? (this.variablesGroup.value as Record<string, string>) : undefined,
+        variables: template ? this.variablesGroup.getRawValue() : undefined,
         subject: template ? undefined : value.subject,
         html: template ? undefined : value.html,
         text: template ? undefined : value.text,

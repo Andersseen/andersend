@@ -4,6 +4,7 @@ import {
   emailListQuerySchema,
   isValidIdempotencyKey,
   sendEmailRequestSchema,
+  subjectProblem,
 } from "@andersseen/contracts";
 import {
   acceptEmail,
@@ -145,10 +146,39 @@ emailsRoute.post(
 
       templateId = template.id;
       templateSlug = template.slug;
-      const rendered = renderTemplate(template, { ...template.variables, ...input.variables });
+      // `template.variables` are EXAMPLES for previews and must never reach a recipient: only what
+      // the request supplies is rendered. Parts the request replaces are not rendered at all, so
+      // the variables they use are not required.
+      const rendered = renderTemplate(
+        {
+          subject: input.subject === undefined ? template.subject : "",
+          html: input.html === undefined ? template.html : "",
+          text: input.text === undefined ? template.text : "",
+        },
+        input.variables,
+      );
+      if (rendered.missingVariables.length > 0) {
+        // Names come from the stored template; no value (supplied or example) is ever echoed.
+        throw new AppError(
+          "validation_error",
+          `Missing template variables: ${rendered.missingVariables.join(", ")}`,
+          rendered.missingVariables.map((name) => ({
+            path: ["variables", name],
+            code: "missing_variable",
+            message: "This variable is required by the template",
+          })),
+        );
+      }
       subject = input.subject ?? rendered.subject;
       html = input.html ?? rendered.html;
       text = input.text ?? rendered.text;
+    }
+
+    const problem = subjectProblem(subject);
+    if (problem) {
+      throw new AppError("validation_error", problem, [
+        { path: ["subject"], code: "invalid_subject", message: problem },
+      ]);
     }
 
     const requestId = c.get("requestId");

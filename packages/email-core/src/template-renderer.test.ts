@@ -37,6 +37,14 @@ describe("renderTemplate", () => {
     expect(result.html).toBe("<p>Hi Andrii, your project is .</p>");
   });
 
+  it("never resolves names inherited from Object.prototype", () => {
+    const source = "{{constructor}} {{toString}} {{__proto__}}";
+    const result = renderTemplate({ subject: source, html: source, text: source });
+
+    expect(result.missingVariables).toEqual(["constructor", "toString", "__proto__"]);
+    expect(result.text.trim()).toBe("");
+  });
+
   it("defaults to an empty variables object", () => {
     const result = renderTemplate(template);
     expect(result.missingVariables).toEqual(["name", "project"]);
