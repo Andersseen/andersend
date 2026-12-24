@@ -14,13 +14,14 @@ and is what the release publishes.
 
 ## One-time owner actions
 
-1. **License.** The repo has none and the manifest says `UNLICENSED`. Pick one, add `packages/sdk/LICENSE`
-   and set `license` in `packages/sdk/package.json`. `verify:package --release` fails until then.
+1. **License.** Done: MIT, for the SDK package only (`packages/sdk/LICENSE`). `verify:package --release`
+   refuses a tarball without it.
 2. **GitHub environment** `npm-release` with the owner as required reviewer; restrict to `main`.
 3. **First publish.** Trusted Publishing is configured per package on npmjs.com (Settings → Trusted
    Publisher: repo `Andersseen/andersend`, workflow `release-sdk.yml`, environment `npm-release`). The
    docs found do not say whether a package must already exist, so assume a manual first publish:
-   `npm login` (with 2FA) then `npm publish packages/sdk/artifacts/*.tgz --access public`. That first
+   Set the date of `## [0.1.0]` in the changelog to the day you publish, then `pnpm sdk:check`,
+   `npm login` (with 2FA) and `npm publish packages/sdk/artifacts/*.tgz --access public`. That first
    release has no provenance. Then configure the trusted publisher and use the workflow from `0.1.1`.
    Verified 2026-12-19: the name `@andersseen/andersend` is unclaimed and the logged-in npm account has
    `read-write` on other `@andersseen/*` packages.

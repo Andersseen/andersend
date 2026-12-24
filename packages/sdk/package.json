@@ -10,7 +10,7 @@
     "cloudflare-workers",
     "andersend"
   ],
-  "license": "UNLICENSED",
+  "license": "MIT",
   "author": "Andersseen",
   "homepage": "https://github.com/Andersseen/andersend/tree/main/packages/sdk#readme",
   "repository": {

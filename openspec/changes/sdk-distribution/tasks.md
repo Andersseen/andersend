@@ -23,6 +23,6 @@
 
 ## 5. Owner actions (not part of this change)
 
-- [ ] 5.1 Choose and add a license
+- [x] 5.1 Choose and add a license (MIT, 2026-12-24)
 - [ ] 5.2 First publish and Trusted Publisher setup; create `npm-release` environment
 - [ ] 5.3 Dispatch `release-sdk` (dry run, then real)

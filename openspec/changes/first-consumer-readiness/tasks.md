@@ -25,7 +25,7 @@
 
 ## 5. Owner actions (not part of this change)
 
-- [ ] 5.1 SDK license decision, first npm publication, Trusted Publisher
+- [ ] 5.1 First npm publication and Trusted Publisher (SDK license decided: MIT)
 - [ ] 5.2 Apply migrations 0007-0009 and deploy the API; Cloudflare Email Sending activation
 - [ ] 5.3 Production sender key, approved limits, authorized smoke send, inbox confirmation
 - [ ] 5.4 Portfolio PR review, secrets, deployment

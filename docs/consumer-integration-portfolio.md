@@ -22,7 +22,7 @@ tarball, a workspace link or `^0.1.0` of an unpublished version would break the 
 `pnpm install --frozen-lockfile` and its Cloudflare build. So the migration is delivered as a
 reviewed, tested patch: [`portfolio-migration/portfolio-contact-andersend.patch`](portfolio-migration/portfolio-contact-andersend.patch)
 (applies cleanly to `575f247` with `git apply`). The precise blocker is: **`@andersseen/andersend`
-is not published** (also: SDK license decision, `npm-release` environment, Trusted Publisher —
+is not published** (also: `npm-release` environment, Trusted Publisher —
 [`sdk-release.md`](sdk-release.md)). When it is published and the API is deployed and
 inbox-verified:
 

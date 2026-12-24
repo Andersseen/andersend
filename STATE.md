@@ -19,7 +19,7 @@ up, and the SDK is not on npm.
 | API          | `https://api.mail.andersseen.dev/health`: `ok`, `cloudflare`, configuration `valid`. **Which commit runs and whether migrations 0007-0009 are applied is unknown**: `pnpm api:status` tells you (from the next deploy on, the commit too) | 2026-12-24, public address only |
 | Dashboard    | Deployed by CI on every merge. No public address, and it refuses every request until the owner follows [`docs/dashboard-access.md`](docs/dashboard-access.md)                                                                             | CI job only; no real session    |
 | Landing page | `https://andersend-web.pages.dev`, deployed by CI on every merge                                                                                                                                                                          | 2026-12-24                      |
-| SDK          | `@andersseen/andersend` 0.1.0 is **not published** (npm answers 404) and is `UNLICENSED`                                                                                                                                                  | 2026-12-24                      |
+| SDK          | `@andersseen/andersend` 0.1.0 is **not published** (npm answers 404); MIT, ready to publish                                                                                                                                               | 2026-12-24                      |
 
 The API is deployed by hand. **Merging never deploys it**, so fixes to it reach production only with
 the manual workflow or `pnpm deploy:api`.
@@ -29,7 +29,7 @@ the manual workflow or `pnpm deploy:api`.
 1. Email Sending active for `andersseen.dev`, migrations applied, API deployed, one authorised smoke
    send **confirmed in an inbox**: [`docs/production-runbook.md`](docs/production-runbook.md).
 2. Dashboard sign-in: [`docs/dashboard-access.md`](docs/dashboard-access.md).
-3. SDK licence and first publication: [`docs/sdk-release.md`](docs/sdk-release.md).
+3. First publication of the SDK: [`docs/sdk-release.md`](docs/sdk-release.md).
 4. After 1 and 3, the portfolio: [`docs/first-consumer-rollout.md`](docs/first-consumer-rollout.md).
 5. After 1, review the `RETENTION_MODE=report` counts and set `enforce`.
 

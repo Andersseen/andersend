@@ -187,5 +187,6 @@ alike. Non-trivial changes go through [OpenSpec](openspec) (`/opsx:propose` → 
 
 ## License
 
-No open-source license has been chosen yet, so all rights are reserved for now. The SDK package is
-marked `UNLICENSED` until its first npm release ([docs/sdk-release.md](docs/sdk-release.md)).
+The SDK package, [`packages/sdk`](packages/sdk), is released under the
+[MIT license](packages/sdk/LICENSE). It covers that package only: no license has been chosen for the
+rest of the repository, so all other rights are reserved.
