@@ -4,6 +4,7 @@ import {
   completeExpired,
   completeRejected,
   completeUnknown,
+  deferForQuota,
   describeClaimMiss,
   expireQueuedEmail,
   failQueuedEmail,
@@ -58,6 +59,7 @@ export function createProcessingStore(
             text: claimed.text,
             sendAttempts: claimed.sendAttempts,
             expiresAt: claimed.expiresAt,
+            quotaDeferredSince: claimed.quotaDeferredSince,
           },
         };
       }
@@ -95,6 +97,8 @@ export function createProcessingStore(
     completeRejected: (claim, error) => completeRejected(db, owner(claim), error, now()),
     scheduleRetry: (claim, retry) =>
       scheduleRetry(db, owner(claim), { ...retry, requestId: null }, now()),
+    deferForQuota: (claim, deferral) =>
+      deferForQuota(db, owner(claim), { ...deferral, requestId: null }, now()),
     completeUnknown: (claim, reason) => completeUnknown(db, owner(claim), reason, now()),
     completeExpired: (claim) => completeExpired(db, owner(claim), now()),
   };

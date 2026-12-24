@@ -25,6 +25,7 @@ class InMemoryStore implements EmailProcessingStore {
   retryAt: Date | null = null;
   /** Deadline given to the claimed email (ISO), when a test needs one. */
   expiresAt: string | null = null;
+  quotaDeferredSince: string | null = null;
   /** Fault injection: make the named write throw (simulated storage outage). */
   failWrites = new Set<string>();
   /** Fault injection: runs right before the provider call finishes (e.g. a reconciler takeover). */
@@ -66,6 +67,7 @@ class InMemoryStore implements EmailProcessingStore {
         text: "t",
         sendAttempts: this.sendAttempts,
         expiresAt: this.expiresAt,
+        quotaDeferredSince: this.quotaDeferredSince,
       },
     };
   }
@@ -99,6 +101,16 @@ class InMemoryStore implements EmailProcessingStore {
     this.token = null;
     this.retryAt = retry.retryAt;
     this.events.push("retry_scheduled");
+    return true;
+  }
+  async deferForQuota(claim: ProcessingClaim, deferral: { retryAt: Date }) {
+    this.guard("deferForQuota");
+    if (!this.owned(claim)) return false;
+    this.status = "queued";
+    this.token = null;
+    this.sendAttempts--;
+    this.retryAt = deferral.retryAt;
+    this.events.push("retry_scheduled:quota");
     return true;
   }
   async completeExpired(claim: ProcessingClaim) {
@@ -314,6 +326,58 @@ describe("processEmailJob", () => {
     });
     expect(store.status).toBe("processing");
     expect(store.events).toEqual(["processing"]);
+  });
+});
+
+describe("processEmailJob daily quota", () => {
+  const HOUR = 60 * 60_000;
+  const start = Date.parse("2026-01-01T00:00:00Z");
+  const quota = () => rejects("quota", "e_daily_limit_exceeded");
+  const at = (ms: number) => ({ now: () => new Date(ms) });
+
+  it("tries again one hour later instead of failing", async () => {
+    const store = new InMemoryStore();
+    expect(await run(store, quota(), at(start))).toEqual({
+      outcome: "quota_deferred",
+      code: "e_daily_limit_exceeded",
+      retryAt: new Date(start + HOUR),
+    });
+    expect(store.status).toBe("queued");
+    expect(store.retryAt?.getTime()).toBe(start + HOUR);
+  });
+
+  it("does not depend on how many ordinary attempts are left", async () => {
+    const store = new InMemoryStore();
+    store.sendAttempts = DEFAULT_RETRY_POLICY.maxSendAttempts - 1;
+    expect((await run(store, quota(), at(start))).outcome).toBe("quota_deferred");
+  });
+
+  it("gives up 48 hours after the first deferral", async () => {
+    const store = new InMemoryStore();
+    store.quotaDeferredSince = new Date(start).toISOString();
+    expect((await run(store, quota(), at(start + 47 * HOUR))).outcome).toBe("quota_deferred");
+    const last = await run(store, quota(), at(start + 47 * HOUR + 1));
+    expect(last).toMatchObject({ outcome: "failed", code: "e_daily_limit_exceeded" });
+    expect(store.status).toBe("failed");
+  });
+
+  it("never waits past the message deadline", async () => {
+    const store = new InMemoryStore();
+    store.expiresAt = new Date(start + HOUR).toISOString();
+    expect(await run(store, quota(), at(start))).toEqual({ outcome: "expired" });
+    expect(store.status).toBe("failed");
+    expect(store.retryAt).toBeNull();
+  });
+
+  it("reports a lost claim or a storage failure without calling the provider again", async () => {
+    const store = new InMemoryStore();
+    store.failWrites.add("deferForQuota");
+    const provider = quota();
+    expect(await run(store, provider, at(start))).toEqual({
+      outcome: "persistence_failed",
+      providerOutcome: "rejected",
+    });
+    expect(provider.calls).toBe(1);
   });
 });
 

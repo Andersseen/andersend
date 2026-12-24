@@ -44,6 +44,8 @@ export interface ClaimedEmail {
   expiresAt: string | null;
   claimCount: number;
   sendAttempts: number;
+  /** When the message first had to wait for the provider's daily quota, if it did. */
+  quotaDeferredSince: string | null;
 }
 
 interface ClaimRow {
@@ -61,6 +63,7 @@ interface ClaimRow {
   expires_at: string | null;
   claim_count: number;
   send_attempts: number;
+  quota_deferred_since: string | null;
 }
 
 function parseList(value: string): string[] {
@@ -80,6 +83,15 @@ export interface ClaimParams {
   leaseMs: number;
   maxClaims: number;
 }
+
+/**
+ * When the message started waiting for the provider's daily quota: its first `quota` intent, or the
+ * first one after an operator resend, which starts the message over.
+ */
+const QUOTA_DEFERRED_SINCE = `(SELECT MIN(q.created_at) FROM email_dispatches q
+  WHERE q.email_id = emails.id AND q.reason = 'quota'
+    AND q.created_at > COALESCE((SELECT MAX(o.created_at) FROM email_dispatches o
+                                  WHERE o.email_id = emails.id AND o.reason = 'operator'), ''))`;
 
 // Expired or purged messages are never claimable: expiry is enforced at the claim itself, not only
 // by the maintenance pass, so a delayed queue delivery or retry cannot resurrect a dead message.
@@ -104,7 +116,8 @@ export async function claimEmail(db: D1Database, p: ClaimParams): Promise<Claime
                 claim_count = claim_count + 1, send_started_at = NULL, updated_at = ?
           WHERE ${CLAIMABLE_GUARD}
       RETURNING id, project_id, from_address, to_addresses, cc_addresses, bcc_addresses, reply_to,
-                subject, html, text, request_id, expires_at, claim_count, send_attempts`,
+                subject, html, text, request_id, expires_at, claim_count, send_attempts,
+                ${QUOTA_DEFERRED_SINCE} AS quota_deferred_since`,
       )
       .bind(p.token, iso(p.now.getTime() + p.leaseMs), at, ...guard),
   ]);
@@ -125,6 +138,7 @@ export async function claimEmail(db: D1Database, p: ClaimParams): Promise<Claime
     expiresAt: row.expires_at,
     claimCount: row.claim_count,
     sendAttempts: row.send_attempts,
+    quotaDeferredSince: row.quota_deferred_since,
   };
 }
 
@@ -386,6 +400,48 @@ export async function scheduleRetry(
   ]);
 }
 
+/**
+ * The provider's daily quota is spent: back to `queued` until `retryAt`. The claim and the send
+ * attempt are given back in the same UPDATE, because a message can wait for many hours and must not
+ * run out of either budget by waiting.
+ */
+export async function deferForQuota(
+  db: D1Database,
+  o: Ownership,
+  deferral: { code: string; retryAt: Date; requestId: string | null },
+  now: Date,
+): Promise<boolean> {
+  const at = iso(now);
+  const retryAt = iso(deferral.retryAt);
+  return runGuarded(db, [
+    conditionalEvent(
+      o.emailId,
+      "retry_scheduled",
+      { code: deferral.code, retryAt },
+      at,
+      OWNED_GUARD,
+      ownedParams(o),
+    ),
+    conditionalDispatch(
+      o.emailId,
+      o.projectId,
+      deferral.requestId,
+      "quota",
+      retryAt,
+      at,
+      OWNED_GUARD,
+      ownedParams(o),
+      "reschedule",
+    ),
+    {
+      sql: `UPDATE emails SET status = 'queued', next_attempt_at = ?, claim_count = claim_count - 1,
+                   send_attempts = send_attempts - 1, ${RELEASE}, updated_at = ?
+             WHERE ${OWNED_GUARD}`,
+      params: [retryAt, at, ...ownedParams(o)],
+    },
+  ]);
+}
+
 export const DELIVERY_UNKNOWN_CODE = "delivery_outcome_unknown";
 export const DELIVERY_UNKNOWN_MESSAGE =
   "The provider call was started but its outcome could not be confirmed. The message may or may not have been sent; it was NOT retried automatically.";
@@ -574,7 +630,8 @@ export async function reconcileStaleClaims(
  * Safety net for lost queue messages (publication crash windows, Queues dropping a message after
  * max retries, rows accepted by a pre-outbox Worker): `queued` emails that are due, have no
  * pending outbox row and have not been dispatched recently get a fresh outbox row. After
- * `maxDispatches` rows the email is failed, which is truthful because no send was ever started.
+ * `maxDispatches` rows the email is failed, which is truthful: no send is in progress and none was
+ * accepted. Waits for the daily quota (`quota` rows) are not lost messages and do not count.
  */
 export async function redispatchStaleQueued(
   db: D1Database,
@@ -585,7 +642,7 @@ export async function redispatchStaleQueued(
   const candidates = await db
     .prepare(
       `SELECT e.id, e.project_id, e.request_id,
-              (SELECT COUNT(*) FROM email_dispatches d WHERE d.email_id = e.id) AS dispatch_count
+              (SELECT COUNT(*) FROM email_dispatches d WHERE d.email_id = e.id AND d.reason <> 'quota') AS dispatch_count
          FROM emails e
         WHERE e.status = 'queued'
           AND (e.expires_at IS NULL OR e.expires_at > ?1)

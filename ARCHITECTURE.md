@@ -81,6 +81,7 @@ flowchart TD
   G -->|accepted| H[sent / delivered + event, token-guarded]
   G -->|permanent / configuration| I[failed + event]
   G -->|retryable, attempts left| R[queued + delayed dispatch intent]
+  G -->|daily quota spent, under 48 h| R
   G -->|unknown outcome / timeout| U
   H --> J[ack]
   I --> J
@@ -115,9 +116,11 @@ after the provider accepted, nothing is reinterpreted as a failure and nothing i
 claim expires into `delivery_unknown`.
 
 **Retries.** Provider errors carry a classification (`permanent`, `configuration`, `retryable`,
-`unknown`). Only confirmed-retryable rejections are replayed (≤ 3 provider calls, 30 s/60 s
-backoff) — durably, via a delayed outbox row; the current message is acked. `message.retry()` is
-reserved for storage errors before any send started, so queue-level and application-level retries
+`quota`, `unknown`). Only confirmed-retryable rejections are replayed (≤ 3 provider calls, 30 s/60 s
+backoff) — durably, via a delayed outbox row; the current message is acked. When the provider's daily
+quota is spent the message waits in the same way, one hour at a time, for up to 48 hours and never
+past its deadline; a wait gives back its claim and its send attempt, so it uses up no budget.
+`message.retry()` is reserved for storage errors before any send started, so queue-level and application-level retries
 never multiply. No Dead Letter Queue is needed: recovery is state-based (a message dropped by Queues
 leaves a `queued` email that the reconciler re-publishes).
 
@@ -155,8 +158,8 @@ failed       ↓
         delivery_unknown → (operator only) sent | failed | queued
 ```
 
-`processing → queued` happens only for a bounded retry after a confirmed-retryable rejection or the
-release of a claim that never started sending. `delivery_unknown` means the provider outcome could
+`processing → queued` happens only for a bounded retry after a confirmed-retryable rejection, a
+wait for the daily quota or the release of a claim that never started sending. `delivery_unknown` means the provider outcome could
 not be confirmed; it is left only by explicit operator resolution. `emails` also holds internal
 recovery columns (`processing_token`, `lease_expires_at`, `claim_count`, `send_attempts`,
 `send_started_at`, `next_attempt_at`, `request_fingerprint`, `request_id`) that no API response exposes.

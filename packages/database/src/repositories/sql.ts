@@ -42,7 +42,13 @@ export function conditionalEvent(
   };
 }
 
-export type DispatchReason = "accepted" | "retry" | "claim_released" | "redispatch" | "operator";
+export type DispatchReason =
+  | "accepted"
+  | "retry"
+  | "claim_released"
+  | "quota"
+  | "redispatch"
+  | "operator";
 
 /**
  * Outbox row for an email, conditional on `guardSql`. At most one pending row per email exists
