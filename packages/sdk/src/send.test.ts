@@ -37,10 +37,14 @@ function setup(
 }
 
 describe("client.send", () => {
-  it("satisfies the structural EmailSender type and returns only { id }", async () => {
+  it("satisfies the structural EmailSender type and returns id, status and replayed", async () => {
     const { client, fetchMock } = setup();
     const sender: EmailSender = client;
-    await expect(sender.send(message)).resolves.toEqual({ id: "email_1" });
+    await expect(sender.send(message)).resolves.toEqual({
+      id: "email_1",
+      status: "queued",
+      replayed: false,
+    });
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://api.test/v1/emails");
@@ -49,6 +53,21 @@ describe("client.send", () => {
       to: ["user@example.com"],
       subject: "Your code",
       text: "Code: 482913",
+    });
+  });
+
+  it("reports a retry that found an already failed message", async () => {
+    const { client } = setup(
+      vi
+        .fn()
+        .mockResolvedValue(
+          reply({ id: "email_1", status: "failed" }, 202, { "Idempotent-Replayed": "true" }),
+        ),
+    );
+    await expect(client.send({ ...message, idempotencyKey: "k-1" })).resolves.toEqual({
+      id: "email_1",
+      status: "failed",
+      replayed: true,
     });
   });
 
@@ -277,7 +296,11 @@ describe("Workers compatibility", () => {
     vi.stubGlobal("fetch", fetchSpy);
     try {
       const client = createAndersendClient({ apiKey: SECRET_KEY });
-      await expect(client.send(message)).resolves.toEqual({ id: "w1" });
+      await expect(client.send(message)).resolves.toEqual({
+        id: "w1",
+        status: "queued",
+        replayed: false,
+      });
       expect(fetchSpy).toHaveBeenCalledOnce();
     } finally {
       vi.unstubAllGlobals();

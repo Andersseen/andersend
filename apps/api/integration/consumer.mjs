@@ -60,6 +60,12 @@ const failing = await sender.send(
 );
 const failed = await settle(sender, failing.id);
 assert.equal(failed.status, "failed");
+// A retry of the failed message reports the failure instead of looking like a fresh acceptance.
+const failedRetry = await sender.send(
+  message({ to: "fail@example.com", idempotencyKey: "portfolio:fail-1" }),
+);
+assert.deepEqual(failedRetry, { id: failing.id, status: "failed", replayed: true });
+assert.deepEqual([first.status, first.replayed, retry.replayed], ["queued", false, true]);
 assert.ok(!JSON.stringify(failed).includes("fail@example.com"));
 results.failed = failing.id;
 

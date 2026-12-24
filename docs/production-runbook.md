@@ -201,7 +201,7 @@ Persistence failure after provider acceptance logs `persistence_failed` with `pr
   commit. Migration 0007 is additive and is not rolled back (the old Worker ignores it); see
   "Queue reliability: rollout".
 - Stop all sending quickly: revoke the key
-  (`wrangler d1 execute andersend-db --env production --remote --command "UPDATE api_keys SET revoked_at = datetime('now') WHERE name = '<name>'"`).
+  (`pnpm api-key:revoke --project <slug> --name <name> --remote --apply`).
 - Do **not** switch `EMAIL_PROVIDER` to `mock` in production: it is rejected by design (503).
 - DNS: never delete/replace SPF/DKIM/DMARC to "roll back"; remove only records you added, one at a
   time.

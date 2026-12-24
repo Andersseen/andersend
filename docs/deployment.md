@@ -88,4 +88,4 @@ diagnosis and rollback steps: [`docs/production-runbook.md`](production-runbook.
 `api-key:create` also takes `--project-slug` / `--project-name` (default project:
 `andersseen-personal`, created if missing) and works against the local database without
 `--remote`. To revoke a key:
-`npx wrangler d1 execute andersend-db --env production --remote --command "UPDATE api_keys SET revoked_at = datetime('now') WHERE name = 'falcotech'"`.
+`pnpm api-key:revoke --project andersseen-personal --name falcotech --remote` (add `--apply` to execute).

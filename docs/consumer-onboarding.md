@@ -76,10 +76,15 @@ at or above the sum of what you actually expect.
 
 There is no key lifecycle over HTTP yet. **Rotate**: mint a new key (`api-key:create --name
 portfolio-prod-2 ...`), deploy it as the consumer's secret, confirm sends, then revoke the old one.
-**Revoke**: `UPDATE api_keys SET revoked_at = datetime('now') WHERE project_id = (SELECT id FROM
-projects WHERE slug = 'portfolio') AND name = 'portfolio-prod';` via `wrangler d1 execute andersend-db
---env production --remote --command "..."` (review the statement; revoked keys fail with 401 at the
-next request). Keep names unique per project.
+**Revoke** (dry run first; it cannot be undone):
+
+```bash
+pnpm api-key:revoke --project portfolio --name portfolio-prod --remote
+pnpm api-key:revoke --project portfolio --name portfolio-prod --remote --apply
+```
+
+Revoked keys get 401 at the next request. If two active keys share a name, choose one with
+`--prefix`. Keep names unique per project.
 
 ### Local development
 

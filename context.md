@@ -199,7 +199,7 @@ these decisions fit together and `README.md` / `docs/development.md` for how to 
   prefix, so an accidentally seeded remote database isn't an open door.
 - **Keys are minted by a CLI script, not an HTTP endpoint** — the first production key can't be
   created over an API that needs a key, and create/rotate/revoke endpoints + dashboard UI are the
-  rest of ROADMAP Phase 2. Revocation today is a manual `UPDATE api_keys SET revoked_at = ...`.
+  rest of ROADMAP Phase 2. Revocation is `pnpm api-key:revoke`.
 - **The dashboard reaches production only through its authenticated Worker**, with the operator key
   as a Worker secret. Activating it is owner-gated (`docs/dashboard-access.md`). One administrative
   project; no project selection.

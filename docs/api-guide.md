@@ -135,9 +135,10 @@ interface EmailSender {
 }
 ```
 
-`send()` resolves with `{ id }` once the API has **accepted and queued** the message (status
+`send()` resolves with `{ id, status, replayed }` once the API has **accepted and queued** the message (status
 `queued`); delivery to the provider happens afterwards, so a provider rejection shows up as status
-`failed` on `GET /v1/emails/:id`, not as a thrown error.
+`failed` on `GET /v1/emails/:id`, not as a thrown error. A retry with the same `idempotencyKey` has `replayed: true` and the current
+`status`, which can already be `failed`.
 
 **Errors** all extend `AndersendSendError` (itself an `AndersendApiError`) with `kind`, `retryable`,
 `status` (`0` when there was no HTTP response) and `requestId`:

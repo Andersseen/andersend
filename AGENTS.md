@@ -69,6 +69,7 @@ pnpm api-key:create --name <consumer> [--remote]   # mint an API key; prints it 
 pnpm email:smoke --to <addr> [--api-url <url> --allow-production-send]   # one-send smoke test; REAL email when non-local
 pnpm api-key:scopes list|set --name <key> --preset sender|reader|admin [--remote] [--apply]   # re-scope keys; dry run unless --apply
 pnpm api-key:limits list|set --project <slug> [--name <key> --emails-per-hour N ...] [--remote] [--apply]   # per-key sending limits; dry run unless --apply
+pnpm api-key:revoke --project <slug> --name <key> [--remote] [--apply]   # revoke one key; dry run unless --apply
 pnpm --filter @andersseen/api test:integration   # packed SDK tarball -> real local API (wrangler dev), D1, queue, mock provider
 pnpm queue:recovery retention --project <slug> [--remote]   # dry-run retention report
 pnpm queue:recovery inspect --project <slug> [--remote]   # read-only report of stuck/ambiguous emails

@@ -112,4 +112,3 @@ published and delivery is inbox-confirmed (`docs/first-consumer-rollout.md`).
   `delivery_unknown` and need an operator (`pnpm queue:recovery`); sensitive ones are erased and not
   resendable. Recovery needs the Cron Trigger deployed. Real production delivery remains
   **unverified** (activation gate open).
-- Key revocation is a manual SQL `UPDATE`.
