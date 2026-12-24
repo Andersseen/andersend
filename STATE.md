@@ -39,9 +39,9 @@ Fixed, one pull request per phase: template sends never use example values (#17)
 and unknown fields are checked before accepting (#18); `send()` reports status and replay, and
 `pnpm api-key:revoke` exists (#19); dashboard figures, previews, editor, accessibility and overflow
 (#20); browser tests in three engines in CI (#21); prerendered landing page, real 404, share
-metadata and `pnpm api:status`.
+metadata and `pnpm api:status` (#22); several projects in one dashboard, with one key each (#23).
 
-Proposed and not built: several projects in one dashboard, deferring sends when Cloudflare's daily
+Proposed and not built: deferring sends when Cloudflare's daily
 quota runs out, delivery and bounce status, archiving a used template instead of refusing to delete
 it.
 
