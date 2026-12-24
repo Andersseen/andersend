@@ -52,7 +52,7 @@ export function buildRecoveryReport(o: ReportOptions): Record<ReportSection, Stm
       sql: `SELECT id AS emailId, project_id AS projectId, request_id AS requestId, send_attempts AS sendAttempts,
                    claim_count AS claimCount, next_attempt_at AS nextAttemptAt
               FROM emails
-             WHERE status = 'queued' AND send_attempts > 0 AND ${PROJECT_FILTER("project_id")}
+             WHERE status = 'queued' AND (send_attempts > 0 OR next_attempt_at IS NOT NULL) AND ${PROJECT_FILTER("project_id")}
              ORDER BY next_attempt_at LIMIT ?2`,
       params: [slug, o.limit],
     },

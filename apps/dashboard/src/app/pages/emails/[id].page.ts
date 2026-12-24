@@ -23,6 +23,7 @@ import { ApiClientService } from "../../core/api-client.service";
 import { DashboardApiError } from "../../core/dashboard-api";
 import { AppErrorState } from "../../shared/error-state";
 import { formatDateTime } from "../../shared/format";
+import { retryNote } from "../../shared/retry-note";
 import { emailSubjectLabel } from "../../shared/email-labels";
 import { AppEmailPreview } from "../../shared/email-preview";
 import { AppStatusBadge } from "../../shared/status-badge";
@@ -257,6 +258,9 @@ import { AppStatusBadge } from "../../shared/status-badge";
                     <p class="text-xs text-muted-foreground">
                       {{ formatDateTime(event.createdAt) }}
                     </p>
+                    @if (retryNote(event); as note) {
+                      <p class="text-xs text-muted-foreground">{{ note }}</p>
+                    }
                   </div>
                 </li>
               }
@@ -339,6 +343,8 @@ export default class EmailDetailsPage {
       ? `Must be sent before ${when}; it is never sent after that.`
       : `Expiry deadline: ${when}.`;
   }
+
+  protected readonly retryNote = retryNote;
 
   protected eventLabel(type: EmailEvent["type"]): string {
     return type.replace(/_/g, " ");

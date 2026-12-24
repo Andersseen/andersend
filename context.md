@@ -172,6 +172,9 @@ these decisions fit together and `README.md` / `docs/development.md` for how to 
   most one provider call per ownership claim. Anything uncertain is `delivery_unknown`: honest, and
   an operator resolves it. Auto-retrying "probably failed" sends was rejected because a duplicate
   verification email is worse than a delayed one.
+- **A spent daily quota is a wait, not a failure** (owner decision, 2026-12-24): every hour, up to 48
+  hours, never past the deadline. It is a separate class from `retryable` because minutes of backoff
+  cannot help, and it gives back the claim and the attempt so waiting uses up no budget.
 - **D1 outbox, not a distributed transaction.** A D1 `batch()` is atomic; a Queue send is not part
   of it. The outbox row is the durable intent; duplicate publication is expected and neutralised by
   the claim. Rejected: Durable Objects / Redis / a separate service (scope), queue-first publish

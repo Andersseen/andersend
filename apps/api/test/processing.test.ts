@@ -2,7 +2,9 @@ import {
   claimEmail,
   completeAccepted,
   markSendStarted,
+  buildRecoveryReport,
   reconcileStaleClaims,
+  redispatchStaleQueued,
 } from "@andersseen/database";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
@@ -344,5 +346,132 @@ describe("interrupted processing", () => {
     const later = minutes(PROCESSING_LIMITS.leaseMs / 60_000 + 1, t0);
     const first = await reconcileStaleClaims(env.DB, { now: later, limit: 2, maxClaims: 10 });
     expect(first.released + first.unknown + first.exhausted).toBe(2);
+  });
+});
+
+describe("daily quota of the provider", () => {
+  const HOUR = 60 * 60_000;
+  const quota = () => new FakeProvider(rejectWith("e_daily_limit_exceeded", "quota"));
+  const pending = (id: string) =>
+    row<{ available_at: string; reason: string }>(
+      "SELECT available_at, reason FROM email_dispatches WHERE email_id = ? AND status = 'pending'",
+      id,
+    );
+  /** Publishes the pending intent, as the dispatcher does once it is due, and returns that time. */
+  async function publish(id: string): Promise<Date> {
+    const due = new Date((await pending(id))!.available_at);
+    await env.DB.prepare(
+      "UPDATE email_dispatches SET status = 'dispatched', dispatched_at = ?1 WHERE email_id = ?2 AND status = 'pending'",
+    )
+      .bind(due.toISOString(), id)
+      .run();
+    return due;
+  }
+
+  it("waits by the hour well past the claim and attempt budgets, then sends once", async () => {
+    const { id } = await queuedEmail();
+    const provider = quota();
+    let now = new Date();
+    for (let hour = 1; hour <= 30; hour++) {
+      await consume(job(id), { provider, now: () => now });
+      expect(await status(id)).toBe("queued");
+      const next = await pending(id);
+      expect(next?.reason).toBe("quota");
+      expect(Date.parse(next!.available_at) - now.getTime()).toBe(HOUR);
+      now = await publish(id);
+    }
+    // An early duplicate delivery changes nothing; a due one is sent exactly once.
+    const working = new FakeProvider();
+    await consume(job(id), { provider: working, now: () => minutes(-1, now) });
+    expect(working.calls).toBe(0);
+    await consume(job(id), { provider: working, now: () => now, successStatus: "sent" });
+    await consume(job(id), { provider: working, now: () => now, successStatus: "sent" });
+    expect(working.calls).toBe(1);
+    expect(await status(id)).toBe("sent");
+    // Only the attempt that was accepted counts.
+    expect(await row("SELECT claim_count, send_attempts FROM emails WHERE id = ?", id)).toEqual({
+      claim_count: 1,
+      send_attempts: 1,
+    });
+  });
+
+  it("keeps the ordinary retries available after waiting", async () => {
+    const { id } = await queuedEmail();
+    let now = new Date();
+    for (let i = 0; i < 4; i++) {
+      await consume(job(id), { provider: quota(), now: () => now });
+      now = await publish(id);
+    }
+    const busy = new FakeProvider(rejectWith("e_rate_limit_exceeded", "retryable"));
+    for (let i = 0; i < 3; i++) {
+      await consume(job(id), { provider: busy, now: () => now });
+      if (i < 2) now = await publish(id);
+    }
+    expect(busy.calls).toBe(3);
+    expect(await status(id)).toBe("failed");
+  });
+
+  it("fails with the quota code after 48 hours", async () => {
+    const { id } = await queuedEmail();
+    const provider = quota();
+    const start = new Date();
+    let now = start;
+    while ((await status(id)) === "queued") {
+      await consume(job(id), { provider, now: () => now });
+      if (await pending(id)) now = await publish(id);
+    }
+    expect(now.getTime() - start.getTime()).toBe(48 * HOUR);
+    expect(await row("SELECT status, error_code FROM emails WHERE id = ?", id)).toEqual({
+      status: "failed",
+      error_code: "e_daily_limit_exceeded",
+    });
+  });
+
+  it("starts a new 48-hour window when an operator resends the message", async () => {
+    const { id } = await queuedEmail();
+    const start = minutes(-60 * 72);
+    await consume(job(id), { provider: quota(), now: () => start });
+    await publish(id);
+    await env.DB.prepare(
+      "INSERT INTO email_dispatches (id, email_id, project_id, status, reason, available_at, created_at) VALUES (?1, ?2, ?3, 'dispatched', 'operator', ?4, ?4)",
+    )
+      .bind(`disp_op_${id}`, id, DEV_PROJECT_ID, minutes(-1).toISOString())
+      .run();
+    await consume(job(id), { provider: quota() });
+    expect(await status(id)).toBe("queued");
+  });
+
+  it("expires instead of waiting past the deadline", async () => {
+    const now = new Date();
+    const { id } = await queuedEmail({ expiresAt: minutes(30, now).toISOString() });
+    await consume(job(id), { provider: quota(), now: () => now });
+    expect(await row("SELECT status, error_code FROM emails WHERE id = ?", id)).toEqual({
+      status: "failed",
+      error_code: "message_expired",
+    });
+    expect(await pending(id)).toBeNull();
+  });
+
+  it("does not count the waits as lost queue messages, and shows them to the operator", async () => {
+    const { id } = await queuedEmail();
+    let now = new Date();
+    for (let i = 0; i < 6; i++) {
+      await consume(job(id), { provider: quota(), now: () => now });
+      if (i < 5) now = await publish(id);
+    }
+    const report = buildRecoveryReport({ now, limit: 200 }).retrying_emails;
+    const listed = await rows<{ emailId: string }>(report.sql, ...report.params);
+    expect(listed.map((e) => e.emailId)).toContain(id);
+
+    // The last queue message is lost: the safety net publishes the email again instead of failing it.
+    now = await publish(id);
+    await redispatchStaleQueued(env.DB, {
+      now: minutes(20, now),
+      limit: 50,
+      staleAfterMs: 10 * 60_000,
+      maxDispatches: 5,
+    });
+    expect(await status(id)).toBe("queued");
+    expect((await pending(id))?.reason).toBe("redispatch");
   });
 });

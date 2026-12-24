@@ -41,14 +41,16 @@ and unknown fields are checked before accepting (#18); `send()` reports status a
 (#20); browser tests in three engines in CI (#21); prerendered landing page, real 404, share
 metadata and `pnpm api:status` (#22); several projects in one dashboard, with one key each (#23).
 
-Proposed and not built: deferring sends when Cloudflare's daily
-quota runs out, delivery and bounce status, archiving a used template instead of refusing to delete
-it.
+When Cloudflare's daily quota runs out, a message waits and is tried every hour for up to 48 hours,
+never past its deadline (needs an API deploy).
+
+Proposed and not built: delivery and bounce status, archiving a used template instead of refusing to
+delete it.
 
 ## Known gaps
 
 - Emails stop at `sent`, which means accepted by Cloudflare, not delivered.
-- `E_DAILY_LIMIT_EXCEEDED` is a final failure: the message is not retried the next day.
+- While the daily quota is spent, waiting messages are not ordered or paced: each is tried hourly.
 - An uncertain provider outcome becomes `delivery_unknown` and needs an operator
   (`pnpm queue:recovery`); there is no exactly-once delivery.
 - Queued sensitive content is plaintext in D1 until delivery settles.

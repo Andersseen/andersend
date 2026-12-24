@@ -22,6 +22,8 @@ export interface EmailRecordForProcessing {
   sendAttempts: number;
   /** The message must never be handed to the provider at or after this ISO instant. */
   expiresAt?: string | null;
+  /** When this message first had to wait for the provider's daily quota (ISO), if it did. */
+  quotaDeferredSince?: string | null;
 }
 
 /** Proof of ownership of one processing attempt. Every write after the claim must present it. */
@@ -69,6 +71,14 @@ export interface EmailProcessingStore {
     claim: ProcessingClaim,
     retry: { code: string; attempt: number; retryAt: Date },
   ): Promise<boolean>;
+  /**
+   * The provider's daily quota is spent: back to `queued` until `retryAt`. Waiting is not a failed
+   * attempt, so this also gives back the claim and the send attempt that this claim used.
+   */
+  deferForQuota(
+    claim: ProcessingClaim,
+    deferral: { code: string; retryAt: Date },
+  ): Promise<boolean>;
   completeUnknown(claim: ProcessingClaim, reason: { code: string }): Promise<boolean>;
   /**
    * The message passed its deadline while this claim owned it and was never accepted by the
@@ -93,6 +103,9 @@ export const DEFAULT_RETRY_POLICY: RetryPolicy = {
 export function retryDelayMs(policy: RetryPolicy, attempt: number): number {
   return Math.min(policy.maxDelayMs, policy.baseDelayMs * 2 ** (attempt - 1));
 }
+
+/** Waiting for the provider's daily quota: one try every hour, for two days at most. */
+export const QUOTA_DEFERRAL = { intervalMs: 60 * 60_000, maxWaitMs: 48 * 60 * 60_000 };
 
 export interface ProcessEmailJobOptions {
   provider: EmailProvider;
@@ -123,6 +136,8 @@ export type ProcessEmailJobOutcome =
   | { outcome: "succeeded"; status: "sent" | "delivered"; providerMessageId: string }
   | { outcome: "failed"; code: string; message: string }
   | { outcome: "retry_scheduled"; code: string; attempt: number; retryAt: Date }
+  /** The daily quota is spent: nothing was sent and the message waits until `retryAt`. */
+  | { outcome: "quota_deferred"; code: string; retryAt: Date }
   | { outcome: "delivery_unknown"; code: string }
   /** The provider call finished but a newer owner/reconciler already changed the email. */
   | { outcome: "stale_claim"; providerOutcome: "accepted" | "rejected" | "unknown" }
@@ -176,7 +191,8 @@ async function callProvider(
  *  - "send started" is persisted before the provider is called;
  *  - provider execution and outcome persistence are separate steps: a storage failure after a
  *    successful provider call is never turned into a provider rejection;
- *  - only provider errors classified `retryable` are retried automatically (bounded, backed off);
+ *  - only provider errors classified `retryable` (bounded, backed off) or `quota` (hourly, bounded
+ *    by `QUOTA_DEFERRAL`) are retried automatically, and never past the message deadline;
  *    `unknown` outcomes end in `delivery_unknown` and are never resent automatically.
  */
 export async function processEmailJob(
@@ -284,17 +300,35 @@ export async function processEmailJob(
     return { outcome: "delivery_unknown", code: error.code };
   }
 
+  /** Rejected, and the next try could only run past the deadline: `failed` (expired), not queued. */
+  async function expireRejected(): Promise<ProcessEmailJobOutcome> {
+    const applied = await persist(() => store.completeExpired(claim));
+    if (applied === null) return { outcome: "persistence_failed", providerOutcome: "rejected" };
+    if (!applied) return { outcome: "stale_claim", providerOutcome: "rejected" };
+    return { outcome: "expired" };
+  }
+
+  if (error.classification === "quota") {
+    const at = now().getTime();
+    const retryAt = new Date(at + QUOTA_DEFERRAL.intervalMs);
+    const since = email.quotaDeferredSince ? Date.parse(email.quotaDeferredSince) : at;
+    if (retryAt.getTime() <= since + QUOTA_DEFERRAL.maxWaitMs) {
+      if (expiredAt(retryAt.getTime())) return expireRejected();
+      const applied = await persist(() =>
+        store.deferForQuota(claim, { code: error.code, retryAt }),
+      );
+      if (applied === null) return { outcome: "persistence_failed", providerOutcome: "rejected" };
+      if (!applied) return { outcome: "stale_claim", providerOutcome: "rejected" };
+      return { outcome: "quota_deferred", code: error.code, retryAt };
+    }
+  }
+
   const attempt = email.sendAttempts + 1;
   if (error.classification === "retryable" && attempt < policy.maxSendAttempts) {
     const retryAt = new Date(now().getTime() + retryDelayMs(policy, attempt));
     // A retry that could only run after the deadline will never run: the provider confirmed it did
     // NOT accept the previous attempt, so the truthful terminal state is `failed` (expired).
-    if (expiredAt(retryAt.getTime())) {
-      const applied = await persist(() => store.completeExpired(claim));
-      if (applied === null) return { outcome: "persistence_failed", providerOutcome: "rejected" };
-      if (!applied) return { outcome: "stale_claim", providerOutcome: "rejected" };
-      return { outcome: "expired" };
-    }
+    if (expiredAt(retryAt.getTime())) return expireRejected();
     const applied = await persist(() =>
       store.scheduleRetry(claim, { code: error.code, attempt, retryAt }),
     );
@@ -303,7 +337,7 @@ export async function processEmailJob(
     return { outcome: "retry_scheduled", code: error.code, attempt, retryAt };
   }
 
-  // permanent, configuration, or retries exhausted: the provider did not accept the message.
+  // permanent, configuration, or no retries or waiting time left: the provider did not accept the message.
   const failure = {
     code: error.code,
     message:
