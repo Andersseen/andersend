@@ -3,11 +3,12 @@ import type { EmailStatus } from "@andersseen/contracts";
 
 const STATUS_CLASSES: Record<EmailStatus, string> = {
   queued: "border-border bg-muted text-muted-foreground",
-  processing: "border-info/40 bg-info/10 text-info",
-  sent: "border-info/40 bg-info/10 text-info",
-  delivered: "border-success/40 bg-success/10 text-success",
-  failed: "border-destructive/40 bg-destructive/10 text-destructive",
-  delivery_unknown: "border-warning/40 bg-warning/10 text-warning",
+  processing: "border-info/40 bg-info/5 text-info",
+  sent: "border-info/40 bg-info/5 text-info",
+  delivered: "border-success/40 bg-success/5 text-success",
+  failed: "border-destructive/40 bg-destructive/5 text-destructive",
+  // Warning yellow is unreadable as text on a light background: only the border and dot carry it.
+  delivery_unknown: "border-warning/60 bg-warning/5 text-foreground",
 };
 
 const STATUS_LABELS: Record<EmailStatus, string> = {
@@ -27,7 +28,10 @@ const STATUS_LABELS: Record<EmailStatus, string> = {
       class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium"
       [class]="colorClasses()"
     >
-      <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-current"></span>
+      <span
+        class="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
+        [class.text-warning]="status() === 'delivery_unknown'"
+      ></span>
       {{ label() }}
     </span>
   `,

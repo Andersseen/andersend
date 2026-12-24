@@ -98,7 +98,7 @@ describe("SendEmailPage", () => {
       ],
     });
     await screen.findByRole("option", { name: "Welcome" });
-    await user.selectOptions(container.querySelector("select")!, "welcome");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Template" }), "welcome");
 
     const field = async (name: string) =>
       waitFor(() => {
@@ -108,6 +108,9 @@ describe("SendEmailPage", () => {
       });
     expect(await field("name")).toHaveValue("");
     expect(await field("name")).toHaveAttribute("placeholder", "Example: Andrii");
+    // Each field is announced by its own name, not by the group's.
+    expect(screen.getByRole("textbox", { name: "name" })).toBe(await field("name"));
+    expect(screen.getByRole("textbox", { name: "actionUrl" })).toBe(await field("actionUrl"));
     // Fields follow the content: used-without-example is listed, example-without-use is not.
     expect(await field("noExample")).toHaveValue("");
     expect(container.querySelector("#var-unused")).toBeNull();

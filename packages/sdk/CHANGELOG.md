@@ -10,6 +10,8 @@ All notable changes to `@andersseen/andersend` are documented here. The format f
 
 - `client.send()` also returns `status` and `replayed`, so a retry can tell that the earlier message
   had already failed. `EmailSender` is unchanged and still satisfied.
+- `DashboardStats.acceptedRate` (optional): emails the provider accepted, over those with a known
+  result. Absent when the server predates it.
 - `ApiKey.sendLimits` (optional) and the `ApiKeySendLimits` type: the effective per-key sending
   limits reported by `apiKeys.list()`. Absent when the server predates it.
 

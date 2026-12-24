@@ -23,6 +23,7 @@ import {
   VoltHint,
   VoltInput,
   VoltLabel,
+  VoltNativeSelect,
   VoltTabs,
   VoltTabsContent,
   VoltTabsList,
@@ -32,6 +33,7 @@ import {
 import { ApiClientService } from "../../core/api-client.service";
 import { DashboardApiError } from "../../core/dashboard-api";
 import { ToastService } from "../../core/toast.service";
+import { AppEmailPreview } from "../../shared/email-preview";
 
 function parseRecipients(value: string): string[] {
   return value
@@ -70,11 +72,13 @@ function sendFormValidator(control: AbstractControl): ValidationErrors | null {
     VoltHint,
     VoltError,
     VoltInput,
+    VoltNativeSelect,
     VoltTextarea,
     VoltTabs,
     VoltTabsList,
     VoltTabsTrigger,
     VoltTabsContent,
+    AppEmailPreview,
   ],
   template: `
     <div class="flex flex-col gap-6">
@@ -85,7 +89,7 @@ function sendFormValidator(control: AbstractControl): ValidationErrors | null {
         </p>
       </div>
 
-      <div class="grid gap-6 lg:grid-cols-2">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <form [formGroup]="form" (ngSubmit)="submit()" class="flex flex-col gap-5" novalidate>
           <volt-form-field>
             <volt-label htmlFor="from">From</volt-label>
@@ -111,8 +115,8 @@ function sendFormValidator(control: AbstractControl): ValidationErrors | null {
           <volt-form-field>
             <volt-label htmlFor="template">Template</volt-label>
             <select
+              voltNativeSelect
               id="template"
-              class="flex h-10 w-full cursor-pointer rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               (change)="selectTemplate($any($event.target).value)"
             >
               <option value="">No template (raw HTML/text)</option>
@@ -122,35 +126,29 @@ function sendFormValidator(control: AbstractControl): ValidationErrors | null {
             </select>
           </volt-form-field>
 
-          @if (selectedTemplate(); as template) {
-            <volt-form-field>
-              <volt-label>Variables</volt-label>
+          @if (selectedTemplate()) {
+            <fieldset class="flex min-w-0 flex-col gap-2" aria-describedby="variables-hint">
+              <legend class="mb-2 text-sm font-medium leading-none">Variables</legend>
               <div class="flex flex-col gap-3 rounded-lg border border-border p-3">
                 @for (name of variableNames(); track name) {
-                  <div class="flex flex-col gap-1">
-                    <label
-                      [attr.for]="'var-' + name"
-                      class="text-xs font-medium text-muted-foreground"
-                      >{{ name }}</label
-                    >
+                  <volt-form-field>
+                    <volt-label [htmlFor]="'var-' + name">{{ name }}</volt-label>
                     <volt-input
                       [id]="'var-' + name"
                       [formControl]="variableControl(name)"
                       [placeholder]="examplePlaceholder(name)"
                     />
                     @if (isVariableMissing(name)) {
-                      <p class="text-sm font-medium text-destructive" role="alert">
-                        {{ name }} is required.
-                      </p>
+                      <volt-error>{{ name }} is required.</volt-error>
                     }
-                  </div>
+                  </volt-form-field>
                 }
               </div>
-              <volt-hint
-                >Every variable is required. Empty fields show the example value in the preview
-                only; it is never sent.</volt-hint
-              >
-            </volt-form-field>
+              <p id="variables-hint" class="text-sm text-muted-foreground">
+                Every variable is required. Empty fields show the example value in the preview only;
+                it is never sent.
+              </p>
+            </fieldset>
           } @else {
             <volt-form-field>
               <volt-label htmlFor="subject">Subject</volt-label>
@@ -193,14 +191,11 @@ function sendFormValidator(control: AbstractControl): ValidationErrors | null {
                 <volt-tabs-trigger value="text">Plain text</volt-tabs-trigger>
               </volt-tabs-list>
               <volt-tabs-content value="html">
-                <div
-                  class="prose prose-sm max-w-none rounded-lg border border-border bg-background p-4"
-                  [innerHTML]="previewHtml()"
-                ></div>
+                <app-email-preview [html]="previewHtml()" />
               </volt-tabs-content>
               <volt-tabs-content value="text">
                 <pre
-                  class="whitespace-pre-wrap rounded-lg border border-border bg-background p-4 text-sm"
+                  class="whitespace-pre-wrap wrap-anywhere rounded-lg border border-border bg-background p-4 text-sm"
                   >{{ previewText() }}</pre
                 >
               </volt-tabs-content>

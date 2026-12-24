@@ -9,6 +9,7 @@ const RECENT_EMAILS_LIMIT = 5;
 interface CountRow {
   total: number;
   sent_today: number;
+  accepted: number;
   delivered: number;
   failed: number;
 }
@@ -30,6 +31,11 @@ function lastNDays(days: number): string[] {
   return result;
 }
 
+/** One decimal, or null when there is nothing to divide by. */
+function percentage(part: number, whole: number): number | null {
+  return whole > 0 ? Math.round((part / whole) * 1000) / 10 : null;
+}
+
 export async function getDashboardStats(
   db: D1Database,
   projectId: string,
@@ -39,6 +45,7 @@ export async function getDashboardStats(
       `SELECT
          COUNT(*) AS total,
          SUM(CASE WHEN status IN ('sent', 'delivered') AND date(created_at) = date('now') THEN 1 ELSE 0 END) AS sent_today,
+         SUM(CASE WHEN status IN ('sent', 'delivered') THEN 1 ELSE 0 END) AS accepted,
          SUM(CASE WHEN status = 'delivered' THEN 1 ELSE 0 END) AS delivered,
          SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
        FROM emails
@@ -48,10 +55,13 @@ export async function getDashboardStats(
     .first<CountRow>();
 
   const total = countsRow?.total ?? 0;
+  const accepted = countsRow?.accepted ?? 0;
   const delivered = countsRow?.delivered ?? 0;
   const failed = countsRow?.failed ?? 0;
   const sentToday = countsRow?.sent_today ?? 0;
-  const deliveryRate = total > 0 ? Math.round((delivered / total) * 1000) / 10 : 0;
+  const deliveryRate = percentage(delivered, total) ?? 0;
+  // Queued, processing and unknown outcomes are left out: nobody knows yet how they ended.
+  const acceptedRate = percentage(accepted, accepted + failed);
 
   const templatesCountRow = await db
     .prepare("SELECT COUNT(*) AS count FROM templates WHERE project_id = ?1")
@@ -100,6 +110,7 @@ export async function getDashboardStats(
     delivered,
     failed,
     deliveryRate,
+    acceptedRate,
     activeTemplates,
     recentActivity,
     recentEmails: recentEmailsResult.results.map(mapEmailRow),

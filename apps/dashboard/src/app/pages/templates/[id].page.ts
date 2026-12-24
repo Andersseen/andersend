@@ -1,7 +1,8 @@
+import type { RouteMeta } from "@analogjs/router";
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from "@angular/core";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import type { Template } from "@andersseen/contracts";
-import { renderTemplate } from "@andersseen/email-core";
+import { extractVariableNames, renderTemplate } from "@andersseen/email-core";
 import {
   VoltButton,
   VoltCard,
@@ -23,11 +24,22 @@ import {
 import { LmnArrowLeftIcon } from "lumen-icons/arrow-left";
 import { ApiClientService } from "../../core/api-client.service";
 import { ToastService } from "../../core/toast.service";
+import { AppEmailPreview } from "../../shared/email-preview";
 import { AppErrorState } from "../../shared/error-state";
+
+const LEAVE_WARNING = "This template has unsaved changes. Leave without saving them?";
+
+export const routeMeta: RouteMeta = {
+  canDeactivate: [
+    (page) => !(page as TemplateDetailsPage).hasUnsavedChanges() || window.confirm(LEAVE_WARNING),
+  ],
+};
 
 @Component({
   selector: "app-template-details-page",
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Closing or reloading the tab does not go through the router.
+  host: { "(window:beforeunload)": "warnBeforeUnload($event)" },
   imports: [
     RouterLink,
     VoltButton,
@@ -46,6 +58,7 @@ import { AppErrorState } from "../../shared/error-state";
     VoltTabsList,
     VoltTabsTrigger,
     VoltTabsContent,
+    AppEmailPreview,
     AppErrorState,
     LmnArrowLeftIcon,
   ],
@@ -74,7 +87,7 @@ import { AppErrorState } from "../../shared/error-state";
           </volt-button>
         </div>
 
-        <div class="grid gap-6 lg:grid-cols-2">
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div class="flex flex-col gap-5">
             <volt-form-field>
               <volt-label htmlFor="name">Name</volt-label>
@@ -108,29 +121,24 @@ import { AppErrorState } from "../../shared/error-state";
             </volt-form-field>
 
             @if (variableNames().length) {
-              <volt-form-field>
-                <volt-label>Example variables</volt-label>
+              <fieldset class="flex min-w-0 flex-col gap-2" aria-describedby="examples-hint">
+                <legend class="mb-2 text-sm font-medium leading-none">Example variables</legend>
                 <div class="flex flex-col gap-3 rounded-lg border border-border p-3">
                   @for (name of variableNames(); track name) {
-                    <div class="flex flex-col gap-1">
-                      <label
-                        [attr.for]="'var-' + name"
-                        class="text-xs font-medium text-muted-foreground"
-                        >{{ name }}</label
-                      >
+                    <volt-form-field>
+                      <volt-label [htmlFor]="'var-' + name">{{ name }}</volt-label>
                       <volt-input
                         [id]="'var-' + name"
                         [value]="variableValues()[name] ?? ''"
                         (valueChange)="setVariable(name, $event)"
                       />
-                    </div>
+                    </volt-form-field>
                   }
                 </div>
-                <volt-hint
-                  >Examples for this preview and the Send email form. They are never
-                  sent.</volt-hint
-                >
-              </volt-form-field>
+                <p id="examples-hint" class="text-sm text-muted-foreground">
+                  Examples for this preview and the Send email form. They are never sent.
+                </p>
+              </fieldset>
             }
           </div>
 
@@ -146,21 +154,18 @@ import { AppErrorState } from "../../shared/error-state";
                   <volt-tabs-trigger value="text">Plain text</volt-tabs-trigger>
                 </volt-tabs-list>
                 <volt-tabs-content value="html">
-                  <div
-                    class="prose prose-sm max-w-none rounded-lg border border-border bg-background p-4"
-                    [innerHTML]="preview().html"
-                  ></div>
+                  <app-email-preview [html]="preview().html" />
                 </volt-tabs-content>
                 <volt-tabs-content value="text">
                   <pre
-                    class="whitespace-pre-wrap rounded-lg border border-border bg-background p-4 text-sm"
+                    class="whitespace-pre-wrap wrap-anywhere rounded-lg border border-border bg-background p-4 text-sm"
                     >{{ preview().text }}</pre
                   >
                 </volt-tabs-content>
               </volt-tabs>
               @if (preview().missingVariables.length) {
-                <p class="mt-3 text-xs text-warning">
-                  Missing values for: {{ preview().missingVariables.join(", ") }}
+                <p class="mt-3 text-xs text-muted-foreground">
+                  Variables without an example: {{ preview().missingVariables.join(", ") }}
                 </p>
               }
             </volt-card-content>
@@ -185,12 +190,27 @@ export default class TemplateDetailsPage {
   protected readonly html = signal("");
   protected readonly text = signal("");
   protected readonly variableValues = signal<Record<string, string>>({});
-  protected readonly variableNames = computed(() => Object.keys(this.variableValues()));
+  /** One field per variable the content uses, whether or not it had an example before. */
+  protected readonly variableNames = computed(() =>
+    extractVariableNames(`${this.subject()}${this.html()}${this.text()}`),
+  );
+  /** What saving sends: an example is kept only while the content uses it and it is filled in. */
+  private readonly draft = computed(() => ({
+    name: this.name(),
+    subject: this.subject(),
+    html: this.html(),
+    text: this.text(),
+    variables: this.examples(),
+  }));
+  private readonly savedDraft = signal("");
+  readonly hasUnsavedChanges = computed(
+    () => this.template() !== null && JSON.stringify(this.draft()) !== this.savedDraft(),
+  );
 
   protected readonly preview = computed(() =>
     renderTemplate(
       { subject: this.subject(), html: this.html(), text: this.text() },
-      this.variableValues(),
+      this.examples(),
     ),
   );
 
@@ -216,11 +236,25 @@ export default class TemplateDetailsPage {
           Object.entries(template.variables).map(([key, value]) => [key, String(value)]),
         ),
       );
+      this.savedDraft.set(JSON.stringify(this.draft()));
     } catch {
       this.error.set("Could not load this template from the API.");
     } finally {
       this.loading.set(false);
     }
+  }
+
+  private examples(): Record<string, string> {
+    const values = this.variableValues();
+    return Object.fromEntries(
+      this.variableNames()
+        .filter((name) => Object.hasOwn(values, name) && values[name] !== "")
+        .map((name) => [name, values[name]!]),
+    );
+  }
+
+  protected warnBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.hasUnsavedChanges()) event.preventDefault();
   }
 
   protected setVariable(name: string, value: string): void {
@@ -232,15 +266,11 @@ export default class TemplateDetailsPage {
     if (!template) return;
 
     this.saving.set(true);
+    const draft = this.draft();
     try {
-      const updated = await this.api.client.templates.update(template.id, {
-        name: this.name(),
-        subject: this.subject(),
-        html: this.html(),
-        text: this.text(),
-        variables: this.variableValues(),
-      });
+      const updated = await this.api.client.templates.update(template.id, draft);
       this.template.set(updated);
+      this.savedDraft.set(JSON.stringify(draft));
       this.toast.success("Template saved.", "Saved");
     } catch {
       this.toast.error("Failed to save the template.");

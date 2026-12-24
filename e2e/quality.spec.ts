@@ -1,0 +1,97 @@
+/** Layout and accessibility checks on every dashboard page, at a phone and a laptop width. */
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const API = "http://localhost:8787";
+const AUTH = { Authorization: "Bearer and_dev_local" };
+
+const WIDTHS = [360, 1280];
+
+/** Every route, with the text that says its data has arrived. */
+let pages: Array<{ name: string; path: string; ready: string | RegExp }>;
+
+test.beforeAll(async ({ request }) => {
+  // Long values are what breaks a layout: a long subject, address and message id.
+  const sent = await request.post(`${API}/v1/emails`, {
+    headers: AUTH,
+    data: {
+      to: [`${"long-recipient-".repeat(3)}@a-rather-long-domain-name.example.com`],
+      subject: `Layout check with a subject that is much longer than the column ${"word ".repeat(12)}`,
+      html: `<p style="color:#0a0">${"unbroken".repeat(40)}</p>`,
+    },
+  });
+  expect(sent.status()).toBe(202);
+  const { id } = (await sent.json()) as { id: string };
+  const list = await request.get(`${API}/v1/templates`, { headers: AUTH });
+  const { data } = (await list.json()) as { data: Array<{ id: string }> };
+  const [template] = data;
+  pages = [
+    { name: "overview", path: "/", ready: "Recent emails" },
+    { name: "emails", path: "/emails", ready: /Page 1 of/ },
+    { name: "send email", path: "/emails/new", ready: "Preview" },
+    { name: "email details", path: `/emails/${id}`, ready: "Event timeline" },
+    { name: "templates", path: "/templates", ready: /Variables:/ },
+    { name: "template editor", path: `/templates/${template!.id}`, ready: "Preview" },
+    { name: "API keys", path: "/api-keys", ready: "Emails / hour" },
+    { name: "settings", path: "/settings", ready: "Settings" },
+  ];
+});
+
+/** Entrance animations fade content in, and axe measures the contrast of what is painted. */
+async function open(page: Page, path: string, ready: string | RegExp) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(path);
+  await expect(page.locator("main").getByText(ready).first()).toBeVisible();
+}
+
+/** Every status has its own color, and local data never holds all of them. */
+async function showEveryStatus(page: Page) {
+  await page.route("**/bff/v1/emails?*", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as { data: Array<{ status: string }> };
+    const statuses = ["queued", "processing", "sent", "delivered", "failed", "delivery_unknown"];
+    body.data.forEach((email, index) => (email.status = statuses[index % statuses.length]!));
+    await route.fulfill({ response, json: body });
+  });
+}
+
+for (const width of WIDTHS) {
+  test(`no page scrolls sideways at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    for (const { name, path, ready } of pages) {
+      await open(page, path, ready);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect.soft(overflow, `${name} overflows`).toBeLessThanOrEqual(0);
+    }
+  });
+
+  // The other color scheme has its own colors, so its contrast is measured too.
+  const colorScheme = width === 360 ? "dark" : "light";
+  test(`no accessibility violations at ${width}px, ${colorScheme}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width, height: 800 });
+    await page.addInitScript(
+      (theme) => localStorage.setItem("andersend-theme", theme),
+      colorScheme,
+    );
+    await showEveryStatus(page);
+    for (const { name, path, ready } of pages) {
+      await open(page, path, ready);
+      if (path === "/emails/new") {
+        await page.getByRole("combobox", { name: "Template" }).selectOption({ index: 1 });
+        await expect(page.getByRole("group", { name: "Variables" })).toBeVisible();
+      }
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      const found = violations.map((violation) => ({
+        rule: violation.id,
+        elements: violation.nodes.map((node) => ({
+          target: node.target.join(" "),
+          reason: node.any[0]?.message ?? node.all[0]?.message ?? node.none[0]?.message,
+        })),
+      }));
+      expect.soft(found, name).toEqual([]);
+    }
+  });
+}

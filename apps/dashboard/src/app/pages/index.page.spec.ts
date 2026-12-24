@@ -12,7 +12,8 @@ const mockStats: DashboardStats = {
   sentToday: 5,
   delivered: 38,
   failed: 4,
-  deliveryRate: 90.5,
+  deliveryRate: 0,
+  acceptedRate: 90.5,
   activeTemplates: 3,
   recentActivity: [
     { date: "2026-01-01", sent: 4, delivered: 4, failed: 0 },
@@ -58,7 +59,7 @@ describe("OverviewPage", () => {
     });
 
     expect(screen.getByText("Sent today")).toBeInTheDocument();
-    expect(screen.getByText("Delivery rate")).toBeInTheDocument();
+    expect(screen.getByText("Accepted by the provider")).toBeInTheDocument();
     expect(screen.getByText("Mock provider")).toBeInTheDocument();
 
     await fixture.whenStable();
