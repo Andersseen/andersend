@@ -70,6 +70,19 @@ describe("parseEmailAddress", () => {
 });
 
 describe("emailAddressSchema", () => {
+  it.each([
+    "Ana <ana@x.com>",
+    "ana@x.com",
+    "Pérez Ana <ana@x.com>",
+    "Pérez, Ana <ana@x.com>",
+    "a,b@x.com",
+    "a@b@x.com",
+    '"Ana" <ana@x.com>',
+    "ana@x",
+  ])("agrees with parseEmailAddress on %j", (value) => {
+    expect(emailAddressSchema.safeParse(value).success).toBe(parseEmailAddress(value) !== null);
+  });
+
   it("rejects control characters (header injection) but keeps valid forms", () => {
     expect(emailAddressSchema.safeParse("Andersend <no-reply@andersseen.dev>").success).toBe(true);
     expect(emailAddressSchema.safeParse("a@b.example\r\nBcc: x@y.example").success).toBe(false);

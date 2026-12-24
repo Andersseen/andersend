@@ -292,17 +292,23 @@ describe("state-changing requests", () => {
   it("forwards a same-origin write with only the fields sent", async () => {
     const { worker, upstream } = setup(accepted);
     const response = await worker.fetch(
-      await write(
-        "/bff/v1/emails",
-        { ...email, projectId: "other" },
-        { "Idempotency-Key": "abc-1" },
-      ),
+      await write("/bff/v1/emails", email, { "Idempotency-Key": "abc-1" }),
       env(),
     );
     expect(response.status).toBe(202);
     const init = upstream.mock.calls[0]![1]!;
     expect(JSON.parse(String(init.body))).toEqual(email);
     expect(new Headers(init.headers).get("Idempotency-Key")).toBe("abc-1");
+  });
+
+  it("rejects a send with an unknown field instead of forwarding or dropping it", async () => {
+    const { worker, upstream } = setup(accepted);
+    const response = await worker.fetch(
+      await write("/bff/v1/emails", { ...email, projectId: "other" }),
+      env(),
+    );
+    expect(response.status).toBe(422);
+    expect(upstream).not.toHaveBeenCalled();
   });
 
   it("does not inject schema defaults into a template update", async () => {

@@ -1,29 +1,7 @@
 import { z } from "zod";
 
-/**
- * Matches a bare email address or an RFC 5322 "display name" form, e.g.
- * `Andersend <no-reply@andersseen.dev>`. Kept intentionally simple: this is a
- * personal platform, not a full RFC 5322 parser.
- */
-const EMAIL_ADDRESS_PATTERN =
-  /^(?:[^<>]+<[^\s<>]+@[^\s<>]+\.[^\s<>]+>|[^\s<>]+@[^\s<>]+\.[^\s<>]+)$/;
-
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
-
-export const emailAddressSchema = z
-  .string()
-  .trim()
-  .min(3)
-  .max(320)
-  // CR/LF and other control characters would allow header injection downstream.
-  .refine((value) => !CONTROL_CHARACTERS.test(value), "Must not contain control characters")
-  .regex(
-    EMAIL_ADDRESS_PATTERN,
-    'Must be an email address, optionally formatted as "Name <email@example.com>"',
-  );
-
-export type EmailAddress = z.infer<typeof emailAddressSchema>;
 
 export function extractEmailAddress(address: string): string {
   const match = /<([^>]+)>/.exec(address);
@@ -45,8 +23,11 @@ const NAMED_MAILBOX = /^([^<>\r\n]+)<([^\s<>]+)>$/;
 /**
  * Strictly parses `user@example.com` or `Name <user@example.com>`. Returns `null` for anything
  * malformed, including control characters (header injection), multiple addresses, or nested angle
- * brackets. Use this — not the loose `emailAddressSchema` regex — wherever an address is compared
- * against a policy.
+ * brackets. The only address rule in the platform: requests, the sender policy, the provider and the
+ * SDK all use it, so an accepted address is one the provider adapter can send to.
+ *
+ * Quoted display names (`"Pérez, Ana" <...>`) are not supported: Cloudflare does not document how
+ * it escapes them, so accepting them could produce a malformed header.
  */
 export function parseEmailAddress(address: string): ParsedEmailAddress | null {
   const trimmed = address.trim();
@@ -61,6 +42,23 @@ export function parseEmailAddress(address: string): ParsedEmailAddress | null {
   if (!bare) return null;
   return { name, email: mailbox.toLowerCase(), domain: (bare[1] ?? "").toLowerCase() };
 }
+
+/** An address in a REQUEST. */
+export const emailAddressSchema = z
+  .string()
+  .trim()
+  .refine(
+    (value) => parseEmailAddress(value) !== null,
+    'Must be an email address, optionally formatted as "Name <email@example.com>" without commas, semicolons, quotes or backslashes in the name',
+  );
+
+export type EmailAddress = z.infer<typeof emailAddressSchema>;
+
+/**
+ * An address in a RESPONSE. Deliberately not validated: rows accepted under an older, looser rule
+ * must stay readable.
+ */
+export const storedEmailAddressSchema = z.string();
 
 export const MAX_SUBJECT_LENGTH = 998;
 
