@@ -12,6 +12,7 @@ import {
 } from "@andersseen/database";
 import { renderTemplate } from "@andersseen/email-core";
 import { Hono } from "hono";
+import { assertContentSize } from "../lib/content-size";
 import { AppError } from "../lib/errors";
 import { validate } from "../lib/validation";
 import { requireScope } from "../middleware/authorize";
@@ -30,7 +31,9 @@ templatesRoute.post(
   validate("json", createTemplateInputSchema),
   async (c) => {
     const input = c.req.valid("json");
+    assertContentSize(input.subject, input.html, input.text, input.variables);
     const template = await createTemplate(c.env.DB, c.get("projectId"), input);
+    if (!template) throw new AppError("conflict", "A template with this slug already exists");
     return c.json(template, 201);
   },
 );
@@ -47,6 +50,10 @@ templatesRoute.put(
   validate("json", updateTemplateInputSchema),
   async (c) => {
     const input = c.req.valid("json");
+    const existing = await getTemplateById(c.env.DB, c.get("projectId"), c.req.param("id"));
+    if (!existing) throw new AppError("not_found", "Template not found");
+    const next = { ...existing, ...input };
+    assertContentSize(next.subject, next.html, next.text, next.variables);
     const template = await updateTemplate(c.env.DB, c.get("projectId"), c.req.param("id"), input);
     if (!template) throw new AppError("not_found", "Template not found");
     return c.json(template);
@@ -54,8 +61,11 @@ templatesRoute.put(
 );
 
 templatesRoute.delete("/:id", requireScope("templates:write"), async (c) => {
-  const deleted = await deleteTemplate(c.env.DB, c.get("projectId"), c.req.param("id"));
-  if (!deleted) throw new AppError("not_found", "Template not found");
+  const result = await deleteTemplate(c.env.DB, c.get("projectId"), c.req.param("id"));
+  if (result === "not_found") throw new AppError("not_found", "Template not found");
+  if (result === "in_use") {
+    throw new AppError("conflict", "This template was used by stored emails and cannot be deleted");
+  }
   return c.body(null, 204);
 });
 

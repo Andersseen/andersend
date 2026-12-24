@@ -20,6 +20,7 @@ import {
 import { renderTemplate } from "@andersseen/email-core";
 import { Hono } from "hono";
 import { dispatchAccepted } from "../lib/dispatcher";
+import { assertContentSize } from "../lib/content-size";
 import { AppError } from "../lib/errors";
 import {
   canonicalizeRequest,
@@ -181,6 +182,9 @@ emailsRoute.post(
       ]);
     }
 
+    const storedVariables = sensitive ? null : (input.variables ?? null);
+    assertContentSize(subject, html, text, storedVariables);
+
     const requestId = c.get("requestId");
     // Newly accepted logical emails only: consumed in the acceptance transaction below, so a
     // replay (answered above) and a rolled-back concurrent duplicate never spend the allowance.
@@ -204,7 +208,7 @@ emailsRoute.post(
           templateId,
           templateSlug,
           // Sensitive messages never persist variables (the repository enforces it as well).
-          variables: sensitive ? null : (input.variables ?? null),
+          variables: storedVariables,
           html,
           text,
           sensitive,

@@ -1,21 +1,38 @@
 import { z } from "zod";
 import { emailStatusSchema } from "./email-status";
 import { paginatedResponseSchema, paginationQuerySchema } from "./pagination";
-import { emailAddressSchema, slugSchema, templateVariablesSchema } from "./shared";
+import {
+  emailAddressSchema,
+  slugSchema,
+  storedEmailAddressSchema,
+  subjectProblem,
+  templateVariablesSchema,
+} from "./shared";
 
 export const MIN_EXPIRES_IN_SECONDS = 30;
 export const MAX_EXPIRES_IN_SECONDS = 7 * 24 * 60 * 60;
 export const MAX_SENSITIVE_EXPIRES_IN_SECONDS = 24 * 60 * 60;
 export const DEFAULT_SENSITIVE_EXPIRES_IN_SECONDS = 15 * 60;
 
+/** Cloudflare's limit for `to`, `cc` and `bcc` combined. */
+export const MAX_RECIPIENTS = 50;
+
+/** Strict: an unsupported field such as `attachments` is an error, never silently dropped. */
 export const sendEmailRequestSchema = z
-  .object({
+  .strictObject({
     from: emailAddressSchema.optional(),
-    to: z.array(emailAddressSchema).min(1).max(50),
-    cc: z.array(emailAddressSchema).max(50).optional(),
-    bcc: z.array(emailAddressSchema).max(50).optional(),
+    to: z.array(emailAddressSchema).min(1).max(MAX_RECIPIENTS),
+    cc: z.array(emailAddressSchema).max(MAX_RECIPIENTS).optional(),
+    bcc: z.array(emailAddressSchema).max(MAX_RECIPIENTS).optional(),
     replyTo: emailAddressSchema.optional(),
-    subject: z.string().trim().min(1).max(998).optional(),
+    subject: z
+      .string()
+      .trim()
+      .superRefine((value, ctx) => {
+        const problem = subjectProblem(value);
+        if (problem) ctx.addIssue({ code: "custom", message: problem });
+      })
+      .optional(),
     template: slugSchema.optional(),
     variables: templateVariablesSchema.optional(),
     html: z.string().max(500_000).optional(),
@@ -45,6 +62,10 @@ export const sendEmailRequestSchema = z
       message: `Sensitive messages may not expire later than ${MAX_SENSITIVE_EXPIRES_IN_SECONDS} seconds`,
       path: ["expiresInSeconds"],
     },
+  )
+  .refine(
+    ({ to, cc, bcc }) => to.length + (cc?.length ?? 0) + (bcc?.length ?? 0) <= MAX_RECIPIENTS,
+    { message: `At most ${MAX_RECIPIENTS} recipients in to, cc and bcc combined`, path: ["to"] },
   )
   .refine((value) => Boolean(value.template) || Boolean(value.subject), {
     message: "Either `template` or `subject` must be provided",
@@ -82,11 +103,11 @@ export const emailResponseSchema = z.object({
   id: z.string(),
   projectId: z.string(),
   providerMessageId: z.string().nullable(),
-  from: emailAddressSchema,
-  to: z.array(emailAddressSchema),
-  cc: z.array(emailAddressSchema),
-  bcc: z.array(emailAddressSchema),
-  replyTo: emailAddressSchema.nullable(),
+  from: storedEmailAddressSchema,
+  to: z.array(storedEmailAddressSchema),
+  cc: z.array(storedEmailAddressSchema),
+  bcc: z.array(storedEmailAddressSchema),
+  replyTo: storedEmailAddressSchema.nullable(),
   subject: z.string().nullable(),
   templateId: z.string().nullable(),
   templateSlug: z.string().nullable(),

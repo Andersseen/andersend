@@ -40,6 +40,20 @@ in previews. Variables the template does not use are ignored. If you replace a p
 `subject`, `html` or `text`, the variables of that part are not required. The final subject must not
 be empty, exceed 998 characters or contain control characters.
 
+## What a send request may contain
+
+`POST /v1/emails` rejects with `422` anything that could only fail later:
+
+- **Addresses:** `user@example.com` or `Name <user@example.com>`. The name may not contain commas,
+  semicolons, quotes or backslashes (write `Ana Pérez`, not `Pérez, Ana`).
+- **Recipients:** at most 50 in `to`, `cc` and `bcc` combined.
+- **Size:** `html` and `text` up to 500 000 characters each, and subject, bodies and variables up to
+  1 500 000 UTF-8 bytes in total after rendering.
+- **Fields:** unknown ones, such as `attachments` or `headers`, are an error. They used to be ignored.
+
+Creating a template with a slug that already exists, or deleting a template that stored emails use,
+answers `409 conflict`.
+
 ## Calling it from another project
 
 Server-side only (never ship a key to a browser):

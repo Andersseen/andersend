@@ -36,17 +36,19 @@ export async function getTemplateBySlug(
   return row ? mapTemplateRow(row) : null;
 }
 
+/** Returns `null` when the project already has a template with this slug. */
 export async function createTemplate(
   db: D1Database,
   projectId: string,
   input: CreateTemplateInput,
-): Promise<Template> {
+): Promise<Template | null> {
   const id = createId("tmpl");
   const now = new Date().toISOString();
-  await db
+  const result = await db
     .prepare(
       `INSERT INTO templates (id, project_id, name, slug, subject, html, text, variables, created_at, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)`,
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
+       ON CONFLICT (project_id, slug) DO NOTHING`,
     )
     .bind(
       id,
@@ -60,6 +62,7 @@ export async function createTemplate(
       now,
     )
     .run();
+  if ((result.meta.changes ?? 0) === 0) return null;
 
   return {
     id,
@@ -112,14 +115,21 @@ export async function updateTemplate(
   return next;
 }
 
+export type DeleteTemplateResult = "deleted" | "in_use" | "not_found";
+
+/** Stored emails reference their template, so one that was used is kept (`in_use`). */
 export async function deleteTemplate(
   db: D1Database,
   projectId: string,
   id: string,
-): Promise<boolean> {
+): Promise<DeleteTemplateResult> {
   const result = await db
-    .prepare("DELETE FROM templates WHERE project_id = ?1 AND id = ?2")
+    .prepare(
+      `DELETE FROM templates WHERE project_id = ?1 AND id = ?2
+         AND NOT EXISTS (SELECT 1 FROM emails WHERE emails.template_id = ?2)`,
+    )
     .bind(projectId, id)
     .run();
-  return (result.meta.changes ?? 0) > 0;
+  if ((result.meta.changes ?? 0) > 0) return "deleted";
+  return (await getTemplateById(db, projectId, id)) ? "in_use" : "not_found";
 }

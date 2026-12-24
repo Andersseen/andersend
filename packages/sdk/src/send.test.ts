@@ -109,6 +109,10 @@ describe("client.send", () => {
     ["text", { text: "" }],
     ["from", { from: "a@b.co\nBcc: x@y.co" }],
     ["replyTo", { replyTo: "nope" }],
+    // Rules the API enforces: accepting these locally would only move the failure to the server.
+    ["to", { to: "Ana <a@b.co>" }],
+    ["from", { from: "Pérez, Ana <a@b.co>" }],
+    ["replyTo", { replyTo: '"Ana" <a@b.co>' }],
   ])("rejects invalid %s locally without calling the network", async (field, patch) => {
     const { client, fetchMock } = setup();
     const error = await client.send({ ...message, ...patch }).catch((e: unknown) => e);

@@ -3,7 +3,9 @@ import {
   MAX_SENSITIVE_EXPIRES_IN_SECONDS,
   MIN_EXPIRES_IN_SECONDS,
   isValidIdempotencyKey,
+  parseEmailAddress,
   sendEmailAcceptedResponseSchema,
+  subjectProblem,
 } from "@andersseen/contracts";
 import {
   AndersendAuthError,
@@ -79,39 +81,22 @@ export interface SendMessage {
 }
 
 const MAX_BODY = 500_000;
-const MAX_SUBJECT = 998;
-const BARE_ADDRESS = /^[^\s<>,;"()[\]\\]+@[^\s<>,;"()[\]\\@]+\.[^\s<>,;"()[\]\\@]+$/;
-const NAMED_ADDRESS = /^[^<>\r\n]+<[^\s<>,;]+@[^\s<>,;@]+\.[^\s<>,;@]+>$/;
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 function validate(message: SendMessage, defaultFrom?: string): string[] {
   const bad: string[] = [];
   const m = message as Partial<Record<keyof SendMessage, unknown>>;
   const str = (v: unknown): v is string => typeof v === "string";
 
-  if (!str(m.to) || m.to.length > 320 || !BARE_ADDRESS.test(m.to.trim())) bad.push("to");
-  if (
-    !str(m.subject) ||
-    !m.subject.trim() ||
-    m.subject.length > MAX_SUBJECT ||
-    CONTROL_CHARS.test(m.subject)
-  ) {
-    bad.push("subject");
-  }
+  // The same address and subject rules the API enforces. `to` is one mailbox without a name.
+  const to = str(m.to) ? parseEmailAddress(m.to) : null;
+  if (!to || to.name !== null) bad.push("to");
+  if (!str(m.subject) || subjectProblem(m.subject)) bad.push("subject");
   if (!str(m.text) || !m.text.trim() || m.text.length > MAX_BODY) bad.push("text");
   if (m.html !== undefined && (!str(m.html) || m.html.length > MAX_BODY)) bad.push("html");
   for (const field of ["from", "replyTo"] as const) {
     const value = field === "from" ? (m.from ?? defaultFrom) : m.replyTo;
     if (value === undefined) continue;
-    if (
-      !str(value) ||
-      value.length > 320 ||
-      CONTROL_CHARS.test(value) ||
-      !(BARE_ADDRESS.test(value.trim()) || NAMED_ADDRESS.test(value.trim()))
-    ) {
-      bad.push(field);
-    }
+    if (!str(value) || !parseEmailAddress(value)) bad.push(field);
   }
   if (m.sensitive !== undefined && typeof m.sensitive !== "boolean") bad.push("sensitive");
   if (m.expiresInSeconds !== undefined) {
