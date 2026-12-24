@@ -11,7 +11,7 @@ The overall state of each piece is in [STATE.md](../STATE.md); this list tracks 
 
 ### A. SDK
 
-- [ ] **License decision** (currently `UNLICENSED`; blocks publication) — `docs/sdk-release.md`
+- [x] **License decision**: MIT, for the SDK package — `docs/sdk-release.md`
 - [x] Tarball verification: `pnpm --filter @andersseen/andersend check:dist` (runs in CI; `verify:package` + 6 isolated consumers)
 - [ ] `npm-release` GitHub environment created; **first npm publication** of `0.1.0`
 - [ ] npm **Trusted Publisher** configured; later releases via `release-sdk.yml`

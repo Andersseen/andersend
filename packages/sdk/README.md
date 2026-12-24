@@ -345,4 +345,4 @@ fields, the exported types and constants, and the `EmailSender` shape. Anything 
 
 ## License
 
-`UNLICENSED` until the owner chooses a license (a release gate, see `docs/sdk-release.md`).
+[MIT](LICENSE)

@@ -6,22 +6,7 @@ All notable changes to `@andersseen/andersend` are documented here. The format f
 
 ## [Unreleased]
 
-### Added
-
-- `client.send()` also returns `status` and `replayed`, so a retry can tell that the earlier message
-  had already failed. `EmailSender` is unchanged and still satisfied.
-- `DashboardStats.acceptedRate` (optional): emails the provider accepted, over those with a known
-  result. Absent when the server predates it.
-- `ApiKey.sendLimits` (optional) and the `ApiKeySendLimits` type: the effective per-key sending
-  limits reported by `apiKeys.list()`. Absent when the server predates it.
-
-### Changed
-
-- `client.send()` applies the API's address rule: `from` and `replyTo` names may not contain commas,
-  semicolons, quotes or backslashes. They used to pass locally and fail on the server.
-- `emails.send()` rejects unknown fields instead of dropping them, like the API.
-
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-24
 
 First public package version. The SDK previously existed only inside the Andersend monorepo as the
 private `@andersseen/sdk` (`0.0.0`); this is the same code, packaged for independent installation.
@@ -37,6 +22,13 @@ private `@andersseen/sdk` (`0.0.0`); this is the same code, packaged for indepen
   `SendOptions` and the scope/status constants, so consumers never import the private contracts.
 - `EmailSender` now carries the optional `from`, `replyTo`, `idempotencyKey`, `sensitive` and
   `expiresInSeconds` fields, so adapters can forward the security properties of auth messages.
+- `client.send()` also returns `status` and `replayed`, so a retry can tell that the earlier message
+  had already failed. `EmailSender` is unchanged and still satisfied.
+- `DashboardStats.acceptedRate` (optional): emails the provider accepted, over those with a known
+  result. Absent when the server predates it.
+- `ApiKey.sendLimits` (optional) and the `ApiKeySendLimits` type: the effective per-key sending
+  limits reported by `apiKeys.list()`. Absent when the server predates it.
+- MIT license.
 
 ### Changed
 
@@ -48,6 +40,9 @@ private `@andersseen/sdk` (`0.0.0`); this is the same code, packaged for indepen
   `AndersendProviderError` (`network_error`, `bad_response`, `timeout`) instead of raw `fetch` or
   `ZodError` failures. They extend `AndersendApiError`, so existing `catch` blocks still match.
 - A 409 from `client.send()` now has `code: "conflict"` and `fields: ["idempotencyKey"]`.
+- `client.send()` applies the API's address rule: `from` and `replyTo` names may not contain commas,
+  semicolons, quotes or backslashes. They used to pass locally and fail on the server.
+- `emails.send()` rejects unknown fields instead of dropping them, like the API.
 
 ### Fixed
 

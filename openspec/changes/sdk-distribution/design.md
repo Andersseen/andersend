@@ -60,8 +60,8 @@ GitHub environment `npm-release` (required reviewer) with `id-token: write` → 
 Publishing needs npm CLI ≥ 11.5.1 and Node ≥ 22.14 (npm docs). Whether a package must exist before a
 trusted publisher can be configured is not stated in the docs found; plan for a manual first publish.
 
-**License.** The repository has no license. The manifest says `UNLICENSED`; `verify-package
---release` refuses to release until the owner picks one.
+**License.** MIT for the SDK package only (owner decision, 2026-12-24); the rest of the repository
+has no license. `verify-package --release` refuses a tarball without a real license.
 
 ## Runtime compatibility matrix
 
