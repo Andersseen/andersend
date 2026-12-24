@@ -142,12 +142,14 @@ function logOutcome(
         : {}),
       ...(outcome.outcome === "failed" ||
       outcome.outcome === "delivery_unknown" ||
-      outcome.outcome === "retry_scheduled"
+      outcome.outcome === "retry_scheduled" ||
+      outcome.outcome === "quota_deferred"
         ? { errorCode: outcome.code }
         : {}),
       ...(outcome.outcome === "retry_scheduled"
         ? { attempt: outcome.attempt, retryAt: outcome.retryAt.toISOString() }
         : {}),
+      ...(outcome.outcome === "quota_deferred" ? { retryAt: outcome.retryAt.toISOString() } : {}),
       durationMs,
     }),
   );

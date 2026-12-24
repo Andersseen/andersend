@@ -50,6 +50,8 @@ const KNOWN_ERRORS: Record<string, string> = {
  *    `E_RATE_LIMIT_EXCEEDED` (a limiter rejection that precedes acceptance; the docs' own sample
  *    treats it as "try again later"). The latter is the one judgement call: the residual risk is a
  *    duplicate if Cloudflare reported the limit after accepting, and is bounded by the retry cap.
+ *  - quota: `E_DAILY_LIMIT_EXCEEDED`, a limiter rejection like the one above (same residual risk),
+ *    except that waiting minutes cannot help.
  *  - E_INTERNAL_SERVER_ERROR is deliberately `unknown`: a server fault can follow acceptance.
  *  - E_DELIVERY_FAILED is `permanent`: the recipient's server rejected it.
  */
@@ -69,7 +71,7 @@ const CLASSIFICATION: Record<string, ProviderErrorClass> = {
   E_CONTENT_TOO_LARGE: "permanent",
   E_DELIVERY_FAILED: "permanent",
   E_RATE_LIMIT_EXCEEDED: "retryable",
-  E_DAILY_LIMIT_EXCEEDED: "configuration",
+  E_DAILY_LIMIT_EXCEEDED: "quota",
   E_INTERNAL_SERVER_ERROR: "unknown",
   E_HEADER_NOT_ALLOWED: "permanent",
   E_HEADER_USE_API_FIELD: "permanent",

@@ -95,6 +95,8 @@ describe("CloudflareEmailProvider", () => {
     // The only codes Cloudflare documents as "try again later" without having accepted the mail.
     expect(classify("E_EMAIL_SENDING_NOT_READY")).toBe("retryable");
     expect(classify("E_RATE_LIMIT_EXCEEDED")).toBe("retryable");
+    // Resets by itself, but not within minutes: deferred by the hour, not retried with backoff.
+    expect(classify("E_DAILY_LIMIT_EXCEEDED")).toBe("quota");
     // A server fault can follow acceptance: ambiguous.
     expect(classify("E_INTERNAL_SERVER_ERROR")).toBe("unknown");
     expect(classify("E_BRAND_NEW_CODE")).toBe("unknown");

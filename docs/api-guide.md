@@ -26,7 +26,10 @@ limits) is [consumer-onboarding.md](consumer-onboarding.md).
   lost result); Andersend does not retry it or call it failed, and an operator resolves it
   (`pnpm queue:recovery`, see `docs/production-runbook.md`).
 - **Retries:** only provider rejections that are safe to replay (rate limiting, sending-not-ready)
-  are retried automatically — at most 3 provider calls with 30 s / 60 s backoff. Interrupted jobs
+  are retried automatically — at most 3 provider calls with 30 s / 60 s backoff. When
+  Cloudflare's daily quota is spent, the email stays `queued` and is tried every hour for up to 48
+  hours. Set `expiresInSeconds` if a late email is worse than none: it is never sent after that.
+  Interrupted jobs
   that never started sending are recovered automatically by the cron dispatcher.
 - **Limits:** no exactly-once guarantee (the provider offers no idempotency); the dispatcher runs
   every minute, so recovery latency is about a minute.
