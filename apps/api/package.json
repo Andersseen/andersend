@@ -17,6 +17,7 @@
     "api-key:create": "tsx scripts/create-api-key.ts",
     "api-key:scopes": "tsx scripts/api-key-scopes.ts",
     "api-key:limits": "tsx scripts/api-key-limits.ts",
+    "api-key:revoke": "tsx scripts/api-key-revoke.ts",
     "email:smoke": "tsx scripts/email-smoke.ts",
     "test:integration": "tsx integration/run.ts",
     "queue:recovery": "tsx scripts/queue-recovery.ts"

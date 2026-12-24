@@ -5,6 +5,7 @@ import {
   isValidIdempotencyKey,
   parseEmailAddress,
   sendEmailAcceptedResponseSchema,
+  type EmailStatus,
   subjectProblem,
 } from "@andersseen/contracts";
 import {
@@ -43,9 +44,16 @@ export interface EmailSender {
 
 export type SendOptions = RequestOptions;
 
-/** What `client.send()` resolves with: the API accepted (durably queued) the message. */
+/**
+ * What `client.send()` resolves with. A new message is durably accepted (`queued`). A retry with the
+ * `idempotencyKey` of an earlier message sends nothing and reports that message as it is NOW, which
+ * can be `failed`: check `status` when you retry.
+ */
 export interface SendResult {
   id: string;
+  status: EmailStatus;
+  /** `true` when the key matched an earlier message, so this call sent nothing. */
+  replayed: boolean;
 }
 
 export interface SendMessage {
@@ -171,7 +179,11 @@ export function createSend(
           { retryable: false },
         );
       }
-      return { id: parsed.data.id };
+      return {
+        id: parsed.data.id,
+        status: parsed.data.status,
+        replayed: raw.headers.get("Idempotent-Replayed") === "true",
+      };
     }
 
     const requestId = requestIdOf(raw.body);

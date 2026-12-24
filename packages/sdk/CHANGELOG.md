@@ -8,8 +8,16 @@ All notable changes to `@andersseen/andersend` are documented here. The format f
 
 ### Added
 
+- `client.send()` also returns `status` and `replayed`, so a retry can tell that the earlier message
+  had already failed. `EmailSender` is unchanged and still satisfied.
 - `ApiKey.sendLimits` (optional) and the `ApiKeySendLimits` type: the effective per-key sending
   limits reported by `apiKeys.list()`. Absent when the server predates it.
+
+### Changed
+
+- `client.send()` applies the API's address rule: `from` and `replyTo` names may not contain commas,
+  semicolons, quotes or backslashes. They used to pass locally and fail on the server.
+- `emails.send()` rejects unknown fields instead of dropping them, like the API.
 
 ## [0.1.0] - Unreleased
 

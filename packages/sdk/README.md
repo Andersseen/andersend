@@ -57,7 +57,7 @@ The package uses only `fetch`, `Headers`, `Response`, `AbortController` and `set
 | `timeoutMs`   | `30000`                           | Upper bound per HTTP request (max 600000). The SDK never retries by itself.    |
 | `fetch`       | global `fetch`                    | Inject for tests or custom runtimes.                                           |
 
-### `client.send(message, { signal? })` → `Promise<{ id: string }>`
+### `client.send(message, { signal? })` → `Promise<{ id, status, replayed }>`
 
 | Field                   | Notes                                                                                          |
 | ----------------------- | ---------------------------------------------------------------------------------------------- |
@@ -66,6 +66,9 @@ The package uses only `fetch`, `Headers`, `Response`, `AbortController` and `set
 | `idempotencyKey`        | 1–255 visible ASCII characters. One key per logical message. See [Idempotency](#idempotency).  |
 | `sensitive`             | `true` for codes, reset and verification links. See [Sensitive messages](#sensitive-messages). |
 | `expiresInSeconds`      | 30–604800; for sensitive messages 30–86400 (default 900).                                      |
+
+The result has the message `id`, its `status` and `replayed` (whether an earlier message with the same
+`idempotencyKey` was found, so nothing was sent). See [Idempotency](#idempotency).
 
 `EmailSender` is the same call as a structural interface, so you can depend on a three-line type
 instead of this package (see [ForgeCMS-style adapter](#forgecms-style-adapter)).
@@ -104,6 +107,18 @@ or a UUID stored with the message) and reuse it for every retry of that message.
 de-duplicates per project, so a retry never produces a second email. A new key per retry _does_
 create a second email. Reusing a key with a different payload fails with HTTP 409
 (`AndersendInvalidInputError`, `code: "conflict"`).
+
+A retry returns the earlier message as it is now, and **that message may have failed**. Check it:
+
+```ts
+const result = await andersend.send({ ...message, idempotencyKey });
+if (result.replayed && result.status === "failed") {
+  // Nothing was sent, now or before. Retrying with this key returns the same failure: fix the cause
+  // and send a new message with a new key.
+}
+```
+
+Do not use a new key for `delivery_unknown`: that message may have reached the recipient.
 
 ## Errors
 
