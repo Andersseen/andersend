@@ -122,10 +122,10 @@ const FACTS: readonly { readonly title: string; readonly body: string }[] = [
         aria-hidden="true"
         class="absolute -top-40 right-[-10%] -z-10 h-[36rem] w-[36rem] rounded-full bg-signal-soft/10 blur-3xl"
       ></div>
-      <div class="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
+      <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8 lg:py-32">
         <div class="grid gap-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
           <div>
-            <app-section-heading index="02" eyebrow="TypeScript SDK" headingId="sdk-title">
+            <app-section-heading index="01" eyebrow="TypeScript SDK" headingId="sdk-title">
               <span slot="title"
                 >Typed from the request <em class="text-signal-soft">to the error.</em></span
               >

@@ -49,9 +49,9 @@ const FAILURE_MODES: readonly FailureMode[] = [
     <section
       id="guarantees"
       aria-labelledby="guarantees-title"
-      class="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32"
+      class="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8 lg:py-32"
     >
-      <app-section-heading index="01" eyebrow="Guarantees" headingId="guarantees-title">
+      <app-section-heading index="03" eyebrow="Guarantees" headingId="guarantees-title">
         <span slot="title">Designed around what <em class="text-signal">goes wrong.</em></span>
         <p>
           Sending one email is easy. Sending it exactly as intended when requests are retried,

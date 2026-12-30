@@ -38,8 +38,8 @@ const GROUPS: readonly { readonly title: string; readonly items: readonly string
   imports: [MoveInViewDirective, MoveStaggerDirective, AppSectionHeading],
   template: `
     <section id="status" aria-labelledby="status-title" class="border-y border-border bg-muted/40">
-      <div class="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32">
-        <app-section-heading index="04" eyebrow="Status" headingId="status-title">
+      <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8 lg:py-32">
+        <app-section-heading index="05" eyebrow="Status" headingId="status-title">
           <span slot="title"
             >Built in the open, <em class="text-signal">honest about the gaps.</em></span
           >
