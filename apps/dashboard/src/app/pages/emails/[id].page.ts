@@ -1,3 +1,4 @@
+import type { RouteMeta } from "@analogjs/router";
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from "@angular/core";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import type { EmailContentResponse, EmailEvent, EmailResponse } from "@andersseen/contracts";
@@ -23,10 +24,12 @@ import { ApiClientService } from "../../core/api-client.service";
 import { DashboardApiError } from "../../core/dashboard-api";
 import { AppErrorState } from "../../shared/error-state";
 import { formatDateTime } from "../../shared/format";
-import { retryNote } from "../../shared/retry-note";
+import { eventNote } from "../../shared/event-note";
 import { emailSubjectLabel } from "../../shared/email-labels";
 import { AppEmailPreview } from "../../shared/email-preview";
 import { AppStatusBadge } from "../../shared/status-badge";
+
+export const routeMeta: RouteMeta = { title: "Email details" };
 
 @Component({
   selector: "app-email-details-page",
@@ -71,7 +74,7 @@ import { AppStatusBadge } from "../../shared/status-badge";
       } @else if (email(); as email) {
         <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div class="min-w-0">
-            <h1 class="text-2xl font-semibold tracking-tight wrap-anywhere">
+            <h1 class="font-display text-3xl wrap-anywhere">
               {{ subjectLabel(email) }}
             </h1>
             <p class="text-sm text-muted-foreground wrap-anywhere">{{ email.id }}</p>
@@ -258,7 +261,7 @@ import { AppStatusBadge } from "../../shared/status-badge";
                     <p class="text-xs text-muted-foreground">
                       {{ formatDateTime(event.createdAt) }}
                     </p>
-                    @if (retryNote(event); as note) {
+                    @if (eventNote(event, email.expiresAt); as note) {
                       <p class="text-xs text-muted-foreground">{{ note }}</p>
                     }
                   </div>
@@ -344,7 +347,7 @@ export default class EmailDetailsPage {
       : `Expiry deadline: ${when}.`;
   }
 
-  protected readonly retryNote = retryNote;
+  protected readonly eventNote = eventNote;
 
   protected eventLabel(type: EmailEvent["type"]): string {
     return type.replace(/_/g, " ");

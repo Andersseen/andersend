@@ -7,7 +7,7 @@ import { provideClientHydration } from "@angular/platform-browser";
 import { provideVoltTheme, voltCustomColor } from "@voltui/components";
 import { provideMovement } from "angular-movement";
 
-/** The landing page's own palette, defined in styles.css (`:root[data-color='andersend']`). */
+/** The landing page's own palette, defined in packages/brand (`:root[data-color='andersend']`). */
 const andersendPalette = voltCustomColor("andersend");
 
 export const appConfig: ApplicationConfig = {

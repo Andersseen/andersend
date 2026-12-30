@@ -25,6 +25,7 @@ test("keeps the project while moving around, reloading and skipping to the conte
   await page.goto(`${SEVERAL}/p/personal/`);
   await page.getByRole("link", { name: "API Keys" }).click();
   await expect(page).toHaveURL(`${SEVERAL}/p/personal/api-keys`);
+  await expect(page).toHaveTitle("API keys · personal · Andersend");
   await page.reload();
   await expect(page.getByText("and_dev_••••••••")).toBeVisible();
 

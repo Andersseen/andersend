@@ -1,3 +1,4 @@
+import type { RouteMeta } from "@analogjs/router";
 import { ChangeDetectionStrategy, Component, inject, signal } from "@angular/core";
 import type { HealthResponse } from "@andersseen/contracts";
 import {
@@ -19,6 +20,8 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: "system", label: "System" },
 ];
 
+export const routeMeta: RouteMeta = { title: "Settings" };
+
 @Component({
   selector: "app-settings-page",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,7 +37,7 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
   template: `
     <div class="flex flex-col gap-6">
       <div>
-        <h1 class="text-2xl font-semibold tracking-tight">Settings</h1>
+        <h1 class="font-display text-3xl">Settings</h1>
         <p class="text-sm text-muted-foreground">How this dashboard is connected.</p>
       </div>
 

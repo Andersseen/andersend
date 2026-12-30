@@ -124,7 +124,8 @@ code and the time of the next try.
 #### Scenario: The message expires first
 
 - **WHEN** the next try would run at or after the message deadline
-- **THEN** the email is `failed` with `message_expired` and is never sent
+- **THEN** the email is `failed` with `e_daily_limit_exceeded`, because the quota and not the deadline
+  stopped it, and is never sent; the dashboard's timeline explains it
 
 #### Scenario: Operator resend
 

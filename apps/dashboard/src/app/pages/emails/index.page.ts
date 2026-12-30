@@ -1,3 +1,4 @@
+import type { RouteMeta } from "@analogjs/router";
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { EMAIL_STATUSES, type EmailResponse, type EmailStatus } from "@andersseen/contracts";
@@ -26,6 +27,8 @@ import { AppStatusBadge } from "../../shared/status-badge";
 
 const PAGE_SIZE = 20;
 
+export const routeMeta: RouteMeta = { title: "Emails" };
+
 @Component({
   selector: "app-emails-page",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,7 +55,7 @@ const PAGE_SIZE = 20;
     <div class="flex flex-col gap-6">
       <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 class="text-2xl font-semibold tracking-tight">Emails</h1>
+          <h1 class="font-display text-3xl">Emails</h1>
           <p class="text-sm text-muted-foreground">
             Search and filter every email sent from this project.
           </p>
@@ -106,10 +109,10 @@ const PAGE_SIZE = 20;
           <volt-table>
             <volt-table-header>
               <volt-table-row>
+                <volt-table-head>Status</volt-table-head>
                 <volt-table-head>Recipient</volt-table-head>
                 <volt-table-head>Subject</volt-table-head>
                 <volt-table-head>Template</volt-table-head>
-                <volt-table-head>Status</volt-table-head>
                 <volt-table-head>Created</volt-table-head>
                 <volt-table-head>Provider ID</volt-table-head>
                 <volt-table-head><span class="sr-only">Open</span></volt-table-head>
@@ -118,6 +121,8 @@ const PAGE_SIZE = 20;
             <volt-table-body>
               @for (email of emails(); track email.id) {
                 <volt-table-row class="hover:bg-muted/50">
+                  <!-- First, so a phone shows it without scrolling. -->
+                  <volt-table-cell><app-status-badge [status]="email.status" /></volt-table-cell>
                   <volt-table-cell class="max-w-40 truncate">{{
                     email.to.join(", ")
                   }}</volt-table-cell>
@@ -125,7 +130,6 @@ const PAGE_SIZE = 20;
                     subjectLabel(email)
                   }}</volt-table-cell>
                   <volt-table-cell>{{ email.templateSlug ?? "—" }}</volt-table-cell>
-                  <volt-table-cell><app-status-badge [status]="email.status" /></volt-table-cell>
                   <volt-table-cell class="whitespace-nowrap text-muted-foreground">{{
                     formatDateTime(email.createdAt)
                   }}</volt-table-cell>

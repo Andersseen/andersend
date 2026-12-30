@@ -108,6 +108,7 @@ status lifecycle and the data model are covered in [ARCHITECTURE.md](ARCHITECTUR
 | [`packages/email-templates`](packages/email-templates) | Built-in templates: welcome, email verification, project notification        |
 | [`packages/sdk`](packages/sdk)                         | `@andersseen/andersend`, the only publishable package                        |
 | `packages/typescript-config`, `packages/eslint-config` | Shared tsconfig bases and ESLint flat configs                                |
+| `packages/brand`                                       | Palette and heading font shared by the landing page and the dashboard        |
 | [`e2e`](e2e)                                           | Playwright browser tests                                                     |
 
 ## Local development

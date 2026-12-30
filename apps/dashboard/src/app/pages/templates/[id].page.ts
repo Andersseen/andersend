@@ -31,6 +31,7 @@ import { AppErrorState } from "../../shared/error-state";
 const LEAVE_WARNING = "This template has unsaved changes. Leave without saving them?";
 
 export const routeMeta: RouteMeta = {
+  title: "Edit template",
   canDeactivate: [
     (page) => !(page as TemplateDetailsPage).hasUnsavedChanges() || window.confirm(LEAVE_WARNING),
   ],
@@ -81,7 +82,7 @@ export const routeMeta: RouteMeta = {
       } @else if (template()) {
         <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 class="text-2xl font-semibold tracking-tight">{{ name() }}</h1>
+            <h1 class="font-display text-3xl">{{ name() }}</h1>
             <p class="text-sm text-muted-foreground">Slug: {{ template()!.slug }}</p>
           </div>
           <volt-button (click)="save()" [disabled]="saving()">

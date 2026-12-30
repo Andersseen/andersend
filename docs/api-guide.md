@@ -28,7 +28,8 @@ limits) is [consumer-onboarding.md](consumer-onboarding.md).
 - **Retries:** only provider rejections that are safe to replay (rate limiting, sending-not-ready)
   are retried automatically — at most 3 provider calls with 30 s / 60 s backoff. When
   Cloudflare's daily quota is spent, the email stays `queued` and is tried every hour for up to 48
-  hours. Set `expiresInSeconds` if a late email is worse than none: it is never sent after that.
+  hours. Set `expiresInSeconds` if a late email is worse than none: it is never sent after that, and if
+  there is no time for another try it fails at once with `e_daily_limit_exceeded`.
   Interrupted jobs
   that never started sending are recovered automatically by the cron dispatcher.
 - **Limits:** no exactly-once guarantee (the provider offers no idempotency); the dispatcher runs
