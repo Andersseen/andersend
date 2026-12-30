@@ -32,6 +32,7 @@ the manual workflow or `pnpm deploy:api`.
 3. First publication of the SDK: [`docs/sdk-release.md`](docs/sdk-release.md).
 4. After 3, the portfolio: [`docs/first-consumer-rollout.md`](docs/first-consumer-rollout.md).
 5. Review the `RETENTION_MODE=report` counts and set `enforce`.
+6. Landing page domain: [`docs/deployment.md`](docs/deployment.md#moving-the-landing-page-to-its-own-domain).
 
 ## Audit of December 2026
 
@@ -53,9 +54,11 @@ Second audit, one pull request per phase, live once the API is deployed:
 - The dashboard shares the landing page's palette, logo and heading font (`packages/brand`), titles
   every page, and shows each email's status first.
 - The landing page shows the dashboard, and its quick start ends with an email you can see locally.
+- Browsers keep the landing page's hashed files for a year, `favicon.ico` exists, and its public
+  address is written once (`apps/web/site.ts`).
 
-Proposed and not built: delivery and bounce status, archiving a used template instead of refusing to
-delete it.
+Proposed and not built: documentation pages on the landing site, delivery and bounce status, and
+archiving a used template instead of refusing to delete it.
 
 ## Known gaps
 

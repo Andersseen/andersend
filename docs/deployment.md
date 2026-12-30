@@ -41,6 +41,28 @@ lint/typecheck/test/build still run and pass independently on every PR.
 The API (`apps/api`) is deployed manually, not from CI yet — see "Production deployment (API)"
 below.
 
+### Moving the landing page to its own domain
+
+`andersend.andersseen.dev` is the intended address. On 2026-12-30 it answers Cloudflare error 1033:
+its DNS record points to a tunnel that is not running, not to this site.
+
+1. **Free the name.** In Cloudflare, `andersseen.dev` → DNS → Records, look at the `andersend`
+   record. Remove it, and the tunnel's public hostname with that name, once nothing uses them.
+2. **Connect it.** Workers & Pages → `andersend-web` → Custom domains → Set up a custom domain →
+   `andersend.andersseen.dev`. Cloudflare creates the DNS record. Adding the record by hand without
+   this step answers error 522.
+3. **Wait** until the domain shows as active and `https://andersend.andersseen.dev` opens the page.
+4. **Change the address in the repository**, in one pull request: `SITE_URL` in `apps/web/site.ts`
+   (canonical and share tags follow it), README.md and STATE.md. A browser test fails while any of
+   the two documents does not link to `SITE_URL`. Then set the repository's website on GitHub.
+5. **Redirect the old address.** Account → Bulk Redirects: a list with `andersend-web.pages.dev` →
+   `https://andersend.andersseen.dev`, status 301, with "Preserve query string", "Subpath matching"
+   and "Preserve path suffix", and a rule that uses the list. Leave "Include subdomains" off so
+   preview deployments keep working.
+
+Step 4 goes after step 3: a canonical address that does not answer hides the page from search
+engines.
+
 ## Production deployment (API)
 
 `apps/api` has a `production` Wrangler environment (`env.production` in

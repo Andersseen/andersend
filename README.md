@@ -24,8 +24,8 @@
 > **Status.** The API, the SDK and the dashboard are built and tested in CI.
 >
 > - `@andersseen/andersend` 0.1.0 is **not on npm yet**; install it from a packed tarball.
-> - Which build the production Worker runs is not verified, and **production delivery has not been
->   verified** end to end.
+> - The production API sends real email: one message reached a Gmail inbox with SPF, DKIM and DMARC
+>   passing on 2026-12-24. The API is deployed by hand, so it can be behind `main`.
 > - The dashboard is closed until the owner configures Cloudflare Access ([guide](docs/dashboard-access.md)).
 >
 > What is deployed, merged and pending is tracked in [STATE.md](STATE.md).

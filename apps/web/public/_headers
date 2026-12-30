@@ -1,0 +1,4 @@
+# Vite puts a hash of the content in these names, so a changed file always has a new address.
+# Nothing else is listed: the page and the files with a fixed name are asked for again each time.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
