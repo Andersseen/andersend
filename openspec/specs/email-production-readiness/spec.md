@@ -48,8 +48,8 @@ credentials or the allow-list.
 
 ### Requirement: Status semantics
 
-Provider acceptance SHALL be recorded as `sent`; `delivered` SHALL only be set by the mock provider
-or by independent confirmation (not implemented).
+Provider acceptance SHALL be recorded as `sent`; the status `delivered` SHALL only be set by the mock
+provider. What the recipients' servers did is reported separately (see `delivery-results`).
 
 #### Scenario: Cloudflare accepts a send
 

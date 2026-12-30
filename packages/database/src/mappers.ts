@@ -2,6 +2,7 @@ import type {
   ApiKey,
   EmailContentResponse,
   EmailContentState,
+  EmailDelivery,
   EmailEvent,
   EmailEventType,
   EmailResponse,
@@ -10,7 +11,11 @@ import type {
   Template,
   TemplateVariables,
 } from "@andersseen/contracts";
-import { parseStoredScopes } from "@andersseen/contracts";
+import {
+  parseStoredScopes,
+  recipientDeliverySchema,
+  summarizeDelivery,
+} from "@andersseen/contracts";
 import type { ApiKeyRow, EmailContentRow, EmailEventRow, EmailRow, TemplateRow } from "./rows";
 
 function parseJsonArray(value: string | null): string[] {
@@ -56,6 +61,20 @@ export function emailContentState(row: {
   return row.sensitive === 1 ? "sensitive" : "stored";
 }
 
+/** The JSON built by `SELECT_EMAIL_COLUMNS`: recipients with news, in the order of the message. */
+export function mapDeliveries(value: string): EmailDelivery | null {
+  const rows = JSON.parse(value) as (Record<string, unknown> & { total: number })[];
+  if (rows.length === 0) return null;
+  const recipients = rows.map((row) => recipientDeliverySchema.parse(row));
+  return {
+    summary: summarizeDelivery(
+      recipients.map(({ result }) => result),
+      Math.max(...rows.map((row) => row.total)),
+    ),
+    recipients,
+  };
+}
+
 export function mapEmailRow(row: EmailRow): EmailResponse {
   return {
     id: row.id,
@@ -79,6 +98,7 @@ export function mapEmailRow(row: EmailRow): EmailResponse {
     sentAt: row.sent_at,
     deliveredAt: row.delivered_at,
     failedAt: row.failed_at,
+    delivery: mapDeliveries(row.deliveries),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -95,6 +115,7 @@ export function mapEmailStatusRow(row: EmailRow): EmailStatusResponse {
     sentAt: row.sent_at,
     deliveredAt: row.delivered_at,
     failedAt: row.failed_at,
+    delivery: mapDeliveries(row.deliveries),
     updatedAt: row.updated_at,
   };
 }

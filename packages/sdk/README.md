@@ -100,6 +100,18 @@ const s = await andersend.emails.getStatus(id); // needs emails:status only
   never resends it automatically, and neither should you without an operator decision.
 - `getStatus` never returns recipients, subject or body.
 
+`status` ends when the provider accepts or refuses the message. What the recipients' servers did next is in
+`delivery`, and changes later:
+
+```ts
+s.delivery?.summary; // "pending" | "delivered" | "not_delivered" | "partial" | "complained"
+s.delivery?.recipients; // [{ field: "to", position: 0, result: "bounced", code: "5.1.1", at }]
+```
+
+- `delivered` means the recipient's server accepted it. It can still be in the spam folder.
+- `null` means no news: it is too early, or the server does not receive delivery events.
+- A bounce does not change `status`, which stays `sent`: the message did leave.
+
 ## Idempotency
 
 Generate one stable key per logical message (for example `verify-email:${userId}:${tokenId}`,

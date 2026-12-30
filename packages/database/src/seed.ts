@@ -244,6 +244,7 @@ export async function buildSeedStatements(now: Date = new Date()): Promise<SeedS
   const statements: SeedStatement[] = [
     deleteAll("email_dispatches"),
     deleteAll("email_events"),
+    deleteAll("email_deliveries"),
     deleteAll("emails"),
     deleteAll("templates"),
     deleteAll("api_keys"),

@@ -62,6 +62,8 @@ export interface EmailRow {
   sent_at: string | null;
   delivered_at: string | null;
   failed_at: string | null;
+  /** JSON array of `email_deliveries` rows; `[]` when there is no news. */
+  deliveries: string;
   created_at: string;
   updated_at: string;
 }

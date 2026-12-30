@@ -162,7 +162,7 @@ Out of scope by design: billing, plans, teams, multi-tenancy and public sign-up.
 
 Not available yet:
 
-- Delivery or bounce webhooks: production emails stop at `sent`, meaning accepted by Cloudflare.
+- Webhooks for deliveries and bounces: an application asks for them (`delivery` in the status).
 - Key management over HTTP. Keys are created, re-scoped and revoked with owner tooling.
 - Exactly-once delivery. The provider offers no idempotency, so Andersend guarantees at most one
   provider call per claim.

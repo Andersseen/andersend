@@ -54,12 +54,18 @@ Second audit, one pull request per phase, live since the API deployment of 2026-
 - Browsers keep the landing page's hashed files for a year, `favicon.ico` exists, and its public
   address is written once (`apps/web/site.ts`).
 
-Proposed and not built: documentation pages on the landing site, delivery and bounce status, and
+- Built, and working once the owner completes the steps in
+  [deployment.md](docs/deployment.md#delivery-and-bounce-events): each email says what every
+  recipient's server did with it (`delivery` in the API, the SDK and the dashboard). A real email on
+  2026-12-30 confirmed that Cloudflare's events carry the identifier Andersend stores.
+
+Proposed and not built: documentation pages on the landing site, and
 archiving a used template instead of refusing to delete it.
 
 ## Known gaps
 
-- Emails stop at `sent`, which means accepted by Cloudflare, not delivered.
+- `status` stops at `sent`, which means accepted by Cloudflare. What came after is in `delivery`,
+  which says "accepted by the recipient's server", never "in the inbox".
 - While the daily quota is spent, waiting messages are not ordered or paced: each is tried hourly.
 - An uncertain provider outcome becomes `delivery_unknown` and needs an operator
   (`pnpm queue:recovery`); there is no exactly-once delivery.

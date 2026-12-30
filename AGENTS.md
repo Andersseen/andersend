@@ -163,6 +163,11 @@ failed       ↓
         delivery_unknown   (left only by explicit operator resolution)
 ```
 
+What happened after `sent` is not a status: it is `delivery`, one result per recipient, written only by
+`apps/api/src/delivery-queue.ts` from Cloudflare's events. An event is matched by provider message id
+and nothing else; never match by address and time, and never store or log its address, subject or
+server reply.
+
 ### Provider and auth abstractions
 
 Both are swapped purely via environment/config — never touch route or queue code to change them:

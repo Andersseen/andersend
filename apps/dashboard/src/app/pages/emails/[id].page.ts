@@ -27,6 +27,7 @@ import { formatDateTime } from "../../shared/format";
 import { eventNote } from "../../shared/event-note";
 import { emailSubjectLabel } from "../../shared/email-labels";
 import { AppEmailPreview } from "../../shared/email-preview";
+import { AppDeliveryCard } from "../../shared/delivery-card";
 import { AppStatusBadge } from "../../shared/status-badge";
 
 export const routeMeta: RouteMeta = { title: "Email details" };
@@ -47,6 +48,7 @@ export const routeMeta: RouteMeta = { title: "Email details" };
     VoltTabsList,
     VoltTabsTrigger,
     VoltTabsContent,
+    AppDeliveryCard,
     AppEmailPreview,
     AppErrorState,
     AppStatusBadge,
@@ -83,7 +85,7 @@ export const routeMeta: RouteMeta = { title: "Email details" };
             @if (email.sensitive) {
               <volt-badge variant="outline">Sensitive</volt-badge>
             }
-            <app-status-badge [status]="email.status" />
+            <app-status-badge [status]="email.status" [delivery]="email.delivery" />
           </div>
         </div>
 
@@ -225,6 +227,10 @@ export const routeMeta: RouteMeta = { title: "Email details" };
             </volt-card-content>
           </volt-card>
         </div>
+
+        @if (email.delivery !== undefined && email.status === "sent") {
+          <app-delivery-card [email]="email" />
+        }
 
         <volt-card>
           <volt-card-header>

@@ -110,10 +110,14 @@ Sources: [Send emails](https://developers.cloudflare.com/email-service/get-start
 
 `queued` durably accepted by Andersend (HTTP 202), awaiting or retrying processing · `processing`
 a consumer owns it · `sent` accepted by Cloudflare (`messageId` stored) · `delivered` independently
-confirmed (no webhook exists yet; only the mock provider sets it) · `failed` established failure
+confirmed (only the mock provider sets it) · `failed` established failure
 (the provider, or Andersend's own policy, definitively did not send it) · `delivery_unknown` the
 provider call may or may not have been accepted; **not retried, not failed**, needs an operator.
 Acceptance is never inbox delivery.
+
+What the recipient's server did is in `delivery`, not in `status`: `deferred` (Cloudflare keeps
+trying), `delivered`, `bounced`, `failed`, `rejected` or `complained`, per recipient, with the SMTP code.
+Cloudflare itself stops sending to addresses that bounce for good or complain.
 
 ## Failure diagnosis
 
@@ -130,6 +134,7 @@ Acceptance is never inbox delivery.
 | Email `delivery_unknown`, `e_internal_server_error` / `cloudflare_send_failed` / `provider_timeout`     | Ambiguous: Cloudflare may have accepted it. Check the inbox / `providerMessageId` in the logs, then `pnpm queue:recovery resolve` (below).                                                          |
 | Email `failed`, `dispatch_exhausted`                                                                    | The queue was unreachable for ~35 min of retries; nothing was sent. Resubmit.                                                                                                                       |
 | Email `failed`, `processing_attempts_exhausted`                                                         | A consumer crashed ≥ 10 times before sending; nothing was sent. Investigate the Worker, then resubmit.                                                                                              |
+| Email `sent`, `delivery` is `null`                                                                      | No event yet, or the subscription is off ([deployment.md](deployment.md#delivery-and-bounce-events)). The Worker's logs say "Dropping a delivery event" for one it could not attribute.             |
 | Stuck `queued`                                                                                          | Normally self-heals within ~1–10 min via the cron dispatcher. If not: is the Cron Trigger deployed (`wrangler triggers`/dashboard)? run `inspect`.                                                  |
 | Stuck `processing`                                                                                      | Lease (5 min) not yet expired, or the cron is not running. After expiry the reconciler re-queues (no send started) or marks `delivery_unknown`.                                                     |
 | `sent` but nothing in inbox                                                                             | Check spam, suppression list, DMARC/DKIM alignment, recipient server. Andersend cannot see further.                                                                                                 |
@@ -319,8 +324,8 @@ deployed first: [dashboard access](dashboard-access.md).
 ## Known remaining risks
 
 Queued/processing sensitive content is plaintext in D1 and the Worker until it settles (no
-application-level encryption); D1 backups/Time Travel are not erased; sending limits are fixed-window and per key/project only (nothing limits unauthenticated traffic; use a WAF rule); no
-delivery/bounce webhooks (`sent` is the ceiling, so `delivery_unknown` needs a human); exactly-once
+application-level encryption); D1 backups/Time Travel are not erased; sending limits are fixed-window and per key/project only (nothing limits unauthenticated traffic; use a WAF rule); a
+`delivery_unknown` email has no provider identifier, so delivery events cannot resolve it and it needs a human; exactly-once
 delivery is impossible with this provider; recovery depends on the Cron Trigger being deployed;
 Cloudflare Queues without a DLQ drop a message after `max_retries` (recovered from state); the
 legacy backlog is only purged once `RETENTION_MODE=enforce`; keys are managed by CLI only.

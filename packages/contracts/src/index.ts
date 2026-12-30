@@ -1,4 +1,5 @@
 export * from "./shared";
+export * from "./delivery";
 export * from "./email-status";
 export * from "./pagination";
 export * from "./errors";

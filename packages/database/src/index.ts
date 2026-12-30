@@ -12,6 +12,7 @@ export * from "./repositories/email-events";
 export * from "./repositories/stats";
 export * from "./repositories/sql";
 export * from "./repositories/processing";
+export * from "./repositories/deliveries";
 export * from "./repositories/dispatches";
 export * from "./repositories/recovery";
 export * from "./repositories/retention";

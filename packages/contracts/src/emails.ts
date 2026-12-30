@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { emailDeliverySchema } from "./delivery";
 import { emailStatusSchema } from "./email-status";
 import { paginatedResponseSchema, paginationQuerySchema } from "./pagination";
 import {
@@ -122,6 +123,11 @@ export const emailResponseSchema = z.object({
   sentAt: z.string().nullable(),
   deliveredAt: z.string().nullable(),
   failedAt: z.string().nullable(),
+  /**
+   * What happened after the provider accepted it; `status` does not change with it. `null` = no
+   * news (yet). Absent from an API older than this field.
+   */
+  delivery: emailDeliverySchema.nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -139,6 +145,11 @@ export const emailStatusResponseSchema = z.object({
   sentAt: z.string().nullable(),
   deliveredAt: z.string().nullable(),
   failedAt: z.string().nullable(),
+  /**
+   * What happened after the provider accepted it; `status` does not change with it. `null` = no
+   * news (yet). Absent from an API older than this field.
+   */
+  delivery: emailDeliverySchema.nullable().optional(),
   updatedAt: z.string(),
 });
 

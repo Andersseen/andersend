@@ -22,7 +22,11 @@ export const SELECT_EMAIL_COLUMNS = `
   emails.template_id, templates.slug AS template_slug,
   emails.status, emails.sensitive, emails.content_state, emails.expires_at, emails.error_code,
   emails.error_message, emails.queued_at, emails.sent_at, emails.delivered_at,
-  emails.failed_at, emails.created_at, emails.updated_at
+  emails.failed_at, emails.created_at, emails.updated_at,
+  (SELECT json_group_array(json_object('field', field, 'position', position, 'result', result,
+                                       'code', code, 'at', occurred_at, 'total', recipient_total))
+     FROM (SELECT * FROM email_deliveries WHERE email_id = emails.id
+            ORDER BY CASE field WHEN 'to' THEN 0 WHEN 'cc' THEN 1 ELSE 2 END, position)) AS deliveries
 `;
 
 export const FROM_EMAILS = "FROM emails LEFT JOIN templates ON templates.id = emails.template_id";
@@ -115,6 +119,7 @@ export function buildInsertEmail(params: InsertEmailParams): {
     sentAt: null,
     deliveredAt: null,
     failedAt: null,
+    delivery: null,
     createdAt: now,
     updatedAt: now,
   };

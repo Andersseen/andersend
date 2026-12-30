@@ -149,6 +149,11 @@ with Miniflare; `wrangler dev` runs producer and consumer together.
 | `email_events`     | Append-only audit trail per email (`queued`, `processing`, `retry_scheduled`, `sent`/`delivered`/`failed`/`delivery_unknown`), rendered as the timeline on the email details page.                        |
 | `email_dispatches` | Transactional outbox: one row per intent to publish an email's queue job (`pending` → `dispatched`/`exhausted`), with attempts, lease, and sanitised last error code. Never selected by any API response. |
 
+Migration 0010 adds `email_deliveries`: one row per recipient with what their server did, by place in
+the email and never by address. `apps/api/src/delivery-queue.ts` writes it from Cloudflare's events,
+in its own queue, so it cannot delay or stop sending. The rules do not depend on the order of the
+events and make a repeated one change nothing. `status` does not change with them.
+
 Email status lifecycle (`packages/contracts/src/email-status.ts`):
 
 ```text

@@ -158,7 +158,7 @@ export const routeMeta: RouteMeta = { title: "Overview" };
                         {{ email.to.join(", ") }} &middot; {{ formatDateTime(email.createdAt) }}
                       </p>
                     </div>
-                    <app-status-badge [status]="email.status" />
+                    <app-status-badge [status]="email.status" [delivery]="email.delivery" />
                   </li>
                 }
               </ul>

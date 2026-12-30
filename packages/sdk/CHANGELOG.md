@@ -26,6 +26,9 @@ private `@andersseen/sdk` (`0.0.0`); this is the same code, packaged for indepen
   had already failed. `EmailSender` is unchanged and still satisfied.
 - `DashboardStats.acceptedRate` (optional): emails the provider accepted, over those with a known
   result. Absent when the server predates it.
+- `delivery` (optional) in `emails.getStatus()`, `emails.get()` and `emails.list()`: what each
+  recipient's server did with the message, with the types `EmailDelivery`, `RecipientDelivery`,
+  `DeliveryResult` and `DeliverySummary`. Absent when the server predates it.
 - `ApiKey.sendLimits` (optional) and the `ApiKeySendLimits` type: the effective per-key sending
   limits reported by `apiKeys.list()`. Absent when the server predates it.
 - MIT license.

@@ -254,6 +254,7 @@ describe("least-privilege transactional sender (portfolio / ForgeCMS)", () => {
         "sentAt",
         "deliveredAt",
         "failedAt",
+        "delivery",
         "updatedAt",
       ].sort(),
     );
