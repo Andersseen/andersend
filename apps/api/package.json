@@ -36,12 +36,12 @@
     "@andersseen/eslint-config": "workspace:*",
     "@andersseen/typescript-config": "workspace:*",
     "@cloudflare/vitest-pool-workers": "^0.19.0",
-    "@cloudflare/workers-types": "^5.20260729.1",
+    "@cloudflare/workers-types": "^5.20261104.1",
     "@types/node": "^22.20.1",
     "eslint": "^9.39.1",
     "tsx": "^4.20.6",
     "typescript": "5.9.2",
     "vitest": "^4.1.10",
-    "wrangler": "^4.115.0"
+    "wrangler": "~4.158.0"
   }
 }
