@@ -42,6 +42,11 @@ function parseRecipients(value: string): string[] {
     .filter((entry) => entry.length > 0);
 }
 
+/** Like the API: a value of only spaces would leave a gap in the email. */
+function notBlank(control: AbstractControl<string>): ValidationErrors | null {
+  return control.value.trim() ? null : { required: true };
+}
+
 function sendFormValidator(control: AbstractControl): ValidationErrors | null {
   const templateSlug = control.get("templateSlug")?.value as string;
   if (templateSlug) return null;
@@ -278,7 +283,7 @@ export default class SendEmailPage {
       for (const name of names) {
         this.variablesGroup.addControl(
           name,
-          new FormControl("", { nonNullable: true, validators: [Validators.required] }),
+          new FormControl("", { nonNullable: true, validators: [notBlank] }),
         );
       }
       this.variablesGroup.valueChanges.subscribe(() => this.previewFromTemplate());

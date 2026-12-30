@@ -4,34 +4,34 @@ What is true today, and the only document that says so. Update it at the end of 
 changes it; other documents link here instead of repeating it. `ROADMAP.md` says where the project
 is headed and `context.md` why it is built this way.
 
-**Last updated:** 2026-12-24
+**Last updated:** 2026-12-30
 
 ## In one paragraph
 
-Everything is merged and tested. The API answers in production with a valid configuration, but
-**nobody has confirmed a real email in an inbox**, the dashboard is closed until its sign-in is set
-up, and the SDK is not on npm.
+Everything is merged and tested. The API sends real email in production: on 2026-12-24 one message
+reached a Gmail inbox with SPF, DKIM and DMARC passing. The dashboard is closed until its sign-in is
+set up, and the SDK is not on npm.
 
 ## What is live
 
-| Piece        | In production                                                                                                                                                                                                                             | Checked                         |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| API          | `https://api.mail.andersseen.dev/health`: `ok`, `cloudflare`, configuration `valid`. **Which commit runs and whether migrations 0007-0009 are applied is unknown**: `pnpm api:status` tells you (from the next deploy on, the commit too) | 2026-12-24, public address only |
-| Dashboard    | Deployed by CI on every merge. No public address, and it refuses every request until the owner follows [`docs/dashboard-access.md`](docs/dashboard-access.md)                                                                             | CI job only; no real session    |
-| Landing page | `https://andersend-web.pages.dev`, deployed by CI on every merge                                                                                                                                                                          | 2026-12-24                      |
-| SDK          | `@andersseen/andersend` 0.1.0 is **not published** (npm answers 404); MIT, ready to publish                                                                                                                                               | 2026-12-24                      |
+| Piece        | In production                                                                                                                                                                                                                                    | Checked                      |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| API          | `https://api.mail.andersseen.dev/health`: `ok`, `cloudflare`, configuration `valid`. Deployed by hand from `22d881128860` with every migration applied; one authorised email confirmed in an inbox. `pnpm api:status` says which commit runs now | 2026-12-24, by the owner     |
+| Dashboard    | Deployed by CI on every merge. No public address, and it refuses every request until the owner follows [`docs/dashboard-access.md`](docs/dashboard-access.md)                                                                                    | CI job only; no real session |
+| Landing page | `https://andersend-web.pages.dev`, deployed by CI on every merge                                                                                                                                                                                 | 2026-12-24                   |
+| SDK          | `@andersseen/andersend` 0.1.0 is **not published** (npm answers 404); MIT, ready to publish                                                                                                                                                      | 2026-12-24                   |
 
 The API is deployed by hand. **Merging never deploys it**, so fixes to it reach production only with
 the manual workflow or `pnpm deploy:api`.
 
 ## Waiting for the owner
 
-1. Email Sending active for `andersseen.dev`, migrations applied, API deployed, one authorised smoke
-   send **confirmed in an inbox**: [`docs/production-runbook.md`](docs/production-runbook.md).
+1. Deploy the API again to get the second audit's fixes:
+   [`docs/production-runbook.md`](docs/production-runbook.md).
 2. Dashboard sign-in: [`docs/dashboard-access.md`](docs/dashboard-access.md).
 3. First publication of the SDK: [`docs/sdk-release.md`](docs/sdk-release.md).
-4. After 1 and 3, the portfolio: [`docs/first-consumer-rollout.md`](docs/first-consumer-rollout.md).
-5. After 1, review the `RETENTION_MODE=report` counts and set `enforce`.
+4. After 3, the portfolio: [`docs/first-consumer-rollout.md`](docs/first-consumer-rollout.md).
+5. Review the `RETENTION_MODE=report` counts and set `enforce`.
 
 ## Audit of December 2026
 
@@ -42,7 +42,12 @@ and unknown fields are checked before accepting (#18); `send()` reports status a
 metadata and `pnpm api:status` (#22); several projects in one dashboard, with one key each (#23).
 
 When Cloudflare's daily quota runs out, a message waits and is tried every hour for up to 48 hours,
-never past its deadline (needs an API deploy).
+never past its deadline.
+
+Second audit, one pull request per phase, live once the API is deployed:
+
+- A template send with an empty variable, or with a placeholder that cannot be filled such as
+  `{{first-name}}`, is rejected, and so is saving such a template.
 
 Proposed and not built: delivery and bounce status, archiving a used template instead of refusing to
 delete it.

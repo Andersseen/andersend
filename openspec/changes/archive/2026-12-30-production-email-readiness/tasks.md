@@ -33,7 +33,7 @@
 
 ## 7. Operational gate (manual, owner-authorised — NOT done)
 
-- [ ] 7.1 Cloudflare Email Sending enabled and `andersseen.dev` verified (SPF/DKIM/DMARC)
-- [ ] 7.2 `pnpm deploy:api` of this change
-- [ ] 7.3 Real `pnpm email:smoke --allow-production-send` reaches `sent`
-- [ ] 7.4 Inbox receipt independently confirmed; then archive `api-production-deployment`
+- [x] 7.1 Cloudflare Email Sending enabled and `andersseen.dev` verified (SPF/DKIM/DMARC)
+- [x] 7.2 `pnpm deploy:api` of this change
+- [x] 7.3 Real `pnpm email:smoke --allow-production-send` reaches `sent`
+- [x] 7.4 Inbox receipt independently confirmed; then archive `api-production-deployment`

@@ -3,6 +3,7 @@ import {
   buildPaginationMeta,
   emailListQuerySchema,
   isValidIdempotencyKey,
+  placeholderProblem,
   sendEmailRequestSchema,
   subjectProblem,
 } from "@andersseen/contracts";
@@ -17,7 +18,7 @@ import {
   listEmailEvents,
   listEmails,
 } from "@andersseen/database";
-import { renderTemplate } from "@andersseen/email-core";
+import { emptyVariableNames, renderTemplate } from "@andersseen/email-core";
 import { Hono } from "hono";
 import { dispatchAccepted } from "../lib/dispatcher";
 import { assertContentSize } from "../lib/content-size";
@@ -150,24 +151,41 @@ emailsRoute.post(
       // `template.variables` are EXAMPLES for previews and must never reach a recipient: only what
       // the request supplies is rendered. Parts the request replaces are not rendered at all, so
       // the variables they use are not required.
-      const rendered = renderTemplate(
-        {
-          subject: input.subject === undefined ? template.subject : "",
-          html: input.html === undefined ? template.html : "",
-          text: input.text === undefined ? template.text : "",
-        },
-        input.variables,
-      );
-      if (rendered.missingVariables.length > 0) {
+      const parts = {
+        subject: input.subject === undefined ? template.subject : "",
+        html: input.html === undefined ? template.html : "",
+        text: input.text === undefined ? template.text : "",
+      };
+      // Templates are checked when saved; this covers the ones stored before that rule.
+      const unsupported = placeholderProblem(`${parts.subject}\n${parts.html}\n${parts.text}`);
+      if (unsupported) {
+        throw new AppError("validation_error", unsupported, [
+          { path: ["template"], code: "unsupported_placeholder", message: unsupported },
+        ]);
+      }
+      const rendered = renderTemplate(parts, input.variables);
+      const missing = rendered.missingVariables;
+      const empty = emptyVariableNames(parts, input.variables);
+      if (missing.length > 0 || empty.length > 0) {
         // Names come from the stored template; no value (supplied or example) is ever echoed.
         throw new AppError(
           "validation_error",
-          `Missing template variables: ${rendered.missingVariables.join(", ")}`,
-          rendered.missingVariables.map((name) => ({
-            path: ["variables", name],
-            code: "missing_variable",
-            message: "This variable is required by the template",
-          })),
+          [
+            ...(missing.length > 0 ? [`Missing template variables: ${missing.join(", ")}`] : []),
+            ...(empty.length > 0 ? [`Empty template variables: ${empty.join(", ")}`] : []),
+          ].join(". "),
+          [
+            ...missing.map((name) => ({
+              path: ["variables", name],
+              code: "missing_variable",
+              message: "This variable is required by the template",
+            })),
+            ...empty.map((name) => ({
+              path: ["variables", name],
+              code: "empty_variable",
+              message: "This variable is empty and the template uses it",
+            })),
+          ],
         );
       }
       subject = input.subject ?? rendered.subject;

@@ -37,11 +37,18 @@ limits) is [consumer-onboarding.md](consumer-onboarding.md).
 ## Templates and variables
 
 Send `template` (its slug) with `variables`. Every `{{variable}}` the template uses must be in the
-request: a missing or misspelled one answers `422 validation_error` with the missing **names** in
-`message` and `details`, and nothing is stored. The example values saved with a template only appear
-in previews. Variables the template does not use are ignored. If you replace a part with your own
+request, with a value: a missing, misspelled, empty or blank one answers `422 validation_error` with
+the **names** in `message` and `details` (`missing_variable` or `empty_variable`), and nothing is
+stored. There are no optional variables. The example values saved with a template only appear
+in previews. Variables the template does not use are ignored without a warning. If you replace a part with your own
 `subject`, `html` or `text`, the variables of that part are not required. The final subject must not
 be empty, exceed 998 characters or contain control characters.
+
+A placeholder is `{{name}}`, with only letters, numbers and `_` in the name. Creating or editing a
+template with anything else in double braces, such as `{{first-name}}`, `{{user.name}}`, `{{#if a}}`
+or `{{{name}}}`, answers `422` saying which one. A template stored before this rule cannot be sent
+until it is fixed (`unsupported_placeholder`). Only the template's own text is checked: a **value** may
+contain braces. If CSS opens a block right before a variable, leave a space: `.a{ {{styles}} }`.
 
 ## What a send request may contain
 

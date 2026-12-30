@@ -1,7 +1,7 @@
 import type { RouteMeta } from "@analogjs/router";
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from "@angular/core";
 import { ActivatedRoute, RouterLink } from "@angular/router";
-import type { Template } from "@andersseen/contracts";
+import { placeholderProblem, type Template } from "@andersseen/contracts";
 import { extractVariableNames, renderTemplate } from "@andersseen/email-core";
 import {
   VoltButton,
@@ -10,6 +10,7 @@ import {
   VoltCardDescription,
   VoltCardHeader,
   VoltCardTitle,
+  VoltError,
   VoltFormField,
   VoltHint,
   VoltInput,
@@ -51,6 +52,7 @@ export const routeMeta: RouteMeta = {
     VoltFormField,
     VoltLabel,
     VoltHint,
+    VoltError,
     VoltInput,
     VoltTextarea,
     VoltSkeleton,
@@ -97,7 +99,11 @@ export const routeMeta: RouteMeta = {
             <volt-form-field>
               <volt-label htmlFor="subject">Subject</volt-label>
               <volt-input id="subject" [value]="subject()" (valueChange)="subject.set($event)" />
-              <volt-hint>Supports {{ '{{variableName}}' }} placeholders.</volt-hint>
+              @if (problems().subject; as problem) {
+                <volt-error>{{ problem }}.</volt-error>
+              } @else {
+                <volt-hint>Supports {{ '{{variableName}}' }} placeholders.</volt-hint>
+              }
             </volt-form-field>
 
             <volt-form-field>
@@ -108,6 +114,9 @@ export const routeMeta: RouteMeta = {
                 [value]="html()"
                 (valueChange)="html.set($event)"
               />
+              @if (problems().html; as problem) {
+                <volt-error>{{ problem }}.</volt-error>
+              }
             </volt-form-field>
 
             <volt-form-field>
@@ -118,6 +127,9 @@ export const routeMeta: RouteMeta = {
                 [value]="text()"
                 (valueChange)="text.set($event)"
               />
+              @if (problems().text; as problem) {
+                <volt-error>{{ problem }}.</volt-error>
+              }
             </volt-form-field>
 
             @if (variableNames().length) {
@@ -194,6 +206,12 @@ export default class TemplateDetailsPage {
   protected readonly variableNames = computed(() =>
     extractVariableNames(`${this.subject()}${this.html()}${this.text()}`),
   );
+  /** Placeholders that would reach the recipient as they are. The API rejects them too. */
+  protected readonly problems = computed(() => ({
+    subject: placeholderProblem(this.subject()),
+    html: placeholderProblem(this.html()),
+    text: placeholderProblem(this.text()),
+  }));
   /** What saving sends: an example is kept only while the content uses it and it is filled in. */
   private readonly draft = computed(() => ({
     name: this.name(),
@@ -264,6 +282,10 @@ export default class TemplateDetailsPage {
   async save(): Promise<void> {
     const template = this.template();
     if (!template) return;
+    if (Object.values(this.problems()).some(Boolean)) {
+      this.toast.error("Fix the unsupported placeholders before saving.");
+      return;
+    }
 
     this.saving.set(true);
     const draft = this.draft();
