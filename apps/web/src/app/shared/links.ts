@@ -1,6 +1,6 @@
-/** External links shared by the header, sections and footer. */
+/** Links shared by the header, sections and footer. */
 export const REPO_URL = "https://github.com/Andersseen/andersend";
-export const SDK_README_URL = `${REPO_URL}/tree/main/packages/sdk#readme`;
+export const SDK_GUIDE_URL = "/docs/sdk";
 export const ONBOARDING_URL = `${REPO_URL}/blob/main/docs/consumer-onboarding.md`;
 export const LIMITS_URL = `${ONBOARDING_URL}#sending-limits-what-you-are-configuring`;
 export const LICENSE_URL = `${REPO_URL}/blob/main/LICENSE`;

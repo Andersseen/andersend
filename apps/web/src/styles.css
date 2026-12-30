@@ -11,6 +11,9 @@
 /* Palette and heading font, shared with the dashboard. */
 @import "@andersseen/brand/theme.css";
 
+/* Documentation pages (/docs). Its look comes from the --host-docs-* variables below. */
+@import "@doqs/analog/styles.css";
+
 /* Self-hosted type (OFL): no request to a third-party font CDN. */
 @import "@fontsource/instrument-serif/400-italic.css";
 @import "@fontsource-variable/geist/wght.css";
@@ -42,6 +45,26 @@
   background-color: var(--ink);
   color: var(--ink-foreground);
   color-scheme: dark;
+}
+
+:root {
+  --host-docs-background: var(--background);
+  --host-docs-foreground: var(--foreground);
+  --host-docs-primary: var(--primary);
+  --host-docs-secondary: var(--muted-foreground);
+  --host-docs-muted: var(--muted-foreground);
+  --host-docs-border: var(--border);
+  --host-docs-surface: var(--surface);
+  --host-docs-focus: var(--ring);
+  --host-docs-code-background: var(--ink);
+  --host-docs-code-foreground: var(--ink-foreground);
+  --host-docs-scroll-offset: 7rem;
+  --host-docs-sticky-offset: 4.5rem;
+}
+
+/* Doqs paints code inside a sentence with the dark background of the code blocks. */
+.doq-markdown :not(pre) > code {
+  background: var(--muted);
 }
 
 html,

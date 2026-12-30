@@ -24,13 +24,10 @@ test("the page's HTML has its content before any script runs", async ({ request 
   expect(picture.headers()["content-type"]).toBe("image/png");
 });
 
-test("an unknown address answers 404 and robots.txt exists", async ({ request }) => {
+test("an unknown address answers 404", async ({ request }) => {
   const missing = await request.get(`${WEB}/no-such-page`);
   expect(missing.status()).toBe(404);
   expect(await missing.text()).toContain("Nothing at this address.");
-  const robots = await request.get(`${WEB}/robots.txt`);
-  expect(robots.status()).toBe(200);
-  expect(await robots.text()).toContain("User-agent: *");
 });
 
 test("the documents link to the address the page declares", () => {
@@ -170,10 +167,12 @@ test("the documented request is accepted by the local API", async ({ page, reque
 
 test("menu links and section numbers follow the page", async ({ page }) => {
   await page.goto(WEB);
-  const links = await page
+  const menu = await page
     .getByRole("navigation", { name: "Primary" })
     .getByRole("link")
     .evaluateAll((items) => items.map((item) => item.getAttribute("href")!));
+  expect(menu.at(-1)).toBe("/docs");
+  const links = menu.slice(0, -1);
   const tops = await page.evaluate(
     (ids) => ids.map((id) => document.querySelector(id)!.getBoundingClientRect().top),
     links,

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { LmnGithubIcon } from "lumen-icons/github";
-import { ARCHITECTURE_URL, LICENSE_URL, ONBOARDING_URL, REPO_URL, SDK_README_URL } from "./links";
+import { ARCHITECTURE_URL, LICENSE_URL, ONBOARDING_URL, REPO_URL, SDK_GUIDE_URL } from "./links";
 
 @Component({
   selector: "app-site-footer",
@@ -54,7 +54,7 @@ import { ARCHITECTURE_URL, LICENSE_URL, ONBOARDING_URL, REPO_URL, SDK_README_URL
 })
 export class AppSiteFooter {
   protected readonly repoUrl = REPO_URL;
-  protected readonly sdkUrl = SDK_README_URL;
+  protected readonly sdkUrl = SDK_GUIDE_URL;
   protected readonly onboardingUrl = ONBOARDING_URL;
   protected readonly architectureUrl = ARCHITECTURE_URL;
   protected readonly licenseUrl = LICENSE_URL;
