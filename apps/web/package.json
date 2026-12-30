@@ -12,6 +12,7 @@
     "deploy": "wrangler pages deploy"
   },
   "dependencies": {
+    "@andersseen/brand": "workspace:*",
     "@angular/cdk": "^21.2.0",
     "@angular/common": "^21.2.0",
     "@angular/compiler": "^21.2.0",

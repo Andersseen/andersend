@@ -1,3 +1,4 @@
+import type { RouteMeta } from "@analogjs/router";
 import { ChangeDetectionStrategy, Component, inject, signal } from "@angular/core";
 import type { ApiKey } from "@andersseen/contracts";
 import {
@@ -20,6 +21,8 @@ const LIMIT_LABELS = [
   ["emailsPerDay", "Emails / day"],
 ] as const;
 
+export const routeMeta: RouteMeta = { title: "API keys" };
+
 @Component({
   selector: "app-api-keys-page",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,7 +40,7 @@ const LIMIT_LABELS = [
   template: `
     <div class="flex flex-col gap-6">
       <div>
-        <h1 class="text-2xl font-semibold tracking-tight">API keys</h1>
+        <h1 class="font-display text-3xl">API keys</h1>
         <p class="text-sm text-muted-foreground">
           Every key of this project. Read-only: keys are created and changed with the operator
           scripts.

@@ -1,3 +1,4 @@
+import type { RouteMeta } from "@analogjs/router";
 import { ChangeDetectionStrategy, Component, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import type { Template } from "@andersseen/contracts";
@@ -15,6 +16,8 @@ import { MoveEnterDirective, MoveStaggerDirective } from "angular-movement";
 import { ApiClientService } from "../../core/api-client.service";
 import { AppEmptyState } from "../../shared/empty-state";
 import { AppErrorState } from "../../shared/error-state";
+
+export const routeMeta: RouteMeta = { title: "Templates" };
 
 @Component({
   selector: "app-templates-page",
@@ -36,7 +39,7 @@ import { AppErrorState } from "../../shared/error-state";
   template: `
     <div class="flex flex-col gap-6">
       <div>
-        <h1 class="text-2xl font-semibold tracking-tight">Templates</h1>
+        <h1 class="font-display text-3xl">Templates</h1>
         <p class="text-sm text-muted-foreground">
           Manage the built-in transactional email templates.
         </p>

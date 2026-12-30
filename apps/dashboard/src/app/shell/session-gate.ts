@@ -35,7 +35,7 @@ interface Notice {
         role="alert"
         class="mx-auto flex max-w-lg flex-col items-start gap-3 rounded-xl border border-border bg-surface p-6 outline-none"
       >
-        <h1 class="text-xl font-semibold tracking-tight">{{ notice.title }}</h1>
+        <h1 class="font-display text-3xl">{{ notice.title }}</h1>
         <p class="text-sm text-muted-foreground">{{ notice.detail }}</p>
         @if (notice.projects; as projects) {
           <ul class="flex flex-wrap gap-2" aria-label="Projects">

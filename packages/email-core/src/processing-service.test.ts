@@ -361,10 +361,12 @@ describe("processEmailJob daily quota", () => {
     expect(store.status).toBe("failed");
   });
 
-  it("never waits past the message deadline", async () => {
+  it("never waits past the message deadline, and says that the quota was the reason", async () => {
     const store = new InMemoryStore();
     store.expiresAt = new Date(start + HOUR).toISOString();
-    expect(await run(store, quota(), at(start))).toEqual({ outcome: "expired" });
+    const outcome = await run(store, quota(), at(start));
+    expect(outcome).toMatchObject({ outcome: "failed", code: "e_daily_limit_exceeded" });
+    expect((outcome as { message: string }).message).toContain("expires before the next try");
     expect(store.status).toBe("failed");
     expect(store.retryAt).toBeNull();
   });

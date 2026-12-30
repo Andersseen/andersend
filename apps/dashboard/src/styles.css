@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+@import "tailwindcss";
 
 /*
  * Volt UI is "copy-and-own": consumers only need this one import. Its
@@ -8,7 +8,10 @@
  * its own (it drives the Web Animations API directly), so it needs no
  * scanning.
  */
-@import '@voltui/components/themes.css';
+@import "@voltui/components/themes.css";
+
+/* Palette and heading font, shared with the landing page. */
+@import "@andersseen/brand/theme.css";
 
 @theme inline {
   /* Bridge aliases for the exact semantic token names requested for the
@@ -25,8 +28,7 @@ body {
 }
 
 body {
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
 }
 
 @media (prefers-reduced-motion: reduce) {

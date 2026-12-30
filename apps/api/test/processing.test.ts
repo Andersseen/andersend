@@ -441,13 +441,13 @@ describe("daily quota of the provider", () => {
     expect(await status(id)).toBe("queued");
   });
 
-  it("expires instead of waiting past the deadline", async () => {
+  it("fails with the quota as the reason when the deadline does not allow the wait", async () => {
     const now = new Date();
     const { id } = await queuedEmail({ expiresAt: minutes(30, now).toISOString() });
     await consume(job(id), { provider: quota(), now: () => now });
     expect(await row("SELECT status, error_code FROM emails WHERE id = ?", id)).toEqual({
       status: "failed",
-      error_code: "message_expired",
+      error_code: "e_daily_limit_exceeded",
     });
     expect(await pending(id)).toBeNull();
   });

@@ -308,12 +308,14 @@ export async function processEmailJob(
     return { outcome: "expired" };
   }
 
+  let quotaDeadline = false;
   if (error.classification === "quota") {
     const at = now().getTime();
     const retryAt = new Date(at + QUOTA_DEFERRAL.intervalMs);
     const since = email.quotaDeferredSince ? Date.parse(email.quotaDeferredSince) : at;
-    if (retryAt.getTime() <= since + QUOTA_DEFERRAL.maxWaitMs) {
-      if (expiredAt(retryAt.getTime())) return expireRejected();
+    // The deadline has not passed yet: what stops this message is the quota, so that is the reason kept.
+    quotaDeadline = expiredAt(retryAt.getTime());
+    if (!quotaDeadline && retryAt.getTime() <= since + QUOTA_DEFERRAL.maxWaitMs) {
       const applied = await persist(() =>
         store.deferForQuota(claim, { code: error.code, retryAt }),
       );
@@ -343,7 +345,9 @@ export async function processEmailJob(
     message:
       error.classification === "retryable"
         ? `${error.message} (gave up after ${attempt} attempts)`
-        : error.message,
+        : quotaDeadline
+          ? `${error.message}, and the message expires before the next try`
+          : error.message,
   };
   const applied = await persist(() => store.completeRejected(claim, failure));
   if (applied === null) return { outcome: "persistence_failed", providerOutcome: "rejected" };

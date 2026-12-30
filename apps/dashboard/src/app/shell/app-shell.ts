@@ -64,8 +64,9 @@ import { AppThemeSwitcher } from "./theme-switcher";
             class="flex items-center gap-2 px-2 py-1 text-lg font-semibold tracking-tight"
           >
             <span
-              class="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-sm font-bold text-primary-foreground"
-              >A</span
+              aria-hidden="true"
+              class="flex h-7 w-7 items-center justify-center rounded-lg bg-foreground font-display text-lg font-normal text-background"
+              >a</span
             >
             Andersend
           </a>

@@ -56,6 +56,30 @@ async function showEveryStatus(page: Page) {
   });
 }
 
+test("every email shows its status on a phone without scrolling the table", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await showEveryStatus(page);
+  await open(page, "/emails", /Page 1 of/);
+  const edges = await page
+    .locator("main app-status-badge")
+    .evaluateAll((badges) => badges.map((badge) => badge.getBoundingClientRect()));
+  expect(edges.length).toBeGreaterThan(5);
+  for (const { left, right } of edges) {
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(right).toBeLessThanOrEqual(360);
+  }
+});
+
+test("every page has its own title", async ({ page }) => {
+  const titles = new Set<string>();
+  for (const { path, ready } of pages) {
+    await open(page, path, ready);
+    await expect(page).toHaveTitle(/^.+ · Andersend$/);
+    titles.add(await page.title());
+  }
+  expect(titles.size).toBe(pages.length);
+});
+
 for (const width of WIDTHS) {
   test(`no page scrolls sideways at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });

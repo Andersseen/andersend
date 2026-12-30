@@ -1,3 +1,4 @@
+import type { RouteMeta } from "@analogjs/router";
 import { ChangeDetectionStrategy, Component, inject, signal } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import type { DashboardStats } from "@andersseen/contracts";
@@ -21,6 +22,8 @@ import { formatDateTime } from "../shared/format";
 import { AppStatTile } from "../shared/stat-tile";
 import { emailSubjectLabel } from "../shared/email-labels";
 import { AppStatusBadge } from "../shared/status-badge";
+
+export const routeMeta: RouteMeta = { title: "Overview" };
 
 @Component({
   selector: "app-overview-page",
@@ -47,7 +50,7 @@ import { AppStatusBadge } from "../shared/status-badge";
     <div class="flex flex-col gap-6">
       <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 class="text-2xl font-semibold tracking-tight">Overview</h1>
+          <h1 class="font-display text-3xl">Overview</h1>
           <p class="text-sm text-muted-foreground">Your Andersend activity at a glance.</p>
         </div>
         <a [routerLink]="['/emails/new']" [class]="quickSendClass">

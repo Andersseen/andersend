@@ -1,3 +1,4 @@
+import type { RouteMeta } from "@analogjs/router";
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from "@angular/core";
 import {
   FormControl,
@@ -60,6 +61,8 @@ function sendFormValidator(control: AbstractControl): ValidationErrors | null {
   return null;
 }
 
+export const routeMeta: RouteMeta = { title: "Send email" };
+
 @Component({
   selector: "app-send-email-page",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -88,7 +91,7 @@ function sendFormValidator(control: AbstractControl): ValidationErrors | null {
   template: `
     <div class="flex flex-col gap-6">
       <div>
-        <h1 class="text-2xl font-semibold tracking-tight">Send email</h1>
+        <h1 class="font-display text-3xl">Send email</h1>
         <p class="text-sm text-muted-foreground">
           Send using a built-in template or write raw HTML/text content.
         </p>
