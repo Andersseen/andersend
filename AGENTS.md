@@ -47,7 +47,7 @@ Run from the repo root unless noted. Turborepo fans these out to every workspace
 pnpm dev                 # API (8787) + dashboard (5173) + landing page (4200) together
 pnpm dev:api             # API only
 pnpm dev:dashboard       # dashboard only
-pnpm dev:web             # landing page only
+pnpm dev:web             # website only (landing page and /docs)
 
 pnpm build               # production build of every app/package
 pnpm lint                # ESLint across the monorepo
@@ -228,6 +228,10 @@ acceptance — see `openspec/changes/first-consumer-readiness/design.md`).
   happens via Turborepo's `dependsOn: ["build"]` for the `deploy` task. Invoke via
   `turbo run deploy` or `pnpm run deploy`, not bare `pnpm --filter <pkg> deploy`, since that hits
   pnpm's own built-in `deploy` subcommand instead of the workspace script.
+- The website's documentation is written in `apps/web/src/authoring/docs`; the pages in
+  `apps/web/src/content/docs` are generated from it (`pnpm --filter @andersseen/web docs:generate`)
+  and `pnpm test` fails when they are out of date. The landing page and `/docs` are two
+  applications in one build, so the landing page never downloads the documentation.
 - Template interpolation is a deliberately simple `{{variableName}}` regex substitution with
   per-variable HTML escaping (`packages/email-core/src/template-renderer.ts`) — not a general
   template engine; don't extend it into one.

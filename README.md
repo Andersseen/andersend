@@ -14,7 +14,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node](https://img.shields.io/badge/Node-%E2%89%A5%2022-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 
-**[Website](https://andersend.andersseen.dev)** · **[SDK guide](packages/sdk/README.md)** · **[API guide](docs/api-guide.md)** · **[Consumer onboarding](docs/consumer-onboarding.md)** · **[Architecture](ARCHITECTURE.md)** · **[Status](STATE.md)** · **[Roadmap](ROADMAP.md)**
+**[Website](https://andersend.andersseen.dev)** · **[Documentation](https://andersend.andersseen.dev/docs)** · **[SDK reference](packages/sdk/README.md)** · **[API reference](docs/api-guide.md)** · **[Consumer onboarding](docs/consumer-onboarding.md)** · **[Architecture](ARCHITECTURE.md)** · **[Status](STATE.md)** · **[Roadmap](ROADMAP.md)**
 
 </div>
 
@@ -74,8 +74,8 @@ const { id } = await andersend.send({
 ```
 
 The SDK runs on Node.js 22+, Cloudflare Workers and Analog server routes. Its options, typed errors,
-retry pattern and runtime matrix are documented in the [SDK guide](packages/sdk/README.md). To call
-the HTTP API directly, or to use the SDK from a Worker, see the [API guide](docs/api-guide.md).
+retry pattern and runtime matrix are documented in the [SDK guide](https://andersend.andersseen.dev/docs/sdk). To call
+the HTTP API directly, or to use the SDK from a Worker, see the [API guide](https://andersend.andersseen.dev/docs/api).
 
 ## How it works
 
@@ -144,8 +144,8 @@ the test suites and package compatibility notes are in the
 
 | Document                                           | Read it for                                                              |
 | -------------------------------------------------- | ------------------------------------------------------------------------ |
-| [SDK guide](packages/sdk/README.md)                | Installing and using `@andersseen/andersend`                             |
-| [API guide](docs/api-guide.md)                     | Delivery semantics, idempotency, raw HTTP, Workers usage, sender domains |
+| [SDK reference](packages/sdk/README.md)            | Installing and using `@andersseen/andersend`                             |
+| [API reference](docs/api-guide.md)                 | Delivery semantics, idempotency, raw HTTP, sender domains                |
 | [Consumer onboarding](docs/consumer-onboarding.md) | Adding an application: project, sender key, limits, verification         |
 | [Architecture](ARCHITECTURE.md)                    | Request and queue flows, status lifecycle, data model                    |
 | [Development guide](docs/development.md)           | Local setup, environment variables, database, tests                      |

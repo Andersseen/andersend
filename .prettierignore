@@ -9,3 +9,6 @@ pnpm-lock.yaml
 worker-configuration.d.ts
 .claude
 openspec/config.yaml
+# Doqs directives, which Prettier would escape, and the pages generated from them
+apps/web/src/authoring
+apps/web/src/content

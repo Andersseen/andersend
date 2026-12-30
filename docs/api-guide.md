@@ -1,9 +1,8 @@
-# HTTP API and SDK guide
+# HTTP API reference
 
-How to call Andersend from another application: delivery semantics, idempotency, the raw HTTP
-request and the SDK from a Cloudflare Worker. The SDK's full reference is
-[`packages/sdk/README.md`](../packages/sdk/README.md); onboarding a new consumer (project, key,
-limits) is [consumer-onboarding.md](consumer-onboarding.md).
+The exact rules of the HTTP API: delivery semantics, idempotency, templates and limits. To start,
+read the [HTTP API page](https://andersend.andersseen.dev/docs/api) on the website. Onboarding a
+new consumer (project, key, limits) is [consumer-onboarding.md](consumer-onboarding.md).
 
 ## Reliability and idempotency
 
@@ -100,79 +99,11 @@ const response = await fetch("https://api.mail.andersseen.dev/v1/emails", {
 API (e.g. the deployed dashboard) must be listed in `CORS_ORIGINS`; server-to-server callers don't
 need to be.
 
-## Use from a Cloudflare Worker
+## Use the SDK
 
-`@andersseen/andersend` (package docs: `packages/sdk/README.md`) needs only `fetch` (no Node built-ins, no sockets), so it runs unchanged in a
-Worker. `client.send()` is the minimal "send one transactional email" call:
-
-```ts
-import {
-  createAndersendClient,
-  AndersendRateLimitError,
-  AndersendSendError,
-} from "@andersseen/andersend";
-
-export default {
-  async fetch(request: Request, env: { ANDERSEND_API_KEY: string }): Promise<Response> {
-    const mail = createAndersendClient({
-      apiKey: env.ANDERSEND_API_KEY, // wrangler secret, never a plain var
-      defaultFrom: "ForgeCMS <login@forge.example.com>",
-    });
-
-    try {
-      const { id } = await mail.send({
-        to: "user@example.com",
-        subject: "Your login code",
-        text: "Your code is 482913. It expires in 10 minutes.", // text is mandatory, html optional
-        idempotencyKey: `login:${userId}:${challengeId}`, // stable per logical message; reuse on retry
-      });
-      return Response.json({ id });
-    } catch (error) {
-      if (error instanceof AndersendRateLimitError)
-        return new Response("Slow down", { status: 429 });
-      if (error instanceof AndersendSendError && error.retryable)
-        return new Response("Try again", { status: 503 });
-      throw error;
-    }
-  },
-};
-```
-
-Consumers that don't want to import the library can depend on this structural type; the client
-satisfies it:
-
-```ts
-interface EmailSender {
-  send(message: {
-    to: string;
-    subject: string;
-    text: string;
-    html?: string;
-  }): Promise<{ id: string }>;
-}
-```
-
-`send()` resolves with `{ id, status, replayed }` once the API has **accepted and queued** the message (status
-`queued`); delivery to the provider happens afterwards, so a provider rejection shows up as status
-`failed` on `GET /v1/emails/:id`, not as a thrown error. A retry with the same `idempotencyKey` has `replayed: true` and the current
-`status`, which can already be `failed`.
-
-**Errors** all extend `AndersendSendError` (itself an `AndersendApiError`) with `kind`, `retryable`,
-`status` (`0` when there was no HTTP response) and `requestId`:
-
-| Class                        | `kind`          | When                                                                | Retry? |
-| ---------------------------- | --------------- | ------------------------------------------------------------------- | ------ |
-| `AndersendInvalidInputError` | `invalid_input` | Bad address/subject/text, or API 400/409/422 (`fields` lists names) | No     |
-| `AndersendAuthError`         | `auth_config`   | 401/403 (bad or revoked key), 404 (wrong `baseUrl`)                 | No     |
-| `AndersendRateLimitError`    | `rate_limit`    | 429 (`retryAfterSeconds` from `Retry-After`)                        | Yes    |
-| `AndersendProviderError`     | `provider`      | 5xx, 408, network failure, unreadable response                      | Mostly |
-
-Error messages are fixed strings: they never contain the API key, recipients, subject or body, and
-the SDK never logs anything and never retries by itself. Don't log the `text` you pass in either.
-For login codes and reset links, send `sensitive: true` with an `expiresInSeconds` that matches the
-token: the content is never exposed by a read endpoint and is erased once delivery settles. Other
-messages keep their body in D1, readable only through `GET /v1/emails/:id/content` with the
-`emails:content` scope.
+The SDK's calls, errors, retries and Worker example are in the
+[SDK guide](https://andersend.andersseen.dev/docs/sdk), and its complete reference is
+[`packages/sdk/README.md`](../packages/sdk/README.md).
 
 **Sender domain (SPF / DKIM / DMARC).** Mail is only deliverable from a domain onboarded to
 Cloudflare Email Sending (`npx wrangler email sending enable <domain>`, or the dashboard). That step

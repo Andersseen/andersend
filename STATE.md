@@ -53,14 +53,14 @@ Second audit, one pull request per phase, live since the API deployment of 2026-
 - The landing page shows the dashboard, and its quick start ends with an email you can see locally.
 - Browsers keep the landing page's hashed files for a year, `favicon.ico` exists, and its public
   address is written once (`apps/web/site.ts`).
-
+- The website has documentation at `/docs` (quick start, SDK, HTTP API), rendered by Doqs. Its code
+  samples come from files that are type-checked (`apps/web/src/docs-snippets`).
 - Built, and working once the owner completes the steps in
   [deployment.md](docs/deployment.md#delivery-and-bounce-events): each email says what every
   recipient's server did with it (`delivery` in the API, the SDK and the dashboard). A real email on
   2026-12-30 confirmed that Cloudflare's events carry the identifier Andersend stores.
 
-Proposed and not built: documentation pages on the landing site, and
-archiving a used template instead of refusing to delete it.
+Proposed and not built: archiving a used template instead of refusing to delete it.
 
 ## Known gaps
 
