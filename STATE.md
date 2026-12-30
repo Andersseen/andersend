@@ -48,6 +48,7 @@ Second audit, one pull request per phase, live once the API is deployed:
 
 - A template send with an empty variable, or with a placeholder that cannot be filled such as
   `{{first-name}}`, is rejected, and so is saving such a template.
+- The landing page says what works, what does not yet and what is not planned; the repository is MIT.
 
 Proposed and not built: delivery and bounce status, archiving a used template instead of refusing to
 delete it.

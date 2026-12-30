@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { LmnGithubIcon } from "lumen-icons/github";
-import { ARCHITECTURE_URL, ONBOARDING_URL, REPO_URL, SDK_README_URL } from "./links";
+import { ARCHITECTURE_URL, LICENSE_URL, ONBOARDING_URL, REPO_URL, SDK_README_URL } from "./links";
 
 @Component({
   selector: "app-site-footer",
@@ -19,6 +19,7 @@ import { ARCHITECTURE_URL, ONBOARDING_URL, REPO_URL, SDK_README_URL } from "./li
               <li><a [href]="sdkUrl" [class]="linkClass">SDK guide</a></li>
               <li><a [href]="onboardingUrl" [class]="linkClass">Consumer onboarding</a></li>
               <li><a [href]="architectureUrl" [class]="linkClass">Architecture</a></li>
+              <li><a [href]="licenseUrl" [class]="linkClass">MIT license</a></li>
               <li>
                 <a [href]="repoUrl" [class]="linkClass + ' inline-flex items-center gap-1.5'">
                   <lmn-github [size]="14" />
@@ -56,6 +57,7 @@ export class AppSiteFooter {
   protected readonly sdkUrl = SDK_README_URL;
   protected readonly onboardingUrl = ONBOARDING_URL;
   protected readonly architectureUrl = ARCHITECTURE_URL;
+  protected readonly licenseUrl = LICENSE_URL;
   protected readonly linkClass =
     "rounded-sm text-ink-muted underline-offset-4 transition-colors hover:text-ink-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal-soft";
 }

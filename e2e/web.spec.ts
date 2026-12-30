@@ -52,6 +52,51 @@ test("scripts take over the page without redrawing it or failing", async ({ page
   expect(problems).toEqual([]);
 });
 
+test("the trace is readable at every moment, and only its highlight moves", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(WEB);
+  const trace = page.getByRole("figure", { name: /^Trace of one send/ });
+  const active = trace.locator("li[data-active]");
+  const pause = trace.getByRole("button", { name: "Pause the trace animation" });
+  await expect(pause).toBeVisible();
+
+  const seen = new Set<string>();
+  await expect(async () => {
+    const lines = await trace.locator("li[data-line]").evaluateAll((items) =>
+      items.map((item) => ({
+        opacity: getComputedStyle(item).opacity,
+        text: item.textContent!.trim(),
+        active: item.hasAttribute("data-active"),
+      })),
+    );
+    if (lines.length !== 9 || lines.some((line) => line.opacity !== "1" || !line.text)) {
+      throw new Error(`Hidden line in the trace: ${JSON.stringify(lines)}`);
+    }
+    for (const line of lines) if (line.active) seen.add(line.text);
+    expect(seen.size).toBeGreaterThanOrEqual(3);
+  }).toPass({ intervals: [100], timeout: 15_000 });
+
+  const { violations } = await new AxeBuilder({ page }).include("app-send-trace").analyze();
+  expect(violations.map(({ id }) => id)).toEqual([]);
+  await pause.click();
+  await expect(active).toHaveCount(0);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(pause).toBeHidden();
+  await expect(active).toHaveCount(0);
+});
+
+test("the page claims only what works today", async ({ page }) => {
+  await page.goto(WEB);
+  const main = page.getByRole("main");
+  await expect(main).toContainText("accepted it, refused it or left it in doubt");
+  await expect(main).toContainText("run on your own Cloudflare account");
+  await expect(main).not.toContainText(/every outcome is recorded|has not been verified/i);
+  for (const name of ["Works today", "Not yet", "Not planned"]) {
+    await expect(main.getByRole("heading", { name, exact: true })).toBeVisible();
+  }
+});
+
 for (const [width, colorScheme] of [
   [360, "dark"],
   [1280, "light"],

@@ -36,9 +36,10 @@ import { AppSendTrace } from "../shared/send-trace";
           <p
             class="rise-in mt-7 max-w-lg text-lg leading-relaxed text-pretty text-muted-foreground"
           >
-            Andersend is an email API built for my own applications, with a typed SDK. Every send is
-            idempotent, every acceptance is durable, every key is scoped and every allowance is
-            strict. Every outcome is recorded, including the ones nobody can be sure of.
+            A small email API you can run on your own Cloudflare account. I built it for my apps;
+            the code is open. Every send is idempotent, every acceptance is durable, every key is
+            scoped and every allowance is strict. You can see whether the provider accepted it,
+            refused it or left it in doubt.
           </p>
 
           <div class="rise-in mt-9 flex flex-col gap-3 sm:flex-row">
