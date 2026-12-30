@@ -1,6 +1,7 @@
 import { Component } from "@angular/core";
 import { AppSiteFooter } from "./shared/site-footer";
 import { AppSiteHeader } from "./shared/site-header";
+import { AppDashboardPreview } from "./sections/dashboard";
 import { AppFailureModes } from "./sections/failure-modes";
 import { AppFinalCta } from "./sections/final-cta";
 import { AppHero } from "./sections/hero";
@@ -15,8 +16,9 @@ import { AppStatus } from "./sections/status";
     AppSiteHeader,
     AppHero,
     AppStackStrip,
-    AppFailureModes,
     AppSdk,
+    AppDashboardPreview,
+    AppFailureModes,
     AppLimits,
     AppStatus,
     AppFinalCta,
@@ -28,8 +30,9 @@ import { AppStatus } from "./sections/status";
       <main id="main" tabindex="-1" class="focus:outline-none">
         <app-hero />
         <app-stack-strip />
-        <app-failure-modes />
         <app-sdk />
+        <app-dashboard-preview />
+        <app-failure-modes />
         <app-limits />
         <app-status />
         <app-final-cta />

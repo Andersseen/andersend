@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from "@angular/core";
 import { MoveInViewDirective, MoveStaggerDirective } from "angular-movement";
-import { AppCodePanel } from "../shared/code-panel";
+import { LIMITS_URL } from "../shared/links";
 import { AppSectionHeading } from "../shared/section-heading";
 
 interface Limit {
@@ -31,43 +31,26 @@ const LIMITS: readonly Limit[] = [
   },
 ];
 
-const RULES: readonly string[] = [
-  "Counters live in D1 behind a CHECK constraint and are consumed in the same batch that accepts the email, so parallel requests cannot overshoot.",
-  "Retrying an accepted Idempotency-Key is a replay and never spends the allowance twice.",
-  "If the counters cannot be read the API answers 503. A broken limiter never means unlimited sending.",
-  "Windows are fixed and aligned to UTC, so up to twice a limit can pass across a boundary. Unauthenticated traffic needs a WAF rule in front.",
-];
-
-const RESPONSE = `HTTP/1.1 429 Too Many Requests
-Retry-After: 1260
-Content-Type: application/json
-
-{
-  "error": {
-    "code": "rate_limited",
-    "message": "The sending allowance for this API key or project is exhausted; retry after the indicated delay",
-    "requestId": "3b1f8a2e-…",
-    "details": { "limit": "accepted_emails" }
-  }
-}`;
-
 @Component({
   selector: "app-limits",
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MoveInViewDirective, MoveStaggerDirective, AppSectionHeading, AppCodePanel],
+  imports: [MoveInViewDirective, MoveStaggerDirective, AppSectionHeading],
   template: `
     <section
       id="limits"
       aria-labelledby="limits-title"
-      class="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8 lg:py-32"
+      class="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-8 lg:py-32"
     >
-      <app-section-heading index="03" eyebrow="Sending limits" headingId="limits-title">
+      <app-section-heading index="04" eyebrow="Sending limits" headingId="limits-title">
         <span slot="title"
           >A leaked key can only spend <em class="text-signal">its own allowance.</em></span
         >
         <p>
-          Every key has an allowance and every project an aggregate one. They are an abuse brake,
-          not billing, and the owner can tighten them per key. These are the defaults.
+          These defaults are an abuse brake, not billing: the owner can tighten them per key, and
+          <a [href]="rulesUrl" target="_blank" rel="noopener noreferrer" [class]="linkClass"
+            >the exact rules<span class="sr-only"> (opens in a new tab)</span></a
+          >
+          say how they are counted.
         </p>
       </app-section-heading>
 
@@ -96,39 +79,12 @@ Content-Type: application/json
           </div>
         }
       </dl>
-
-      <div class="mt-16 grid gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
-        <ul class="flex flex-col gap-5" [moveStagger]="60">
-          @for (rule of rules; track $index) {
-            <li
-              moveInView="fade-up"
-              class="flex gap-4 text-[15px] leading-relaxed text-muted-foreground"
-            >
-              <span
-                class="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-signal"
-                aria-hidden="true"
-              ></span>
-              <span>{{ rule }}</span>
-            </li>
-          }
-        </ul>
-        <div moveInView="fade-up" class="min-w-0">
-          <p class="mb-3 font-mono text-xs text-muted-foreground">
-            What a consumer sees over the limit
-          </p>
-          <app-code-panel
-            filename="POST /v1/emails"
-            language="http"
-            label="Example HTTP 429 response"
-            [code]="response"
-          />
-        </div>
-      </div>
     </section>
   `,
 })
 export class AppLimits {
   protected readonly limits = LIMITS;
-  protected readonly rules = RULES;
-  protected readonly response = RESPONSE;
+  protected readonly rulesUrl = LIMITS_URL;
+  protected readonly linkClass =
+    "rounded-sm text-foreground underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 }

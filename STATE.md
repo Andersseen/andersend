@@ -52,6 +52,7 @@ Second audit, one pull request per phase, live once the API is deployed:
 - A message whose deadline does not allow waiting for the daily quota keeps the quota as its reason.
 - The dashboard shares the landing page's palette, logo and heading font (`packages/brand`), titles
   every page, and shows each email's status first.
+- The landing page shows the dashboard, and its quick start ends with an email you can see locally.
 
 Proposed and not built: delivery and bounce status, archiving a used template instead of refusing to
 delete it.
@@ -67,4 +68,3 @@ delete it.
   unauthenticated traffic.
 - API keys are managed with owner commands only, and a new project needs its key added to the
   dashboard by hand.
-- The `main` ruleset requires only "Lint, typecheck, test, build", not the browser tests.

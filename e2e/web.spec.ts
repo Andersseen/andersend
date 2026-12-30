@@ -31,6 +31,7 @@ test("the main button leads to the commands a visitor can run", async ({ page })
   await page.goto(WEB);
   await page.getByRole("link", { name: "Run it on your laptop" }).click();
   await expect(page.getByText("pnpm setup:local")).toBeInViewport();
+  await expect(page.getByText("Node.js 22 or newer and pnpm")).toBeVisible();
 });
 
 test("scripts take over the page without redrawing it or failing", async ({ page }) => {
@@ -84,6 +85,95 @@ test("the trace is readable at every moment, and only its highlight moves", asyn
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(pause).toBeHidden();
   await expect(active).toHaveCount(0);
+});
+
+test("copies the commands without their comments, and says so", async ({ page }) => {
+  await page.addInitScript(() => {
+    const copied: string[] = [];
+    Object.assign(window, { copied });
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: async (text: string) => void copied.push(text) },
+    });
+  });
+  await page.goto(WEB);
+  const start = page.locator("#start");
+  await start.getByRole("button", { name: "Copy: Start everything" }).click();
+  await expect(start.getByRole("status").first()).toHaveText("Copied");
+  await start.getByRole("button", { name: "Copy: Send an email with that key" }).click();
+  const [setup, send] = await page.evaluate(
+    () => (window as unknown as { copied: string[] }).copied,
+  );
+  expect(setup).toBe(
+    "git clone https://github.com/Andersseen/andersend.git\ncd andersend\npnpm setup:local\npnpm dev",
+  );
+  expect(send).toContain("curl http://localhost:8787/v1/emails \\\n");
+  expect(send).toContain('"text":"It works."');
+});
+
+test("says so when the browser does not allow copying", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: () => Promise.reject(new Error("denied")) },
+    });
+  });
+  await page.goto(WEB);
+  await page.getByRole("button", { name: "Copy: Start everything" }).click();
+  await expect(page.getByText("Could not copy. Select the text instead.")).toBeVisible();
+});
+
+test("the documented request is accepted by the local API", async ({ page, request }) => {
+  await page.goto(WEB);
+  const code = await page.getByRole("region", { name: "Send an email with that key" }).innerText();
+  const body = JSON.parse(/-d '(.+)'/s.exec(code)![1]!) as unknown;
+  const response = await request.post(/https?:\S+/.exec(code)![0], {
+    headers: { Authorization: "Bearer and_dev_local", "Content-Type": "application/json" },
+    data: body,
+  });
+  expect(response.status()).toBe(202);
+});
+
+test("menu links and section numbers follow the page", async ({ page }) => {
+  await page.goto(WEB);
+  const links = await page
+    .getByRole("navigation", { name: "Primary" })
+    .getByRole("link")
+    .evaluateAll((items) => items.map((item) => item.getAttribute("href")!));
+  const tops = await page.evaluate(
+    (ids) => ids.map((id) => document.querySelector(id)!.getBoundingClientRect().top),
+    links,
+  );
+  expect(links).toEqual(["#sdk", "#dashboard", "#guarantees", "#limits", "#status"]);
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  const numbers = await page
+    .locator("app-section-heading p:first-child > span:first-child")
+    .allInnerTexts();
+  expect(numbers).toEqual(["01", "02", "03", "04", "05"]);
+});
+
+test("shows one dashboard picture, for the theme and the screen", async ({ page }) => {
+  const requested: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/dashboard/")) requested.push(new URL(r.url()).pathname);
+  });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+  await page.goto(WEB);
+  const picture = page.locator("#dashboard img").filter({ visible: true });
+  await expect(picture).toHaveCount(1);
+  await expect(picture).toHaveAttribute("alt", /queued, processing, sent/);
+  await picture.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+    .toBeGreaterThan(0);
+  expect(requested).toEqual(["/dashboard/email-narrow-dark.webp"]);
+});
+
+test("no command is cut on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(WEB);
+  for (const code of await page.locator("#start pre").all()) {
+    expect(await code.evaluate((pre) => pre.scrollWidth - pre.clientWidth)).toBeLessThanOrEqual(0);
+  }
 });
 
 test("the page claims only what works today", async ({ page }) => {

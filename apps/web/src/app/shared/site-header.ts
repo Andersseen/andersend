@@ -10,8 +10,9 @@ interface NavLink {
 }
 
 const NAV_LINKS: readonly NavLink[] = [
-  { href: "#guarantees", label: "Guarantees" },
   { href: "#sdk", label: "SDK" },
+  { href: "#dashboard", label: "Dashboard" },
+  { href: "#guarantees", label: "Guarantees" },
   { href: "#limits", label: "Limits" },
   { href: "#status", label: "Status" },
 ];
