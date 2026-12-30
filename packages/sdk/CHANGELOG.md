@@ -6,7 +6,7 @@ All notable changes to `@andersseen/andersend` are documented here. The format f
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-24
+## [0.1.0] - 2026-12-31
 
 First public package version. The SDK previously existed only inside the Andersend monorepo as the
 private `@andersseen/sdk` (`0.0.0`); this is the same code, packaged for independent installation.
