@@ -2,6 +2,8 @@ import analog from "@analogjs/platform";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
+import { SITE_URL } from "./site";
+
 export default defineConfig(() => ({
   build: {
     target: ["es2022"],
@@ -19,5 +21,12 @@ export default defineConfig(() => ({
     // Static site: the page is rendered at build time, and no server is deployed.
     analog({ ssr: true, static: true, prerender: { routes: ["/"] } }),
     tailwindcss(),
+    {
+      name: "andersend-site-url",
+      transformIndexHtml: {
+        order: "pre",
+        handler: (html) => html.replaceAll("%SITE_URL%", SITE_URL),
+      },
+    },
   ],
 }));
