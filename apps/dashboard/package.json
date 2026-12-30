@@ -41,7 +41,7 @@
     "@analogjs/platform": "^2.6.4",
     "@analogjs/vite-plugin-angular": "^2.6.4",
     "@analogjs/vitest-angular": "^2.6.4",
-    "@cloudflare/workers-types": "^5.20260729.1",
+    "@cloudflare/workers-types": "^5.20261104.1",
     "@types/node": "^22.20.1",
     "@andersseen/eslint-config": "workspace:*",
     "@andersseen/typescript-config": "workspace:*",
@@ -59,7 +59,7 @@
     "typescript": "5.9.2",
     "vite": "^8.1.5",
     "vitest": "^4.1.10",
-    "wrangler": "^4.115.0",
+    "wrangler": "~4.158.0",
     "zone.js": "^0.16.2",
     "tsx": "^4.20.6",
     "@andersseen/database": "workspace:*"
