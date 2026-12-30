@@ -92,15 +92,15 @@ describe("template sends never use example values", () => {
 
 describe("rendered subject", () => {
   it.each([
-    ["empty", " "],
-    ["too-long", "x".repeat(999)],
-    ["line-break", "Hi\r\nBcc: other@example.com"],
-  ])("rejects a subject that renders %s", async (label, title) => {
+    ["empty", " ", ["variables", "title"]],
+    ["too-long", "x".repeat(999), ["subject"]],
+    ["line-break", "Hi\r\nBcc: other@example.com", ["subject"]],
+  ])("rejects a subject that renders %s", async (label, title, path) => {
     await storeTemplate(`audit-${label}`, { subject: "{{title}}" });
     const response = await send({ template: `audit-${label}`, variables: { title } });
     expect(response.status).toBe(422);
     const { error } = await readJson(response);
-    expect(error.details[0].path).toEqual(["subject"]);
+    expect(error.details[0].path).toEqual(path);
     expect(JSON.stringify(error)).not.toContain("other@example.com");
   });
 
@@ -111,5 +111,74 @@ describe("rendered subject", () => {
       variables: { title: "x".repeat(998) },
     });
     expect(response.status).toBe(202);
+  });
+});
+
+describe("template sends never leave a gap or an unfilled placeholder", () => {
+  it.each(["", "   ", "\n\t", "\u00a0"])("rejects a variable that is only %j", async (value) => {
+    const before = await emailCount();
+    const response = await send({ variables: { ...WELCOME, actionUrl: value } });
+    expect(response.status).toBe(422);
+    const { error } = await readJson(response);
+    expect(error.message).toContain("actionUrl");
+    expect(error.message).not.toContain("projectName");
+    expect(error.details).toEqual([
+      expect.objectContaining({ path: ["variables", "actionUrl"], code: "empty_variable" }),
+    ]);
+    expect(await emailCount()).toBe(before);
+  });
+
+  it("names missing and empty variables together", async () => {
+    const response = await send({ variables: { name: "", projectName: "Acme" } });
+    const { error } = await readJson(response);
+    expect(error.details.map((d: { path: string[]; code: string }) => [d.path[1], d.code])).toEqual(
+      expect.arrayContaining([
+        ["name", "empty_variable"],
+        ["actionUrl", "missing_variable"],
+      ]),
+    );
+  });
+
+  it("accepts 0 and false, and an empty variable the template does not use", async () => {
+    await storeTemplate("falsy", { subject: "{{count}} {{flag}}" });
+    const response = await send({
+      template: "falsy",
+      variables: { count: 0, flag: false, other: "" },
+    });
+    expect(response.status).toBe(202);
+  });
+
+  it.each(["{{first-name}}", "{{user.name}}", "{{#if a}}", "{{{name}}}", "{{name"])(
+    "refuses to send a stored template that contains %s",
+    async (placeholder) => {
+      const slug = `bad-${crypto.randomUUID().slice(0, 8)}`;
+      await storeTemplate(slug, { subject: `Hola ${placeholder}` });
+      const before = await emailCount();
+      const response = await send({
+        template: slug,
+        variables: { "first-name": "Ana", name: "Ana", "user.name": "Ana" },
+      });
+      expect(response.status).toBe(422);
+      const { error } = await readJson(response);
+      expect(error.details).toEqual([
+        expect.objectContaining({ path: ["template"], code: "unsupported_placeholder" }),
+      ]);
+      expect(error.message).toContain(placeholder.replace(/}}}$/, "}}"));
+      expect(JSON.stringify(error)).not.toContain("Ana");
+      expect(await emailCount()).toBe(before);
+    },
+  );
+
+  it("ignores the template parts that the request replaces", async () => {
+    await storeTemplate("bad-subject", { subject: "Hola {{first-name}}" });
+    expect((await send({ template: "bad-subject", subject: "Hola" })).status).toBe(202);
+  });
+
+  it("never checks values: a recipient may be called {{x-y}}", async () => {
+    const response = await send({ variables: { ...WELCOME, name: "{{x-y}} {{#if" } });
+    expect(response.status).toBe(202);
+    const { id } = await readJson(response);
+    const stored = await row<{ text: string }>("SELECT text FROM emails WHERE id = ?", id);
+    expect(stored?.text).toContain("{{x-y}} {{#if");
   });
 });

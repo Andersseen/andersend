@@ -43,6 +43,8 @@ private `@andersseen/sdk` (`0.0.0`); this is the same code, packaged for indepen
 - `client.send()` applies the API's address rule: `from` and `replyTo` names may not contain commas,
   semicolons, quotes or backslashes. They used to pass locally and fail on the server.
 - `emails.send()` rejects unknown fields instead of dropping them, like the API.
+- `templates.create()` and `templates.update()` reject placeholders that cannot be filled, such as
+  `{{first-name}}`, like the API.
 
 ### Fixed
 

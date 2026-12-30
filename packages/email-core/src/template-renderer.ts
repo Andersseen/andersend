@@ -36,6 +36,16 @@ export function extractVariableNames(source: string): string[] {
   return [...names];
 }
 
+/** Variables the template uses whose supplied value is empty or only spaces. */
+export function emptyVariableNames(
+  template: TemplateSource,
+  variables: TemplateVariables = {},
+): string[] {
+  return extractVariableNames(`${template.subject}\n${template.html}\n${template.text}`).filter(
+    (name) => Object.hasOwn(variables, name) && String(variables[name]).trim() === "",
+  );
+}
+
 interface InterpolateResult {
   result: string;
   missing: string[];

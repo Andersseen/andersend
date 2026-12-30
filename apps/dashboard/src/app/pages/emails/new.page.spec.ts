@@ -117,10 +117,12 @@ describe("SendEmailPage", () => {
 
     await user.type(container.querySelector("textarea#to")!, "user@example.com");
     await user.type(await field("name"), "Ana");
+    await user.type(await field("actionUrl"), "   ");
     await user.click(screen.getByRole("button", { name: /send email/i }));
     expect(await screen.findByText("actionUrl is required.")).toBeInTheDocument();
     expect(send).not.toHaveBeenCalled();
 
+    await user.clear(await field("actionUrl"));
     await user.type(await field("actionUrl"), "https://real.test");
     await user.type(await field("noExample"), "ok");
     await user.click(screen.getByRole("button", { name: /send email/i }));

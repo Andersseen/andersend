@@ -108,6 +108,49 @@ describe("POST /v1/templates", () => {
   });
 });
 
+describe("placeholders a template cannot fill", () => {
+  const body = (overrides: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      name: "Placeholders",
+      slug: `placeholders-${crypto.randomUUID().slice(0, 8)}`,
+      subject: "Hi {{name}}",
+      html: "<p>Hi {{ name }}</p>",
+      text: "Hi {{name}}",
+      ...overrides,
+    });
+  const save = (path: string, method: string, payload: string) =>
+    request(path, { method, headers: { "Content-Type": "application/json" }, body: payload });
+
+  it.each(["subject", "html", "text"])("rejects them on create, naming the %s", async (field) => {
+    const response = await save("/v1/templates", "POST", body({ [field]: "Hi {{first-name}}" }));
+    expect(response.status).toBe(422);
+    const { error } = await readJson(response);
+    expect(error.details).toEqual([
+      expect.objectContaining({
+        path: [field],
+        message: expect.stringContaining("{{first-name}}"),
+      }),
+    ]);
+  });
+
+  it("rejects them on update and keeps the stored template", async () => {
+    const created = await readJson(await save("/v1/templates", "POST", body()));
+    const path = `/v1/templates/${created.id}`;
+    const response = await save(path, "PUT", JSON.stringify({ html: "{{user.name}} {{#if a}}" }));
+    expect(response.status).toBe(422);
+    const { error } = await readJson(response);
+    expect(error.details[0].message).toContain("{{user.name}}");
+    expect(error.details[0].message).toContain("{{#if a}}");
+    expect((await readJson(await request(path))).html).toBe("<p>Hi {{ name }}</p>");
+  });
+
+  it("accepts braces that are not placeholders, such as CSS", async () => {
+    const html =
+      "<style>@media (max-width:600px){.a{color:red}} .b{color:{{color}}}</style><p>{x}</p>";
+    expect((await save("/v1/templates", "POST", body({ html }))).status).toBe(201);
+  });
+});
+
 describe("DELETE /v1/templates/:id", () => {
   it("deletes an existing template", async () => {
     const created = await request("/v1/templates", {

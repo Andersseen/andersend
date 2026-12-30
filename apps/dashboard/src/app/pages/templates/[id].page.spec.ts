@@ -96,4 +96,21 @@ describe("TemplateDetailsPage", () => {
     });
     await waitFor(() => expect(leave(page, false)).toEqual({ allowed: true, asked: false }));
   });
+
+  it("names a placeholder it cannot fill and does not save until it is fixed", async () => {
+    const { update } = await setup();
+    const body = screen.getByRole("textbox", { name: "Plain-text body" });
+    fireEvent.input(body, { target: { value: "Hi {{first-name}}" } });
+    expect(
+      await screen.findByText(/\{\{first-name\}\}/, { selector: "volt-error *, volt-error" }),
+    ).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(update).not.toHaveBeenCalled();
+
+    fireEvent.input(body, { target: { value: "Hi {{first_name}}" } });
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+  });
 });

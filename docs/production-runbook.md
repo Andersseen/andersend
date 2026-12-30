@@ -1,8 +1,8 @@
-# Production runbook — first verified email delivery
+# Production runbook
 
 Scope: `apps/api` on Cloudflare (`andersend-api-production`, `https://api.mail.andersseen.dev`)
 sending through Cloudflare Email Service. Every mutating step needs the owner, either directly or
-through the manually triggered deployment workflow. Last reviewed: 2026-12-18.
+through the manually triggered deployment workflow. Last reviewed: 2026-12-30.
 
 ## Manually triggered production deployment
 
@@ -45,9 +45,9 @@ The commit is the tag that `pnpm deploy:api` writes on each version; an older de
 "unknown". It is not in `/health` because the repository is public: the live commit would tell anyone
 which known defects are still unfixed in production.
 
-Public DNS on 2026-12-18 showed `cf-bounce.andersseen.dev` with Cloudflare's SPF and MX records and
-`_dmarc.andersseen.dev` = `v=DMARC1; p=none;`: **[observed]**. That suggests onboarding had started; it
-does not prove that the domain can send, nor that DKIM is published.
+First real delivery confirmed on 2026-12-24: one message, in a Gmail inbox, with `spf=pass`, `dkim=pass`
+and `dmarc=pass` for `andersseen.dev`. Repeat steps 7 and 8 below after changing the domain, the
+provider or the account.
 
 ## Cloudflare requirements (from official docs, verify before acting)
 
@@ -104,7 +104,7 @@ Sources: [Send emails](https://developers.cloudflare.com/email-service/get-start
 8. **Inbox confirmation (the real gate):** find the message whose subject contains the printed
    correlation id (`smoke-xxxxxxxx`), check spam, open "show original" and confirm
    `spf=pass`, `dkim=pass`, `dmarc=pass`. Only then record production delivery as verified in
-   STATE.md and archive `api-production-deployment`.
+   STATE.md.
 
 ## Status meanings
 
