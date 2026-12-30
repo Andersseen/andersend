@@ -43,11 +43,11 @@ below.
 
 ### Moving the landing page to its own domain
 
-`andersend.andersseen.dev` is the intended address. On 2026-12-30 it answers Cloudflare error 1033:
-its DNS record points to a tunnel that is not running, not to this site.
+`andersend.andersseen.dev` is the intended address. On 2026-12-30 it answers Cloudflare error 1033
+because it has no DNS record of its own: the wildcard `*.andersseen.dev` sends it to a tunnel that
+does not serve it.
 
-1. **Free the name.** In Cloudflare, `andersseen.dev` → DNS → Records, look at the `andersend`
-   record. Remove it, and the tunnel's public hostname with that name, once nothing uses them.
+1. **Leave the wildcard alone.** A specific record wins over it, and other names use it.
 2. **Connect it.** Workers & Pages → `andersend-web` → Custom domains → Set up a custom domain →
    `andersend.andersseen.dev`. Cloudflare creates the DNS record. Adding the record by hand without
    this step answers error 522.
