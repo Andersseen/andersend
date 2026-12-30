@@ -16,9 +16,9 @@ set up, and the SDK is not on npm.
 
 | Piece        | In production                                                                                                                                                                                                                                    | Checked                      |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
-| API          | `https://api.mail.andersseen.dev/health`: `ok`, `cloudflare`, configuration `valid`. Deployed by hand from `22d881128860` with every migration applied; one authorised email confirmed in an inbox. `pnpm api:status` says which commit runs now | 2026-12-24, by the owner     |
+| API          | `https://api.mail.andersseen.dev/health`: `ok`, `cloudflare`, configuration `valid`. Deployed by hand from `c68f3e8bea9c` with every migration applied; one authorised email confirmed in an inbox. `pnpm api:status` says which commit runs now | 2026-12-30, by the owner     |
 | Dashboard    | Deployed by CI on every merge. No public address, and it refuses every request until the owner follows [`docs/dashboard-access.md`](docs/dashboard-access.md)                                                                                    | CI job only; no real session |
-| Landing page | `https://andersend-web.pages.dev`, deployed by CI on every merge                                                                                                                                                                                 | 2026-12-24                   |
+| Landing page | `https://andersend.andersseen.dev`, deployed by CI on every merge                                                                                                                                                                                | 2026-12-30                   |
 | SDK          | `@andersseen/andersend` 0.1.0 is **not published** (npm answers 404); MIT, ready to publish                                                                                                                                                      | 2026-12-24                   |
 
 The API is deployed by hand. **Merging never deploys it**, so fixes to it reach production only with
@@ -26,13 +26,10 @@ the manual workflow or `pnpm deploy:api`.
 
 ## Waiting for the owner
 
-1. Deploy the API again to get the second audit's fixes:
-   [`docs/production-runbook.md`](docs/production-runbook.md).
-2. Dashboard sign-in: [`docs/dashboard-access.md`](docs/dashboard-access.md).
-3. First publication of the SDK: [`docs/sdk-release.md`](docs/sdk-release.md).
-4. After 3, the portfolio: [`docs/first-consumer-rollout.md`](docs/first-consumer-rollout.md).
-5. Review the `RETENTION_MODE=report` counts and set `enforce`.
-6. Landing page domain: [`docs/deployment.md`](docs/deployment.md#moving-the-landing-page-to-its-own-domain).
+1. Dashboard sign-in: [`docs/dashboard-access.md`](docs/dashboard-access.md).
+2. First publication of the SDK: [`docs/sdk-release.md`](docs/sdk-release.md).
+3. After 2, the portfolio: [`docs/first-consumer-rollout.md`](docs/first-consumer-rollout.md).
+4. Review the `RETENTION_MODE=report` counts and set `enforce`.
 
 ## Audit of December 2026
 
@@ -45,7 +42,7 @@ metadata and `pnpm api:status` (#22); several projects in one dashboard, with on
 When Cloudflare's daily quota runs out, a message waits and is tried every hour for up to 48 hours,
 never past its deadline.
 
-Second audit, one pull request per phase, live once the API is deployed:
+Second audit, one pull request per phase, live since the API deployment of 2026-12-30:
 
 - A template send with an empty variable, or with a placeholder that cannot be filled such as
   `{{first-name}}`, is rejected, and so is saving such a template.

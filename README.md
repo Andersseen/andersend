@@ -14,7 +14,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node](https://img.shields.io/badge/Node-%E2%89%A5%2022-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 
-**[Website](https://andersend-web.pages.dev)** · **[SDK guide](packages/sdk/README.md)** · **[API guide](docs/api-guide.md)** · **[Consumer onboarding](docs/consumer-onboarding.md)** · **[Architecture](ARCHITECTURE.md)** · **[Status](STATE.md)** · **[Roadmap](ROADMAP.md)**
+**[Website](https://andersend.andersseen.dev)** · **[SDK guide](packages/sdk/README.md)** · **[API guide](docs/api-guide.md)** · **[Consumer onboarding](docs/consumer-onboarding.md)** · **[Architecture](ARCHITECTURE.md)** · **[Status](STATE.md)** · **[Roadmap](ROADMAP.md)**
 
 </div>
 

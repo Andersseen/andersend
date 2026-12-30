@@ -41,27 +41,22 @@ lint/typecheck/test/build still run and pass independently on every PR.
 The API (`apps/api`) is deployed manually, not from CI yet — see "Production deployment (API)"
 below.
 
-### Moving the landing page to its own domain
+### The landing page's domain
 
-`andersend.andersseen.dev` is the intended address. On 2026-12-30 it answers Cloudflare error 1033
-because it has no DNS record of its own: the wildcard `*.andersseen.dev` sends it to a tunnel that
-does not serve it.
+The page lives at `https://andersend.andersseen.dev`, connected on 2026-12-30 under Workers & Pages →
+`andersend-web` → Custom domains. Its DNS record wins over the wildcard `*.andersseen.dev`, which
+goes to a tunnel; leave the wildcard alone, other names use it.
 
-1. **Leave the wildcard alone.** A specific record wins over it, and other names use it.
-2. **Connect it.** Workers & Pages → `andersend-web` → Custom domains → Set up a custom domain →
-   `andersend.andersseen.dev`. Cloudflare creates the DNS record. Adding the record by hand without
-   this step answers error 522.
-3. **Wait** until the domain shows as active and `https://andersend.andersseen.dev` opens the page.
-4. **Change the address in the repository**, in one pull request: `SITE_URL` in `apps/web/site.ts`
-   (canonical and share tags follow it), README.md and STATE.md. A browser test fails while any of
-   the two documents does not link to `SITE_URL`. Then set the repository's website on GitHub.
-5. **Redirect the old address.** Account → Bulk Redirects: a list with `andersend-web.pages.dev` →
-   `https://andersend.andersseen.dev`, status 301, with "Preserve query string", "Subpath matching"
-   and "Preserve path suffix", and a rule that uses the list. Leave "Include subdomains" off so
-   preview deployments keep working.
+The address is written once, in `SITE_URL` (`apps/web/site.ts`): the canonical address and the share
+tags follow it, and a browser test fails while README.md or STATE.md link elsewhere. To move the page
+again, connect the new domain first and change `SITE_URL` only when it opens: a canonical address that
+does not answer hides the page from search engines.
 
-Step 4 goes after step 3: a canonical address that does not answer hides the page from search
-engines.
+`andersend-web.pages.dev` still answers with the same page, whose canonical address is the new one. To
+redirect it: Account → Bulk Redirects, a list with `andersend-web.pages.dev` →
+`https://andersend.andersseen.dev`, status 301, with "Preserve query string", "Subpath matching" and
+"Preserve path suffix", and a rule that uses the list. Leave "Include subdomains" off so preview
+deployments keep working.
 
 ## Production deployment (API)
 
