@@ -232,7 +232,7 @@ these decisions fit together and `README.md` / `docs/development.md` for how to 
 - **ESM only, no retries, no CommonJS**: a timeout does not prove the API rejected the send, so the
   SDK reports it and leaves retry to the caller with the same idempotency key.
 - **`0.1.0` is the SDK's first npm version, unrelated to engineering "Minor 04".** It is MIT
-  (owner decision, 2026-12-24); the rest of the repository has no license.
+  (owner decision, 2026-12-24), like the rest of the repository since 2026-12-30.
 
 ## First-consumer decisions (`first-consumer-readiness`)
 

@@ -74,10 +74,10 @@ const STEP_MS = 650;
 const HOLD_MS = 2600;
 
 /**
- * Hero visual: an illustrative trace of one send moving through the pipeline. Every line is in
- * the DOM (screen readers get the whole list); only its visual reveal is animated. The loop
+ * Hero visual: an illustrative trace of one send moving through the pipeline. Every line is always
+ * readable; only the highlight of the current one moves. The loop
  * pauses off-screen and in hidden tabs, has a pause control (WCAG 2.2.2), and never runs under
- * `prefers-reduced-motion: reduce`, where the finished trace is shown instead.
+ * `prefers-reduced-motion: reduce`, where the finished trace is shown without a highlight.
  */
 @Component({
   selector: "app-send-trace",
@@ -154,8 +154,9 @@ const HOLD_MS = 2600;
       >
         @for (line of lines; track $index; let i = $index) {
           <li
-            class="grid grid-cols-[3.25rem_1rem_minmax(0,1fr)] gap-x-2 transition-opacity duration-300 sm:grid-cols-[3.5rem_1rem_9.5rem_minmax(0,1fr)]"
-            [class.opacity-0]="i >= shown()"
+            data-line
+            [attr.data-active]="i === active() ? '' : null"
+            class="-mx-2 grid grid-cols-[3.25rem_1rem_minmax(0,1fr)] gap-x-2 rounded px-2 transition-colors duration-300 data-active:bg-signal-soft/15 sm:grid-cols-[3.5rem_1rem_9.5rem_minmax(0,1fr)]"
           >
             <span class="text-ink-muted tabular-nums">{{ line.time }}s</span>
             <span
@@ -177,8 +178,8 @@ export class AppSendTrace {
   protected readonly stages = STAGES;
   protected readonly lines = LINES;
 
-  /** Number of trace lines revealed. Starts complete, like the page's HTML, and then replays. */
-  protected readonly shown = signal(LINES.length);
+  /** Highlighted line, or `null` for the finished trace: as in the page's HTML, or when paused. */
+  protected readonly active = signal<number | null>(null);
   protected readonly canAnimate = signal(false);
   protected readonly userPaused = signal(false);
   private readonly visible = signal(true);
@@ -186,11 +187,8 @@ export class AppSendTrace {
   protected readonly playing = computed(
     () => this.canAnimate() && !this.userPaused() && this.visible(),
   );
-  protected readonly stage_ = computed(() => {
-    const index = Math.min(this.shown(), LINES.length) - 1;
-    return index < 0 ? -1 : LINES[index]!.stage;
-  });
-  protected readonly progress = computed(() => Math.max(0, this.stage_()) / (STAGES.length - 1));
+  protected readonly stage_ = computed(() => LINES[this.active() ?? LINES.length - 1]!.stage);
+  protected readonly progress = computed(() => this.stage_() / (STAGES.length - 1));
 
   private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly host = inject(ElementRef<HTMLElement>);
@@ -204,7 +202,7 @@ export class AppSendTrace {
         this.canAnimate.set(!reduced.matches);
         if (reduced.matches) {
           this.stop();
-          this.shown.set(LINES.length);
+          this.active.set(null);
         } else {
           this.schedule();
         }
@@ -237,27 +235,22 @@ export class AppSendTrace {
   protected toggle(): void {
     this.userPaused.update((paused) => !paused);
     // A paused trace is shown whole, like the reduced-motion presentation.
-    if (this.userPaused()) this.shown.set(LINES.length);
+    if (this.userPaused()) this.active.set(null);
     this.schedule();
   }
 
   private schedule(): void {
     this.stop();
     if (!this.playing()) return;
-    const complete = this.shown() >= LINES.length;
-    this.timer = setTimeout(() => this.tick(), complete ? HOLD_MS : STEP_MS);
+    const index = this.active();
+    const finished = index === null || index === LINES.length - 1;
+    this.timer = setTimeout(() => this.tick(), finished ? HOLD_MS : STEP_MS);
   }
 
   private tick(): void {
     if (!this.playing()) return;
-    if (this.shown() >= LINES.length) {
-      this.shown.set(0);
-      this.timer = setTimeout(() => this.tick(), STEP_MS);
-      return;
-    }
-    this.shown.update((n) => n + 1);
-    const done = this.shown() >= LINES.length;
-    this.timer = setTimeout(() => this.tick(), done ? HOLD_MS : STEP_MS);
+    this.active.update((index) => (index === null ? 0 : (index + 1) % LINES.length));
+    this.schedule();
   }
 
   private stop(): void {

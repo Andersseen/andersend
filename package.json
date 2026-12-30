@@ -1,6 +1,7 @@
 {
   "name": "andersend",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "dev": "turbo run dev",
     "dev:api": "turbo run dev --filter=@andersseen/api",

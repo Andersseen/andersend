@@ -38,7 +38,7 @@ HTTP endpoint, or the SDK, with a server-side key. Andersend accepts the message
 and hands it to Cloudflare Email Service. Every state change is recorded for the dashboard.
 
 It is deliberately **personal**: one owner and a handful of consumer applications. There are no
-customers, billing, teams or public sign-up ([why](context.md)). Inside that scope it is built to
+customers, billing, teams or public sign-up ([why](context.md)). Anyone may run their own copy. Inside that scope it is built to
 handle the failures a real sender meets: retried requests, lost queue messages, leaked keys and
 ambiguous provider answers.
 
@@ -187,6 +187,5 @@ alike. Non-trivial changes go through [OpenSpec](openspec) (`/opsx:propose` → 
 
 ## License
 
-The SDK package, [`packages/sdk`](packages/sdk), is released under the
-[MIT license](packages/sdk/LICENSE). It covers that package only: no license has been chosen for the
-rest of the repository, so all other rights are reserved.
+[MIT](LICENSE), for the whole repository, including the SDK package. You can run it on your own
+Cloudflare account; it comes without support or guarantees.

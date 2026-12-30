@@ -14,7 +14,7 @@ and is what the release publishes.
 
 ## One-time owner actions
 
-1. **License.** Done: MIT, for the SDK package only (`packages/sdk/LICENSE`). `verify:package --release`
+1. **License.** Done: MIT (`packages/sdk/LICENSE`). `verify:package --release`
    refuses a tarball without it.
 2. **GitHub environment** `npm-release` with the owner as required reviewer; restrict to `main`.
 3. **First publish.** Trusted Publishing is configured per package on npmjs.com (Settings → Trusted
