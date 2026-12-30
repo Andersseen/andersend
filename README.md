@@ -26,7 +26,7 @@
 > - `@andersseen/andersend` 0.1.0 is **not on npm yet**; install it from a packed tarball.
 > - The production API sends real email: one message reached a Gmail inbox with SPF, DKIM and DMARC
 >   passing on 2026-12-24. The API is deployed by hand, so it can be behind `main`.
-> - The dashboard is closed until the owner configures Cloudflare Access ([guide](docs/dashboard-access.md)).
+> - The dashboard is live for its owner, behind Cloudflare Access ([guide](docs/dashboard-access.md)).
 >
 > What is deployed, merged and pending is tracked in [STATE.md](STATE.md).
 
