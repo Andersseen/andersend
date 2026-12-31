@@ -39,8 +39,12 @@ export function readableOn(color: string): "#000000" | "#ffffff" {
   return (luminance + 0.05) / 0.05 > 1.05 / (luminance + 0.05) ? "#000000" : "#ffffff";
 }
 
+/*
+ * Links, bold and italic. No part can match the same text in two ways, and none runs past the next
+ * mark of its kind: otherwise a long text full of marks that never close would take seconds to read.
+ */
 const MARKS =
-  /\[([^\]\n]+)\]\(((?:\{\{\s*\w+\s*\}\}|[^\s()])+)\)|\*\*(?=\S)(.+?)(?<=\S)\*\*|\*(?=[^\s*])([^*\n]*[^\s*])\*/g;
+  /\[([^[\]\n]+)\]\(((?:\{\{\s*\w+\s*\}\}|(?!\{\{\s*\w+\s*\}\})[^\s()])+)\)|\*\*(?=\S)((?:[^*\n]|\*(?!\*))+)(?<=\S)\*\*|\*(?=[^\s*])([^*\n]*[^\s*])\*/g;
 
 /** Applies the marks of a text block. `write` receives plain text; anything that is not a mark is text. */
 function inline(
