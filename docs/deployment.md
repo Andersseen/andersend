@@ -99,7 +99,8 @@ queue `andersend-delivery-events` and shows it as `delivery`. To turn it on, in 
 2. `pnpm db:migrate:remote` (adds `email_deliveries`; the running version ignores it).
 3. `pnpm deploy:api`.
 4. In the Cloudflare dashboard, Queues → `andersend-delivery-events` → Subscriptions → Subscribe to
-   events: source Email Service, the sending domain, and the six `message.*` events.
+   events: source Email Service, the sending domain, and the six `message.*` events. Cloudflare allows
+   one subscription per sending domain, so delete any earlier one first.
 
 To check it, send an email and open it in the dashboard: "Delivery" says "Delivered" within seconds.
 To turn it off, disable the subscription. Emails go out either way. Emails sent before step 4 have no
