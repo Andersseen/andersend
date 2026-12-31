@@ -1,8 +1,15 @@
 import type { RouteMeta } from "@analogjs/router";
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from "@angular/core";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from "@angular/core";
 import { ActivatedRoute, RouterLink } from "@angular/router";
-import { placeholderProblem, type Template } from "@andersseen/contracts";
-import { extractVariableNames, renderTemplate } from "@andersseen/email-core";
+import { placeholderProblem, templateDesignSchema, type Template } from "@andersseen/contracts";
+import { extractVariableNames, renderDesign, renderTemplate } from "@andersseen/email-core";
 import {
   VoltButton,
   VoltCard,
@@ -21,14 +28,23 @@ import {
   VoltTabsList,
   VoltTabsTrigger,
   VoltTextarea,
+  VoltToggleGroup,
+  VoltToggleGroupItem,
 } from "@voltui/components";
 import { LmnArrowLeftIcon } from "lumen-icons/arrow-left";
+import { toDesign, toEditable, type EditableDesign } from "../../builder/design-blocks";
+import { AppDesignEditor } from "../../builder/design-editor";
+import { AppTestEmail } from "../../builder/test-email";
 import { ApiClientService } from "../../core/api-client.service";
+import { DashboardApiError } from "../../core/dashboard-api";
 import { ToastService } from "../../core/toast.service";
 import { AppEmailPreview } from "../../shared/email-preview";
 import { AppErrorState } from "../../shared/error-state";
 
 const LEAVE_WARNING = "This template has unsaved changes. Leave without saving them?";
+
+const HTML_WARNING = "Turn this template into HTML? Once you save it, it cannot go back to blocks.";
+const SCREENS = { desktop: 700, phone: 375 };
 
 export const routeMeta: RouteMeta = {
   title: "Edit template",
@@ -61,7 +77,11 @@ export const routeMeta: RouteMeta = {
     VoltTabsList,
     VoltTabsTrigger,
     VoltTabsContent,
+    VoltToggleGroup,
+    VoltToggleGroupItem,
+    AppDesignEditor,
     AppEmailPreview,
+    AppTestEmail,
     AppErrorState,
     LmnArrowLeftIcon,
   ],
@@ -107,31 +127,44 @@ export const routeMeta: RouteMeta = {
               }
             </volt-form-field>
 
-            <volt-form-field>
-              <volt-label htmlFor="html">HTML body</volt-label>
-              <volt-textarea
-                id="html"
-                [rows]="10"
-                [value]="html()"
-                (valueChange)="html.set($event)"
+            @if (design(); as current) {
+              <app-design-editor
+                [design]="current"
+                (designChange)="design.set($event)"
+                [strict]="tried()"
               />
-              @if (problems().html; as problem) {
-                <volt-error>{{ problem }}.</volt-error>
-              }
-            </volt-form-field>
+              <div>
+                <volt-button variant="link" size="sm" (click)="turnIntoHtml()"
+                  >Turn into HTML</volt-button
+                >
+              </div>
+            } @else {
+              <volt-form-field>
+                <volt-label htmlFor="html">HTML body</volt-label>
+                <volt-textarea
+                  id="html"
+                  [rows]="10"
+                  [value]="html()"
+                  (valueChange)="html.set($event)"
+                />
+                @if (problems().html; as problem) {
+                  <volt-error>{{ problem }}.</volt-error>
+                }
+              </volt-form-field>
 
-            <volt-form-field>
-              <volt-label htmlFor="text">Plain-text body</volt-label>
-              <volt-textarea
-                id="text"
-                [rows]="6"
-                [value]="text()"
-                (valueChange)="text.set($event)"
-              />
-              @if (problems().text; as problem) {
-                <volt-error>{{ problem }}.</volt-error>
-              }
-            </volt-form-field>
+              <volt-form-field>
+                <volt-label htmlFor="text">Plain-text body</volt-label>
+                <volt-textarea
+                  id="text"
+                  [rows]="6"
+                  [value]="text()"
+                  (valueChange)="text.set($event)"
+                />
+                @if (problems().text; as problem) {
+                  <volt-error>{{ problem }}.</volt-error>
+                }
+              </volt-form-field>
+            }
 
             @if (variableNames().length) {
               <fieldset class="flex min-w-0 flex-col gap-2" aria-describedby="examples-hint">
@@ -155,34 +188,57 @@ export const routeMeta: RouteMeta = {
             }
           </div>
 
-          <volt-card class="h-fit">
-            <volt-card-header>
-              <volt-card-title>Preview</volt-card-title>
-              <volt-card-description>{{ preview().subject }}</volt-card-description>
-            </volt-card-header>
-            <volt-card-content>
-              <volt-tabs value="html">
-                <volt-tabs-list>
-                  <volt-tabs-trigger value="html">HTML</volt-tabs-trigger>
-                  <volt-tabs-trigger value="text">Plain text</volt-tabs-trigger>
-                </volt-tabs-list>
-                <volt-tabs-content value="html">
-                  <app-email-preview [html]="preview().html" />
-                </volt-tabs-content>
-                <volt-tabs-content value="text">
-                  <pre
-                    class="whitespace-pre-wrap wrap-anywhere rounded-lg border border-border bg-background p-4 text-sm"
-                    >{{ preview().text }}</pre
-                  >
-                </volt-tabs-content>
-              </volt-tabs>
-              @if (preview().missingVariables.length) {
-                <p class="mt-3 text-xs text-muted-foreground">
-                  Variables without an example: {{ preview().missingVariables.join(", ") }}
-                </p>
-              }
-            </volt-card-content>
-          </volt-card>
+          <div class="flex min-w-0 flex-col gap-6 lg:sticky lg:top-20 lg:self-start">
+            <volt-card>
+              <volt-card-header>
+                <volt-card-title>Preview</volt-card-title>
+                <volt-card-description>{{ preview().subject }}</volt-card-description>
+              </volt-card-header>
+              <volt-card-content>
+                <volt-tabs value="html">
+                  <volt-tabs-list>
+                    <volt-tabs-trigger value="html">HTML</volt-tabs-trigger>
+                    <volt-tabs-trigger value="text">Plain text</volt-tabs-trigger>
+                  </volt-tabs-list>
+                  <volt-tabs-content value="html">
+                    @if (design()) {
+                      <volt-toggle-group
+                        class="mb-3"
+                        aria-label="Screen"
+                        [allowDeselection]="false"
+                        [value]="[screen()]"
+                        (valueChange)="setScreen($event)"
+                      >
+                        <volt-toggle-group-item value="desktop">Desktop</volt-toggle-group-item>
+                        <volt-toggle-group-item value="phone">Phone</volt-toggle-group-item>
+                      </volt-toggle-group>
+                    }
+                    <app-email-preview
+                      [html]="preview().html"
+                      [images]="design() !== null"
+                      [width]="design() ? screens[screen()] : null"
+                    />
+                  </volt-tabs-content>
+                  <volt-tabs-content value="text">
+                    <pre
+                      class="whitespace-pre-wrap wrap-anywhere rounded-lg border border-border bg-background p-4 text-sm"
+                      >{{ preview().text }}</pre
+                    >
+                  </volt-tabs-content>
+                </volt-tabs>
+                @if (preview().missingVariables.length) {
+                  <p class="mt-3 text-xs text-muted-foreground">
+                    Variables without an example: {{ preview().missingVariables.join(", ") }}
+                  </p>
+                }
+              </volt-card-content>
+            </volt-card>
+            <volt-card>
+              <volt-card-content class="pt-6">
+                <app-test-email [email]="preview()" [blocked]="contentProblem()" />
+              </volt-card-content>
+            </volt-card>
+          </div>
         </div>
       }
     </div>
@@ -202,35 +258,62 @@ export default class TemplateDetailsPage {
   protected readonly subject = signal("");
   protected readonly html = signal("");
   protected readonly text = signal("");
+  /** The blocks, when the template is made of them. Then `html` and `text` are not used. */
+  protected readonly design = signal<EditableDesign | null>(null);
+  protected readonly tried = signal(false);
+  protected readonly screens = SCREENS;
+  protected readonly screen = signal<keyof typeof SCREENS>("desktop");
+  private readonly editor = viewChild(AppDesignEditor);
+  private readonly bodies = computed(() => {
+    const design = this.design();
+    return design ? renderDesign(toDesign(design)) : { html: this.html(), text: this.text() };
+  });
   protected readonly variableValues = signal<Record<string, string>>({});
   /** One field per variable the content uses, whether or not it had an example before. */
   protected readonly variableNames = computed(() =>
-    extractVariableNames(`${this.subject()}${this.html()}${this.text()}`),
+    extractVariableNames(`${this.subject()}${this.bodies().html}${this.bodies().text}`),
   );
   /** Placeholders that would reach the recipient as they are. The API rejects them too. */
   protected readonly problems = computed(() => ({
     subject: placeholderProblem(this.subject()),
-    html: placeholderProblem(this.html()),
-    text: placeholderProblem(this.text()),
+    html: this.design() ? null : placeholderProblem(this.html()),
+    text: this.design() ? null : placeholderProblem(this.text()),
   }));
+  /** Why this cannot be saved or sent as it is, or `null`. */
+  protected readonly contentProblem = computed(() => {
+    if (Object.values(this.problems()).some(Boolean))
+      return "Fix the unsupported placeholders first.";
+    if (!this.subject().trim()) return "Write a subject first.";
+    const design = this.design();
+    if (!design) return null;
+    const result = templateDesignSchema.safeParse(toDesign(design));
+    if (result.success) return null;
+    const [issue] = result.error.issues;
+    return issue?.path.length === 1 ? `${issue.message}.` : "Fix the marked blocks first.";
+  });
   /** What saving sends: an example is kept only while the content uses it and it is filled in. */
-  private readonly draft = computed(() => ({
-    name: this.name(),
-    subject: this.subject(),
-    html: this.html(),
-    text: this.text(),
-    variables: this.examples(),
-  }));
+  private readonly draft = computed(() => {
+    const design = this.design();
+    return {
+      name: this.name(),
+      subject: this.subject(),
+      variables: this.examples(),
+      ...(design
+        ? { design: toDesign(design) }
+        : {
+            html: this.html(),
+            text: this.text(),
+            ...(this.template()?.design && { design: null }),
+          }),
+    };
+  });
   private readonly savedDraft = signal("");
   readonly hasUnsavedChanges = computed(
     () => this.template() !== null && JSON.stringify(this.draft()) !== this.savedDraft(),
   );
 
   protected readonly preview = computed(() =>
-    renderTemplate(
-      { subject: this.subject(), html: this.html(), text: this.text() },
-      this.examples(),
-    ),
+    renderTemplate({ subject: this.subject(), ...this.bodies() }, this.examples()),
   );
 
   constructor() {
@@ -250,6 +333,7 @@ export default class TemplateDetailsPage {
       this.subject.set(template.subject);
       this.html.set(template.html);
       this.text.set(template.text);
+      this.design.set(template.design ? toEditable(template.design) : null);
       this.variableValues.set(
         Object.fromEntries(
           Object.entries(template.variables).map(([key, value]) => [key, String(value)]),
@@ -280,11 +364,26 @@ export default class TemplateDetailsPage {
     this.variableValues.update((current) => ({ ...current, [name]: value }));
   }
 
+  protected setScreen([screen]: string[]): void {
+    if (screen === "desktop" || screen === "phone") this.screen.set(screen);
+  }
+
+  protected turnIntoHtml(): void {
+    if (!window.confirm(HTML_WARNING)) return;
+    const { html, text } = this.bodies();
+    this.html.set(html);
+    this.text.set(text);
+    this.design.set(null);
+  }
+
   async save(): Promise<void> {
     const template = this.template();
     if (!template) return;
-    if (Object.values(this.problems()).some(Boolean)) {
-      this.toast.error("Fix the unsupported placeholders before saving.");
+    const problem = this.contentProblem();
+    if (problem) {
+      this.tried.set(true);
+      this.editor()?.showProblem();
+      this.toast.error(problem, "Not saved");
       return;
     }
 
@@ -293,10 +392,15 @@ export default class TemplateDetailsPage {
     try {
       const updated = await this.api.client.templates.update(template.id, draft);
       this.template.set(updated);
-      this.savedDraft.set(JSON.stringify(draft));
+      // With `template` updated the draft no longer asks to remove the blocks.
+      const { design, ...rest } = draft;
+      this.savedDraft.set(JSON.stringify(design ? draft : rest));
+      this.tried.set(false);
       this.toast.success("Template saved.", "Saved");
-    } catch {
-      this.toast.error("Failed to save the template.");
+    } catch (error) {
+      this.toast.error(
+        error instanceof DashboardApiError ? error.message : "Failed to save the template.",
+      );
     } finally {
       this.saving.set(false);
     }

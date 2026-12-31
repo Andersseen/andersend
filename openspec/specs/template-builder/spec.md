@@ -1,4 +1,10 @@
-## ADDED Requirements
+# template-builder Specification
+
+## Purpose
+
+Write an email without writing HTML, and get one that works in the usual mail clients.
+
+## Requirements
 
 ### Requirement: Bodies generated from blocks
 
@@ -35,3 +41,31 @@ Text SHALL be escaped, and a design SHALL have some words for the plain-text bod
 
 - **WHEN** a button's address is `javascript:alert(1)`
 - **THEN** the answer is `422` and names the block
+
+### Requirement: Block editor
+
+The dashboard SHALL create templates and edit their blocks: add, change, reorder, duplicate and delete.
+Everything the pointer does SHALL also work with the keyboard, and a move SHALL be announced and keep
+the focus. A deleted block SHALL be recoverable until the list changes again.
+
+#### Scenario: Reorder with the keyboard
+
+- **WHEN** the second block is moved up with its button
+- **THEN** it is the first, its new place is announced, and the focus stays on that block
+
+#### Scenario: Unfinished block
+
+- **WHEN** a button without an address is saved
+- **THEN** nothing is sent, and that block opens with the problem next to the field
+
+### Requirement: Preview and test email
+
+The preview SHALL show the unsaved email with its example values, at the width of a desktop and of a
+phone. Images SHALL load only in the preview of a template made of blocks; no other preview SHALL make
+a request. A test email SHALL send that same content to one address, only when somebody asks for it and
+every variable has an example.
+
+#### Scenario: Missing example
+
+- **WHEN** a test is asked for and a variable has no example
+- **THEN** nothing is sent, and the variable is named

@@ -7,6 +7,8 @@ const AUTH = { Authorization: "Bearer and_dev_local" };
 
 const WIDTHS = [360, 1280];
 
+/** A template made of blocks. */
+let builtTemplate: string;
 /** Every route, with the text that says its data has arrived. */
 let pages: Array<{ name: string; path: string; ready: string | RegExp }>;
 
@@ -24,8 +26,31 @@ test.beforeAll(async ({ request }) => {
   expect(sent.status()).toBe(202);
   const { id } = (await sent.json()) as { id: string };
   const list = await request.get(`${API}/v1/templates`, { headers: AUTH });
-  const { data } = (await list.json()) as { data: Array<{ id: string }> };
-  const [template] = data;
+  const { data } = (await list.json()) as { data: Array<{ id: string; design: unknown }> };
+  const template = data.find(({ design }) => !design);
+  const block = (type: string, more: object) => ({ type, ...more });
+  const built = await request.post(`${API}/v1/templates`, {
+    headers: AUTH,
+    data: {
+      name: `Layout check of a template with a long name ${Date.now()}`,
+      slug: `layout-${Date.now()}`,
+      subject: "Blocks",
+      design: {
+        version: 1,
+        theme: {},
+        blocks: [
+          block("columns", {
+            left: block("text", {
+              text: `Hi {{a_rather_long_variable_name}} ${"long ".repeat(30)}`,
+            }),
+            right: block("button", { label: "Open", url: "https://example.com" }),
+          }),
+        ],
+      },
+    },
+  });
+  expect(built.status()).toBe(201);
+  builtTemplate = ((await built.json()) as { id: string }).id;
   pages = [
     { name: "overview", path: "/", ready: "Recent emails" },
     { name: "emails", path: "/emails", ready: /Page 1 of/ },
@@ -33,6 +58,8 @@ test.beforeAll(async ({ request }) => {
     { name: "email details", path: `/emails/${id}`, ready: "Event timeline" },
     { name: "templates", path: "/templates", ready: /Variables:/ },
     { name: "template editor", path: `/templates/${template!.id}`, ready: "Preview" },
+    { name: "new template", path: "/templates/new", ready: "Made with" },
+    { name: "block editor", path: `/templates/${builtTemplate}`, ready: "Whole email" },
     { name: "API keys", path: "/api-keys", ready: "Emails / hour" },
     { name: "settings", path: "/settings", ready: "Settings" },
   ];
@@ -77,7 +104,8 @@ test("every page has its own title", async ({ page }) => {
     await expect(page).toHaveTitle(/^.+ · Andersend$/);
     titles.add(await page.title());
   }
-  expect(titles.size).toBe(pages.length);
+  // Both templates open in the same page.
+  expect(titles.size).toBe(pages.length - 1);
 });
 
 for (const width of WIDTHS) {
@@ -107,6 +135,10 @@ for (const width of WIDTHS) {
       if (path === "/emails/new") {
         await page.getByRole("combobox", { name: "Template" }).selectOption({ index: 1 });
         await expect(page.getByRole("group", { name: "Variables" })).toBeVisible();
+      }
+      if (path === `/templates/${builtTemplate}`) {
+        await page.getByRole("button", { name: /^Two columns/, expanded: false }).click();
+        await expect(page.getByRole("group", { name: "Right column" })).toBeVisible();
       }
       const { violations } = await new AxeBuilder({ page }).analyze();
       const found = violations.map((violation) => ({

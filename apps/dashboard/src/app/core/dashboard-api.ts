@@ -15,6 +15,7 @@ import {
   sendEmailAcceptedResponseSchema,
   templateListResponseSchema,
   templateSchema,
+  type CreateTemplateInput,
   type EmailListQuery,
   type SendEmailRequest,
   type TemplateVariables,
@@ -143,6 +144,8 @@ export function createDashboardApi(options: DashboardApiOptions = {}) {
     templates: {
       list: async () => (await request("/v1/templates", templateListResponseSchema)).data,
       get: (templateId: string) => request(`/v1/templates/${id(templateId)}`, templateSchema),
+      create: (input: CreateTemplateInput) =>
+        request("/v1/templates", templateSchema, { method: "POST", body: input }),
       update: (templateId: string, input: UpdateTemplateInput) =>
         request(`/v1/templates/${id(templateId)}`, templateSchema, { method: "PUT", body: input }),
       preview: (templateId: string, variables: TemplateVariables = {}) =>

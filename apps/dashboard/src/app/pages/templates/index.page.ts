@@ -5,6 +5,7 @@ import type { Template } from "@andersseen/contracts";
 import { extractVariableNames } from "@andersseen/email-core";
 import {
   VoltBadge,
+  VoltNativeButton,
   VoltCard,
   VoltCardContent,
   VoltCardDescription,
@@ -30,6 +31,7 @@ export const routeMeta: RouteMeta = { title: "Templates" };
     VoltCardDescription,
     VoltCardContent,
     VoltBadge,
+    VoltNativeButton,
     VoltSkeleton,
     AppEmptyState,
     AppErrorState,
@@ -38,11 +40,12 @@ export const routeMeta: RouteMeta = { title: "Templates" };
   ],
   template: `
     <div class="flex flex-col gap-6">
-      <div>
-        <h1 class="font-display text-3xl">Templates</h1>
-        <p class="text-sm text-muted-foreground">
-          Manage the built-in transactional email templates.
-        </p>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="font-display text-3xl">Templates</h1>
+          <p class="text-sm text-muted-foreground">The emails your projects send by their slug.</p>
+        </div>
+        <a voltButton routerLink="/templates/new">New template</a>
       </div>
 
       @if (error()) {
@@ -56,7 +59,7 @@ export const routeMeta: RouteMeta = { title: "Templates" };
       } @else if (templates().length === 0) {
         <app-empty-state
           title="No templates yet"
-          description="Templates rendered via the API will show up here."
+          description="Create one to send it by its slug."
         />
       } @else {
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" [moveStagger]="60">

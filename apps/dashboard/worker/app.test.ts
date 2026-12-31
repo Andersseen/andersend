@@ -258,7 +258,7 @@ describe("allow-list", () => {
 
   it.each([
     ["DELETE", "/bff/v1/templates/tpl_1"],
-    ["POST", "/bff/v1/templates"],
+    ["POST", "/bff/v1/templates/tpl_1"],
     ["POST", "/bff/v1/api-keys"],
     ["OPTIONS", "/bff/v1/stats"],
   ])("rejects %s %s", async (method, path) => {

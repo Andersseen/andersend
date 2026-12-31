@@ -4,6 +4,7 @@
  */
 import {
   apiKeyListResponseSchema,
+  createTemplateInputSchema,
   dashboardStatsSchema,
   emailContentResponseSchema,
   emailEventListResponseSchema,
@@ -105,6 +106,14 @@ export const ROUTES: readonly BffRoute[] = [
     pattern: exact("/v1/templates"),
     upstream: () => "/v1/templates",
     response: templateListResponseSchema,
+  },
+  {
+    name: "templates.create",
+    method: "POST",
+    pattern: exact("/v1/templates"),
+    upstream: () => "/v1/templates",
+    response: templateSchema,
+    body: createTemplateInputSchema,
   },
   {
     name: "templates.get",
