@@ -133,8 +133,8 @@ const FACTS: readonly { readonly title: string; readonly body: string }[] = [
                 <code class="font-mono text-[0.85em] text-ink-foreground"
                   >&#64;andersseen/andersend</code
                 >
-                is a small fetch-based client. Version 0.1.0 is packaged and tested from its
-                tarball, but not on npm yet.
+                is a small fetch-based client. Every version is tested from the same package that
+                npm serves.
               </p>
             </app-section-heading>
 

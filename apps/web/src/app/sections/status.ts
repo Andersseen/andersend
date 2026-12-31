@@ -9,16 +9,16 @@ const GROUPS: readonly { readonly title: string; readonly items: readonly string
     items: [
       "Real email in production, confirmed in an inbox with SPF, DKIM and DMARC passing",
       "Idempotent sends, safe retries, and messages that wait when the daily quota runs out",
-      "Templates, scoped keys, sending limits and sensitive messages",
+      "Delivery and bounces: what each recipient's mail server did with the email",
+      "Templates, made of blocks or in HTML, with a preview and a test email",
+      "The SDK on npm, scoped keys, sending limits and sensitive messages",
       "The API, the dashboard and a mock provider on your laptop",
     ],
   },
   {
     title: "Not yet",
     items: [
-      "Delivery and bounce events: today sent means the provider accepted it",
-      "The SDK on npm",
-      "Sign-in for the hosted dashboard, so it is closed",
+      "A hosted dashboard for anyone but its owner",
       "Creating or revoking keys over HTTP: it takes a command",
     ],
   },

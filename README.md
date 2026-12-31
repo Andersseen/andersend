@@ -23,7 +23,7 @@
 > [!NOTE]
 > **Status.** The API, the SDK and the dashboard are built and tested in CI.
 >
-> - `@andersseen/andersend` 0.1.0 is **not on npm yet**; install it from a packed tarball.
+> - `@andersseen/andersend` is on npm: `npm install @andersseen/andersend`.
 > - The production API sends real email: one message reached a Gmail inbox with SPF, DKIM and DMARC
 >   passing on 2026-12-24. The API is deployed by hand, so it can be behind `main`.
 > - The dashboard is live for its owner, behind Cloudflare Access ([guide](docs/dashboard-access.md)).

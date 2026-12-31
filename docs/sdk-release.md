@@ -1,6 +1,6 @@
 # Releasing `@andersseen/andersend`
 
-Nothing here has been run for real: **the package is not published.** Merging to `main` never
+0.1.0 was published by hand on 2026-12-31. Merging to `main` never
 publishes; only a manual dispatch of `.github/workflows/release-sdk.yml`, approved by the owner, does.
 
 ## Local check (always)

@@ -247,7 +247,7 @@ these decisions fit together and `README.md` / `docs/development.md` for how to 
   limiter returns 503. Raising a limit is an explicit owner action.
 - **Unauthenticated floods are not counted here.** Counting by presented key/IP needs trusted
   identity and unbounded cardinality; use a Cloudflare WAF rule if wanted.
-- **The first consumer's migration ships as a patch, not a PR**, because the SDK is not on npm and a
+- **The first consumer's migration ships as a patch, not a PR**, because the SDK was not on npm then and a
   consumer must never depend on an unpublished package or a local tarball.
 - **A consumer's provider switch is explicit and never a fallback**: an Andersend timeout may already
   be accepted, so falling back to Resend could send the message twice.
