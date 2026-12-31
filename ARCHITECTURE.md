@@ -154,6 +154,10 @@ the email and never by address. `apps/api/src/delivery-queue.ts` writes it from 
 in its own queue, so it cannot delay or stop sending. The rules do not depend on the order of the
 events and make a repeated one change nothing. `status` does not change with them.
 
+Migration 0011 adds `templates.design`: the blocks a template was built from. On every save the API
+generates `html` and `text` from it (`packages/email-core/src/design-renderer.ts`), and sending only
+uses those. A template with a design rejects hand-written bodies until `design: null` removes it.
+
 Email status lifecycle (`packages/contracts/src/email-status.ts`):
 
 ```text

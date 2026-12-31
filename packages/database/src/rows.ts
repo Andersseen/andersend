@@ -36,6 +36,8 @@ export interface TemplateRow {
   variables: string;
   created_at: string;
   updated_at: string;
+  /** Absent until migration 0011 is applied. */
+  design?: string | null;
 }
 
 /** Operational columns only: never body, subject (for sensitive rows), variables or idempotency key. */
