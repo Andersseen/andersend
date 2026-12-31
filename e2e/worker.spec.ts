@@ -40,18 +40,20 @@ test("a page file that no longer exists is missing, and is not kept", async ({ r
 test("a tab left open during a deployment still opens the next page", async ({ page }) => {
   await page.goto(`${LOCAL}/`);
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
-  // A deployment replaces the files: this tab asks the server for names that no longer exist.
+  // A deployment renames the files. From now on the old names are missing, and what the server sends
+  // uses new ones: Safari remembers a file that failed, so the same name would not do.
   let documents = 0;
   const log: string[] = [];
   page.on("console", (message) => log.push(`console ${message.type()}: ${message.text()}`));
-  page.on("pageerror", (error) => log.push(`error: ${error.message}`));
-  page.on("requestfailed", (request) => log.push(`failed: ${request.url()}`));
   page.on("response", (response) => log.push(`${response.status()} ${response.url()}`));
-  await page.route("**/*", (route) => {
-    if (route.request().resourceType() === "document") documents += 1;
-    const url = route.request().url();
-    const old = documents === 0 && url.includes("/assets/");
-    return route.continue(old ? { url: url.replace(/\.(js|css)$/, "-old.$1") } : {});
+  await page.route(/\/api-keys$|\.(js|css)$/, async (route) => {
+    const request = route.request();
+    if (request.resourceType() === "document") documents += 1;
+    const url = request.url();
+    if (documents === 0) return route.continue({ url: url.replace(/\.(js|css)$/, "-old.$1") });
+    const response = await route.fetch({ url: url.replace("-new.", ".") });
+    const body = (await response.text()).replace(/(-[\w-]{8})\.(js|css)\b/g, "$1-new.$2");
+    return route.fulfill({ response, body });
   });
   await page.getByRole("link", { name: "API Keys" }).click();
   await expect(page).toHaveURL(`${LOCAL}/api-keys`);
