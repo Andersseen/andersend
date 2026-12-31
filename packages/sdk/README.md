@@ -4,10 +4,8 @@ Typed, runtime-portable client for the [Andersend](https://github.com/Andersseen
 transactional email API. One `fetch`-based ESM package for Node.js, Cloudflare Workers and Analog.js
 server routes. No Angular, Hono, Node-only modules or Cloudflare bindings required.
 
-> **Status: not yet published to npm.** Version `0.1.0` is the first public version being
-> prepared. Until the owner publishes it, install from a packed tarball (see
-> [Install from a tarball](#install-from-a-tarball)). Production endpoint availability is tracked in
-> the repository's `STATE.md`; local development against `wrangler dev` works today.
+The guide is at [andersend.andersseen.dev/docs/sdk](https://andersend.andersseen.dev/docs/sdk). This page is
+the complete reference.
 
 ```bash
 npm install @andersseen/andersend
@@ -99,6 +97,18 @@ const s = await andersend.emails.getStatus(id); // needs emails:status only
 - `failed`: definitively not sent. `delivery_unknown`: the provider outcome is ambiguous; Andersend
   never resends it automatically, and neither should you without an operator decision.
 - `getStatus` never returns recipients, subject or body.
+
+`status` ends when the provider accepts or refuses the message. What the recipients' servers did next is in
+`delivery`, and changes later:
+
+```ts
+s.delivery?.summary; // "pending" | "delivered" | "not_delivered" | "partial" | "complained"
+s.delivery?.recipients; // [{ field: "to", position: 0, result: "bounced", code: "5.1.1", at }]
+```
+
+- `delivered` means the recipient's server accepted it. It can still be in the spam folder.
+- `null` means no news: it is too early, or the server does not receive delivery events.
+- A bounce does not change `status`, which stays `sent`: the message did leave.
 
 ## Idempotency
 
@@ -318,17 +328,6 @@ await sender.send({
 ```ts
 const status = await andersend.emails.getStatus(id);
 if (status.status === "failed") console.warn("not delivered", status.errorCode);
-```
-
-## Install from a tarball
-
-```bash
-# in the Andersend repo
-pnpm --filter @andersseen/andersend build
-pnpm --filter @andersseen/andersend pack:artifact   # prints packages/sdk/artifacts/<name>.tgz
-
-# in your project
-npm install /path/to/andersseen-andersend-0.1.0.tgz
 ```
 
 ## Versioning

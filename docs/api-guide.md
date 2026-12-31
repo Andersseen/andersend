@@ -24,6 +24,12 @@ new consumer (project, key, limits) is [consumer-onboarding.md](consumer-onboard
   `delivery_unknown` means the provider call may or may not have been accepted (timeout, crash,
   lost result); Andersend does not retry it or call it failed, and an operator resolves it
   (`pnpm queue:recovery`, see `docs/production-runbook.md`).
+- **Delivery:** what each recipient's server did after `sent` is in `delivery`, in
+  `GET /v1/emails/:id/status`, `/v1/emails/:id` and `/v1/emails`. `summary` is `pending`, `delivered`,
+  `not_delivered`, `partial` or `complained`; `recipients` lists only those with news, by `field` and
+  `position` instead of address, with `result` (`deferred`, `delivered`, `bounced`, `failed`,
+  `rejected`, `complained`), the SMTP `code` and the time. `null` means no news. `status` does not
+  change with it.
 - **Retries:** only provider rejections that are safe to replay (rate limiting, sending-not-ready)
   are retried automatically — at most 3 provider calls with 30 s / 60 s backoff. When
   Cloudflare's daily quota is spent, the email stays `queued` and is tried every hour for up to 48

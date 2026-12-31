@@ -39,8 +39,7 @@ create/rotate/revoke endpoints and dashboard UI, on top of the authenticated bou
 
 ## Later
 
-- Delivery/bounce webhooks so production emails move past `sent` (they would also let
-  `delivery_unknown` emails resolve automatically).
+- Webhooks that tell an application about deliveries and bounces, instead of asking for them.
 - Application-level encryption of queued sensitive content (residual exposure documented in
   `security-sensitive-data/design.md`); optional automated full-record deletion; a Dead Letter Queue
   only if state-based recovery proves insufficient.

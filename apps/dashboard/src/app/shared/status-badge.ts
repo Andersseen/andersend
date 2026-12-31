@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
-import type { EmailStatus } from "@andersseen/contracts";
+import type { DeliverySummary, EmailDelivery, EmailStatus } from "@andersseen/contracts";
 
 const STATUS_CLASSES: Record<EmailStatus, string> = {
   queued: "border-border bg-muted text-muted-foreground",
@@ -20,6 +20,17 @@ const STATUS_LABELS: Record<EmailStatus, string> = {
   delivery_unknown: "Delivery unknown",
 };
 
+/**
+ * What the recipients' servers said, for an email the provider accepted. `pending` keeps "Sent":
+ * nothing has been decided yet.
+ */
+const DELIVERY_BADGES: Partial<Record<DeliverySummary, { label: string; classes: string }>> = {
+  delivered: { label: "Delivered", classes: STATUS_CLASSES.delivered },
+  not_delivered: { label: "Not delivered", classes: STATUS_CLASSES.failed },
+  partial: { label: "Partly delivered", classes: STATUS_CLASSES.delivery_unknown },
+  complained: { label: "Marked as spam", classes: STATUS_CLASSES.failed },
+};
+
 @Component({
   selector: "app-status-badge",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,7 +41,7 @@ const STATUS_LABELS: Record<EmailStatus, string> = {
     >
       <span
         class="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
-        [class.text-warning]="status() === 'delivery_unknown'"
+        [class.text-warning]="warns()"
       ></span>
       {{ label() }}
     </span>
@@ -38,7 +49,20 @@ const STATUS_LABELS: Record<EmailStatus, string> = {
 })
 export class AppStatusBadge {
   readonly status = input<EmailStatus>("queued");
+  readonly delivery = input<EmailDelivery | null>();
 
-  protected readonly colorClasses = computed(() => STATUS_CLASSES[this.status()]);
-  protected readonly label = computed(() => STATUS_LABELS[this.status()]);
+  private readonly deliveryBadge = computed(() => {
+    const delivery = this.delivery();
+    return this.status() === "sent" && delivery ? DELIVERY_BADGES[delivery.summary] : undefined;
+  });
+
+  protected readonly colorClasses = computed(
+    () => this.deliveryBadge()?.classes ?? STATUS_CLASSES[this.status()],
+  );
+  protected readonly warns = computed(
+    () => this.colorClasses() === STATUS_CLASSES.delivery_unknown,
+  );
+  protected readonly label = computed(
+    () => this.deliveryBadge()?.label ?? STATUS_LABELS[this.status()],
+  );
 }

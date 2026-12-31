@@ -122,7 +122,9 @@ export const routeMeta: RouteMeta = { title: "Emails" };
               @for (email of emails(); track email.id) {
                 <volt-table-row class="hover:bg-muted/50">
                   <!-- First, so a phone shows it without scrolling. -->
-                  <volt-table-cell><app-status-badge [status]="email.status" /></volt-table-cell>
+                  <volt-table-cell
+                    ><app-status-badge [status]="email.status" [delivery]="email.delivery"
+                  /></volt-table-cell>
                   <volt-table-cell class="max-w-40 truncate">{{
                     email.to.join(", ")
                   }}</volt-table-cell>

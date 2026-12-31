@@ -32,11 +32,13 @@ Never set it on a deployed Worker.
 
 ## Owner setup for production
 
+Done on 2026-12-30 for `mail.andersseen.dev`; these are the steps for another copy.
+
 Merging deploys a closed dashboard: `workers_dev` and `preview_urls` are off, so it has no address,
 and it answers 503 to everything until configured. The order below matters for availability; no
 intermediate state exposes data.
 
-1. **Deploy the API first** (migrations 0007-0009 and the current Worker): the
+1. **Deploy the API first** (every migration and the current Worker): the
    [production runbook](production-runbook.md). The dashboard rejects responses from an older one. Check with `pnpm api:status`.
 2. **Create the operator key**, on the project whose mail the dashboard should manage. It is printed
    once. If that project is not the default, add `--project-slug <slug>`.

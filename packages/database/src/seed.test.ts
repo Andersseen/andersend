@@ -10,6 +10,7 @@ describe("buildSeedStatements", () => {
     expect(deletes.map((statement) => statement.sql)).toEqual([
       "DELETE FROM email_dispatches",
       "DELETE FROM email_events",
+      "DELETE FROM email_deliveries",
       "DELETE FROM emails",
       "DELETE FROM templates",
       "DELETE FROM api_keys",

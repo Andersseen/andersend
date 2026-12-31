@@ -36,4 +36,18 @@ describe("AppStatusBadge", () => {
     expect(container.querySelector("span")).toHaveClass("text-muted-foreground");
     expect(screen.getByText("Queued")).toBeInTheDocument();
   });
+
+  it.each([
+    ["delivered", "Delivered"],
+    ["not_delivered", "Not delivered"],
+    ["partial", "Partly delivered"],
+    ["complained", "Marked as spam"],
+    ["pending", "Sent"],
+  ] as const)("shows a sent email whose delivery is %s as %s", async (summary, label) => {
+    await render(AppStatusBadge, {
+      inputs: { status: "sent", delivery: { summary, recipients: [] } },
+      providers,
+    });
+    expect(screen.getByText(label)).toBeInTheDocument();
+  });
 });

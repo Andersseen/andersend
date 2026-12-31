@@ -9,24 +9,24 @@ is headed and `context.md` why it is built this way.
 ## In one paragraph
 
 Everything is merged and tested. The API sends real email in production: on 2026-12-24 one message
-reached a Gmail inbox with SPF, DKIM and DMARC passing. The dashboard is closed until its sign-in is
-set up, and the SDK is not on npm.
+reached a Gmail inbox with SPF, DKIM and DMARC passing. The dashboard is open to its owner behind
+Cloudflare Access, and the SDK is not on npm.
 
 ## What is live
 
-| Piece        | In production                                                                                                                                                                                                                                    | Checked                      |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
-| API          | `https://api.mail.andersseen.dev/health`: `ok`, `cloudflare`, configuration `valid`. Deployed by hand from `c68f3e8bea9c` with every migration applied; one authorised email confirmed in an inbox. `pnpm api:status` says which commit runs now | 2026-12-30, by the owner     |
-| Dashboard    | Deployed by CI on every merge. No public address, and it refuses every request until the owner follows [`docs/dashboard-access.md`](docs/dashboard-access.md)                                                                                    | CI job only; no real session |
-| Landing page | `https://andersend.andersseen.dev`, deployed by CI on every merge                                                                                                                                                                                | 2026-12-30                   |
-| SDK          | `@andersseen/andersend` 0.1.0 is **not published** (npm answers 404); MIT, ready to publish                                                                                                                                                      | 2026-12-24                   |
+| Piece        | In production                                                                                                                                                                                                                                    | Checked                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
+| API          | `https://api.mail.andersseen.dev/health`: `ok`, `cloudflare`, configuration `valid`. Deployed by hand from `c68f3e8bea9c` with every migration applied; one authorised email confirmed in an inbox. `pnpm api:status` says which commit runs now | 2026-12-30, by the owner |
+| Dashboard    | `https://mail.andersseen.dev`, behind Cloudflare Access for the owner only; deployed by CI on every merge. From outside, every address answers with the sign-in page                                                                             | 2026-12-30, by the owner |
+| Landing page | `https://andersend.andersseen.dev`, deployed by CI on every merge                                                                                                                                                                                | 2026-12-30               |
+| SDK          | `@andersseen/andersend` 0.1.0 is **not published** (npm answers 404); MIT, ready to publish                                                                                                                                                      | 2026-12-24               |
 
 The API is deployed by hand. **Merging never deploys it**, so fixes to it reach production only with
 the manual workflow or `pnpm deploy:api`.
 
 ## Waiting for the owner
 
-1. Dashboard sign-in: [`docs/dashboard-access.md`](docs/dashboard-access.md).
+1. Delivery and bounce events: [`docs/deployment.md`](docs/deployment.md#delivery-and-bounce-events).
 2. First publication of the SDK: [`docs/sdk-release.md`](docs/sdk-release.md).
 3. After 2, the portfolio: [`docs/first-consumer-rollout.md`](docs/first-consumer-rollout.md).
 4. Review the `RETENTION_MODE=report` counts and set `enforce`.
@@ -55,13 +55,17 @@ Second audit, one pull request per phase, live since the API deployment of 2026-
   address is written once (`apps/web/site.ts`).
 - The website has documentation at `/docs` (quick start, SDK, HTTP API), rendered by Doqs. Its code
   samples come from files that are type-checked (`apps/web/src/docs-snippets`).
+- Built, and working once the owner completes the steps in
+  [deployment.md](docs/deployment.md#delivery-and-bounce-events): each email says what every
+  recipient's server did with it (`delivery` in the API, the SDK and the dashboard). A real email on
+  2026-12-30 confirmed that Cloudflare's events carry the identifier Andersend stores.
 
-Proposed and not built: delivery and bounce status, and
-archiving a used template instead of refusing to delete it.
+Proposed and not built: archiving a used template instead of refusing to delete it.
 
 ## Known gaps
 
-- Emails stop at `sent`, which means accepted by Cloudflare, not delivered.
+- `status` stops at `sent`, which means accepted by Cloudflare. What came after is in `delivery`,
+  which says "accepted by the recipient's server", never "in the inbox".
 - While the daily quota is spent, waiting messages are not ordered or paced: each is tried hourly.
 - An uncertain provider outcome becomes `delivery_unknown` and needs an operator
   (`pnpm queue:recovery`); there is no exactly-once delivery.

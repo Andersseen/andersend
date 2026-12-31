@@ -69,7 +69,8 @@ One-time provisioning (from `apps/api`):
 
 1. `npx wrangler d1 create andersend-db` and paste the printed id over the placeholder
    `database_id` under `env.production` in `wrangler.jsonc`.
-2. `npx wrangler queues create andersend-emails`.
+2. `npx wrangler queues create andersend-emails` and
+   `npx wrangler queues create andersend-delivery-events`. A deployment fails without both.
 3. `npx wrangler email sending enable andersseen.dev` (onboards the sending domain; check the
    Cloudflare plan requirements for Email Sending at this point).
 
@@ -88,6 +89,22 @@ curl https://api.mail.andersseen.dev/health              # provider "cloudflare"
 no mock fallback in production — and rejects any `from` not listed in `ALLOWED_SENDERS` (403).
 Listing a sender there does not verify it with Cloudflare; the domain must be onboarded for Email
 Sending separately.
+
+### Delivery and bounce events
+
+Cloudflare publishes what each recipient's server did with an email. Andersend reads it from the
+queue `andersend-delivery-events` and shows it as `delivery`. To turn it on, in this order:
+
+1. `npx wrangler queues create andersend-delivery-events` (once, from `apps/api`).
+2. `pnpm db:migrate:remote` (adds `email_deliveries`; the running version ignores it).
+3. `pnpm deploy:api`.
+4. In the Cloudflare dashboard, Queues → `andersend-delivery-events` → Subscriptions → Subscribe to
+   events: source Email Service, the sending domain, and the six `message.*` events. Cloudflare allows
+   one subscription per sending domain, so delete any earlier one first.
+
+To check it, send an email and open it in the dashboard: "Delivery" says "Delivered" within seconds.
+To turn it off, disable the subscription. Emails go out either way. Emails sent before step 4 have no
+news, and `delivery` stays `null`.
 
 ### Smoke test and delivery confirmation
 

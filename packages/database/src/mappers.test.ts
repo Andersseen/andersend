@@ -24,6 +24,7 @@ const baseEmailRow: EmailRow = {
   sent_at: "2026-07-01T00:00:01.000Z",
   delivered_at: "2026-07-01T00:00:02.000Z",
   failed_at: null,
+  deliveries: "[]",
   created_at: "2026-07-01T00:00:00.000Z",
   updated_at: "2026-07-01T00:00:02.000Z",
 };
