@@ -10,10 +10,10 @@ Analog.js on a Cloudflare Worker, `wrangler.jsonc` name `andriipap-dev`). Route
 | Item                                     | State                                                                            |
 | ---------------------------------------- | -------------------------------------------------------------------------------- |
 | Migration code written and unit tested   | **yes** (patch below; 16 unit tests, typecheck pass, against the packed tarball) |
-| SDK `@andersseen/andersend@0.1.0` on npm | **no** (`npm view` → 404, 2026-12-19)                                            |
+| SDK `@andersseen/andersend@0.1.0` on npm | **yes**, 2026-12-31                                                              |
 | Portfolio branch/PR                      | **not created, on purpose** (see "Release gates")                                |
-| Production API with limits deployed      | **no** (live `/health` has no `readiness` block)                                 |
-| Inbox-confirmed delivery                 | **no**                                                                           |
+| Production API with limits deployed      | **yes**, 2026-12-31                                                              |
+| Inbox-confirmed delivery                 | **yes**, 2026-12-24                                                              |
 
 ## Release gates (why there is no portfolio PR yet)
 
@@ -21,10 +21,8 @@ The portfolio must depend on the **registry** package `@andersseen/andersend`. C
 tarball, a workspace link or `^0.1.0` of an unpublished version would break the portfolio's
 `pnpm install --frozen-lockfile` and its Cloudflare build. So the migration is delivered as a
 reviewed, tested patch: [`portfolio-migration/portfolio-contact-andersend.patch`](portfolio-migration/portfolio-contact-andersend.patch)
-(applies cleanly to `575f247` with `git apply`). The precise blocker is: **`@andersseen/andersend`
-is not published** (also: `npm-release` environment, Trusted Publisher —
-[`sdk-release.md`](sdk-release.md)). When it is published and the API is deployed and
-inbox-verified:
+(applies cleanly to `575f247` with `git apply`). The package is published since 2026-12-31, the API
+is deployed and one email was confirmed in an inbox, so the next step is:
 
 ```bash
 cd new-portfolio && git switch -c feat/andersend-contact main
