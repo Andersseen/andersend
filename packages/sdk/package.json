@@ -1,6 +1,6 @@
 {
   "name": "@andersseen/andersend",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Typed, runtime-portable client for the Andersend transactional email API (Node.js, Cloudflare Workers, Analog.js).",
   "keywords": [

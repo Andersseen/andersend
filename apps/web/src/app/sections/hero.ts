@@ -55,7 +55,7 @@ import { AppSendTrace } from "../shared/send-trace";
           </div>
 
           <p class="rise-in mt-6 font-mono text-xs text-muted-foreground">
-            &#64;andersseen/andersend 0.1.0 · on npm
+            &#64;andersseen/andersend 0.1.1 · on npm
           </p>
         </div>
 

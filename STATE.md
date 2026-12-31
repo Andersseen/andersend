@@ -19,16 +19,15 @@ Cloudflare Access, and the SDK is on npm.
 | API          | `https://api.mail.andersseen.dev/health`: `ok`, `cloudflare`, configuration `valid`. Deployed by hand from `c8307857eaae` with every migration applied; one authorised email confirmed in an inbox. `pnpm api:status` says which commit runs now | 2026-12-31               |
 | Dashboard    | `https://mail.andersseen.dev`, behind Cloudflare Access for the owner only; deployed by CI on every merge. From outside, every address answers with the sign-in page                                                                             | 2026-12-30, by the owner |
 | Landing page | `https://andersend.andersseen.dev`, deployed by CI on every merge                                                                                                                                                                                | 2026-12-30               |
-| SDK          | `@andersseen/andersend` 0.1.0 on npm, MIT; installed and loaded from the registry                                                                                                                                                                | 2026-12-31               |
+| SDK          | `@andersseen/andersend` 0.1.1 on npm, MIT; installed and loaded from the registry                                                                                                                                                                | 2026-12-31               |
 
 The API is deployed by hand. **Merging never deploys it**, so fixes to it reach production only with
 the manual workflow or `pnpm deploy:api`.
 
 ## Waiting for the owner
 
-1. npm Trusted Publisher for the next SDK version: [`docs/sdk-release.md`](docs/sdk-release.md).
-2. The portfolio: [`docs/first-consumer-rollout.md`](docs/first-consumer-rollout.md).
-3. Review the `RETENTION_MODE=report` counts and set `enforce`.
+1. The portfolio: [`docs/first-consumer-rollout.md`](docs/first-consumer-rollout.md).
+2. Review the `RETENTION_MODE=report` counts and set `enforce`.
 
 ## Audit of December 2026
 
@@ -58,8 +57,8 @@ Second audit, one pull request per phase, live since the API deployment of 2026-
   recipient's server did with it (`delivery` in the API, the SDK and the dashboard). A real email on
   2026-12-30 confirmed that Cloudflare's events carry the identifier Andersend stores.
 - Templates made of blocks, with an editor in the
-  dashboard, a phone and a desktop preview, and a test email. They have not been looked at in Gmail,
-  Outlook or Apple Mail yet.
+  dashboard, a phone and a desktop preview, and a test email. A test
+  email looked right in Gmail and was marked delivered; Outlook and Apple Mail have not been checked.
 
 Proposed and not built: archiving a used template instead of refusing to delete it.
 

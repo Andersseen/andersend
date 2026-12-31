@@ -16,15 +16,10 @@ and is what the release publishes.
 
 1. **License.** Done: MIT (`packages/sdk/LICENSE`). `verify:package --release`
    refuses a tarball without it.
-2. **GitHub environment** `npm-release` with the owner as required reviewer; restrict to `main`.
-3. **First publish.** Trusted Publishing is configured per package on npmjs.com (Settings → Trusted
-   Publisher: repo `Andersseen/andersend`, workflow `release-sdk.yml`, environment `npm-release`). The
-   docs found do not say whether a package must already exist, so assume a manual first publish:
-   Set the date of `## [0.1.0]` in the changelog to the day you publish, then `pnpm sdk:check`,
-   `npm login` (with 2FA) and `npm publish packages/sdk/artifacts/*.tgz --access public`. That first
-   release has no provenance. Then configure the trusted publisher and use the workflow from `0.1.1`.
-   Verified 2026-12-19: the name `@andersseen/andersend` is unclaimed and the logged-in npm account has
-   `read-write` on other `@andersseen/*` packages.
+2. **GitHub environment.** Done: `npm-release`, with the owner as required reviewer.
+3. **Trusted Publisher.** Done on 2026-12-31 (npmjs.com → package Settings: repo `Andersseen/andersend`,
+   workflow `release-sdk.yml`, environment `npm-release`, `npm publish` allowed). npm deletes a new
+   connection that is not used within two days. `0.1.0` was published by hand, without provenance.
 4. Requirements of OIDC publishing (npm docs): npm CLI ≥ 11.5.1, Node ≥ 22.14, GitHub-hosted runner,
    `id-token: write`, workflow file name matching exactly. No `NPM_TOKEN` is used or needed.
 
