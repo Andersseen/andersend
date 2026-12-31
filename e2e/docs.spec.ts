@@ -63,6 +63,21 @@ for (const { path, heading } of PAGES) {
   }
 }
 
+test("with reduced motion, a new theme reaches the text at once", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
+  await page.goto(`${WEB}/docs/quick-start`);
+  const [before, after, settled] = await page.locator("h1").evaluate(async (heading) => {
+    const color = () => getComputedStyle(heading).color;
+    const before = color();
+    document.documentElement.classList.toggle("dark");
+    const after = color();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    return [before, after, color()];
+  });
+  expect(settled).not.toBe(before);
+  expect(after).toBe(settled);
+});
+
 test("the landing page leads to the documentation, and back to a section", async ({ page }) => {
   await page.goto(WEB);
   await page
