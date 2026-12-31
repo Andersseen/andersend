@@ -165,10 +165,14 @@ export const routeMeta: RouteMeta = { title: "Email details" };
                   </p>
                 }
                 @case ("stored") {
-                  <volt-tabs value="html">
+                  <volt-tabs [value]="content()?.html ? 'html' : 'text'">
                     <volt-tabs-list>
-                      <volt-tabs-trigger value="html">HTML</volt-tabs-trigger>
-                      <volt-tabs-trigger value="text">Plain text</volt-tabs-trigger>
+                      @if (content()?.html) {
+                        <volt-tabs-trigger value="html">HTML</volt-tabs-trigger>
+                      }
+                      @if (content()?.text || !content()?.html) {
+                        <volt-tabs-trigger value="text">Plain text</volt-tabs-trigger>
+                      }
                     </volt-tabs-list>
                     <volt-tabs-content value="html">
                       <app-email-preview [html]="content()?.html ?? ''" />

@@ -6,13 +6,14 @@ import {
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
 } from "@angular/core";
-import { TitleStrategy } from "@angular/router";
+import { TitleStrategy, withNavigationErrorHandler } from "@angular/router";
 import { provideFileRouter } from "@analogjs/router";
 import { provideVoltTheme, voltCustomColor } from "@voltui/components";
 import { provideMovement } from "angular-movement";
 import { provideToastConfig } from "ng-primitives/toast";
 import { PageTitleStrategy } from "./core/page-title";
 import { CURRENT_PROJECT, projectBase } from "./core/project";
+import { openAfterDeployment } from "./core/stale-files";
 
 const prefersReducedMotion =
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -21,7 +22,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideZonelessChangeDetection(),
-    provideFileRouter(),
+    provideFileRouter(withNavigationErrorHandler(openAfterDeployment)),
     { provide: TitleStrategy, useExisting: PageTitleStrategy },
     { provide: APP_BASE_HREF, useFactory: () => projectBase(inject(CURRENT_PROJECT)) },
     provideHttpClient(withFetch()),
