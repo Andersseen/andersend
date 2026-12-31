@@ -30,3 +30,35 @@ test("the Worker enforces the allow-list and CSRF rules", async ({ request }) =>
   });
   expect(crossOrigin.status()).toBe(403);
 });
+
+test("a tab left open during a deployment still opens the next page", async ({ page }) => {
+  await page.goto(`${LOCAL}/`);
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  // A deployment replaces the files: this tab asks for names that no longer exist.
+  let documents = 0;
+  await page.route("**/*", (route) => {
+    if (route.request().resourceType() === "document") documents += 1;
+    const gone = documents === 0 && route.request().url().includes("/assets/");
+    return gone ? route.fulfill({ status: 404 }) : route.continue();
+  });
+  await page.getByRole("link", { name: "API Keys" }).click();
+  await expect(page).toHaveURL(`${LOCAL}/api-keys`);
+  await expect(page.getByRole("heading", { name: "API keys" })).toBeVisible();
+  expect(documents).toBe(1);
+});
+
+test("files that never load do not reload the page forever", async ({ page }) => {
+  await page.goto(`${LOCAL}/`);
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  let documents = 0;
+  await page.route("**/*", (route) => {
+    if (route.request().resourceType() === "document") documents += 1;
+    return /assets\/api-keys/.test(route.request().url())
+      ? route.fulfill({ status: 404 })
+      : route.continue();
+  });
+  await page.getByRole("link", { name: "API Keys" }).click();
+  await expect.poll(() => documents).toBe(1);
+  await page.waitForTimeout(1500);
+  expect(documents).toBe(1);
+});

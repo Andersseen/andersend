@@ -45,6 +45,23 @@ test("shows a sensitive email without its content", async ({ page, request }) =>
   await expect(page.locator("body")).not.toContainText("otp-e2e");
 });
 
+for (const { version, sent } of [
+  { version: "Plain text", sent: { text: "only words" } },
+  { version: "HTML", sent: { html: "<p>only markup</p>" } },
+]) {
+  test(`an email with ${version} only opens on it`, async ({ page, request }) => {
+    const response = await request.post(`${API}/v1/emails`, {
+      headers: AUTH,
+      data: { to: ["s@example.com"], subject: `one version: ${version}`, ...sent },
+    });
+    const { id } = (await response.json()) as { id: string };
+    await page.goto(`/emails/${id}`);
+    await expect(page.getByRole("tab")).toHaveText([version]);
+    const shown = "text" in sent ? page.locator("pre") : page.frameLocator("iframe").locator("p");
+    await expect(shown).toHaveText(/^only (words|markup)$/);
+  });
+}
+
 async function answer(page: Page, path: string, status: number, code: string) {
   await page.route(`**/bff${path}`, (route) =>
     route.fulfill({ status, json: { error: { code, message: code, requestId: "e2e" } } }),
