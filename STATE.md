@@ -10,28 +10,25 @@ is headed and `context.md` why it is built this way.
 
 Everything is merged and tested. The API sends real email in production: on 2026-12-24 one message
 reached a Gmail inbox with SPF, DKIM and DMARC passing. The dashboard is open to its owner behind
-Cloudflare Access, and the SDK is not on npm.
+Cloudflare Access, and the SDK is on npm.
 
 ## What is live
 
 | Piece        | In production                                                                                                                                                                                                                                    | Checked                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
-| API          | `https://api.mail.andersseen.dev/health`: `ok`, `cloudflare`, configuration `valid`. Deployed by hand from `c68f3e8bea9c` with every migration applied; one authorised email confirmed in an inbox. `pnpm api:status` says which commit runs now | 2026-12-30, by the owner |
+| API          | `https://api.mail.andersseen.dev/health`: `ok`, `cloudflare`, configuration `valid`. Deployed by hand from `c8307857eaae` with every migration applied; one authorised email confirmed in an inbox. `pnpm api:status` says which commit runs now | 2026-12-31               |
 | Dashboard    | `https://mail.andersseen.dev`, behind Cloudflare Access for the owner only; deployed by CI on every merge. From outside, every address answers with the sign-in page                                                                             | 2026-12-30, by the owner |
 | Landing page | `https://andersend.andersseen.dev`, deployed by CI on every merge                                                                                                                                                                                | 2026-12-30               |
-| SDK          | `@andersseen/andersend` 0.1.0 is **not published** (npm answers 404); MIT, ready to publish                                                                                                                                                      | 2026-12-24               |
+| SDK          | `@andersseen/andersend` 0.1.0 on npm, MIT; installed and loaded from the registry                                                                                                                                                                | 2026-12-31               |
 
 The API is deployed by hand. **Merging never deploys it**, so fixes to it reach production only with
 the manual workflow or `pnpm deploy:api`.
 
 ## Waiting for the owner
 
-1. Migrate and deploy the API ([`docs/deployment.md`](docs/deployment.md)): migration 0010 turns on
-   delivery and bounce events (the queue and its subscription are ready), and 0011 templates made of
-   blocks. Until then the dashboard cannot create or save those templates.
-2. First publication of the SDK: [`docs/sdk-release.md`](docs/sdk-release.md).
-3. After 2, the portfolio: [`docs/first-consumer-rollout.md`](docs/first-consumer-rollout.md).
-4. Review the `RETENTION_MODE=report` counts and set `enforce`.
+1. npm Trusted Publisher for the next SDK version: [`docs/sdk-release.md`](docs/sdk-release.md).
+2. The portfolio: [`docs/first-consumer-rollout.md`](docs/first-consumer-rollout.md).
+3. Review the `RETENTION_MODE=report` counts and set `enforce`.
 
 ## Audit of December 2026
 
@@ -57,11 +54,10 @@ Second audit, one pull request per phase, live since the API deployment of 2026-
   address is written once (`apps/web/site.ts`).
 - The website has documentation at `/docs` (quick start, SDK, HTTP API), rendered by Doqs. Its code
   samples come from files that are type-checked (`apps/web/src/docs-snippets`).
-- Built, and working once the owner completes the steps in
-  [deployment.md](docs/deployment.md#delivery-and-bounce-events): each email says what every
+- Each email says what every
   recipient's server did with it (`delivery` in the API, the SDK and the dashboard). A real email on
   2026-12-30 confirmed that Cloudflare's events carry the identifier Andersend stores.
-- Built, and working once the API is deployed: templates made of blocks, with an editor in the
+- Templates made of blocks, with an editor in the
   dashboard, a phone and a desktop preview, and a test email. They have not been looked at in Gmail,
   Outlook or Apple Mail yet.
 
