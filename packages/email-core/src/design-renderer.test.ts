@@ -79,11 +79,29 @@ describe("renderDesign", () => {
     expect(render([{ ...button, color: "#000080" }]).html).toContain('bgcolor="#000080"');
   });
 
-  it("stays fast on hostile text", () => {
-    const started = Date.now();
-    for (const piece of ["**a", "*a", "[a", "[a](", "[a]({{", "- ", "** ", "a* "]) {
-      text(`x${piece.repeat(Math.floor(19_000 / piece.length)).replaceAll("{{", "{ ")}`);
-    }
-    expect(Date.now() - started).toBeLessThan(2_000);
+  // Not a limit for a slow machine: text that is read more than once takes far longer than this.
+  it.each([
+    ["**a", "**a ".repeat(4_900)],
+    ["*a", "*a".repeat(9_900)],
+    ["[a", "[a".repeat(9_900)],
+    ["[", "[".repeat(19_900)],
+    ["[a](", "[a](".repeat(4_900)],
+    ["a link of variables that never ends", `[a](${"{{x}}".repeat(3_900)}`],
+    ["a variable that never ends", `[a](${"{ ".repeat(9_900)}`],
+    ["- ", "- ".repeat(9_900)],
+    ["a* ", "a* ".repeat(6_600)],
+  ])("reads hostile text once: %s", (_name, hostile) => {
+    text("warm-up **a** [a](https://a.test)");
+    const started = performance.now();
+    text(`x${hostile}`);
+    expect(performance.now() - started).toBeLessThan(100);
+  });
+
+  it("reads bold that opens twice, and never joins two of them", () => {
+    expect(text("a ** b **c** d").html).toContain("a ** b <strong>c</strong> d");
+    expect(text("**one** and **two**").html).toContain(
+      "<strong>one</strong> and <strong>two</strong>",
+    );
+    expect(text("**bold *and italic***").html).toContain("<strong>bold");
   });
 });
