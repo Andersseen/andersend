@@ -5,8 +5,8 @@
 
 ## 2. Dashboard
 
-- [ ] 2.1 Block editor with keyboard support and a phone and desktop preview
-- [ ] 2.2 Test email from the editor
+- [x] 2.1 Block editor with keyboard support and a phone and desktop preview
+- [x] 2.2 Test email from the editor
 
 ## 3. Owner
 

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { PREVIEW_CSP, buildPreviewDocument, stripActiveContent } from "./safe-preview";
+import {
+  PREVIEW_CSP,
+  PREVIEW_CSP_WITH_IMAGES,
+  buildPreviewDocument,
+  stripActiveContent,
+} from "./safe-preview";
 
 describe("safe email preview", () => {
   it("removes scripts, handlers, remote resources and meta refresh", () => {
@@ -24,5 +29,23 @@ describe("safe email preview", () => {
     expect(doc).toContain(`content="${PREVIEW_CSP}"`);
     expect(PREVIEW_CSP).toContain("default-src 'none'");
     expect(doc).toContain("<p>Hello</p>");
+  });
+
+  it("loads only the images, over https, for a design being edited", () => {
+    const html = [
+      '<img src="https://cdn.example/a.png" alt="A" onerror="x()">',
+      '<img src="http://plain.example/b.png">',
+      '<a href="https://link.example">link</a>',
+      '<iframe src="https://frame.example"></iframe>',
+      '<div style="background:url(https://css.example/x.png)">x</div>',
+    ].join("");
+    const doc = buildPreviewDocument(html, true);
+    expect(doc).toContain('<img src="https://cdn.example/a.png" alt="A">');
+    expect(doc).not.toMatch(/plain|link\.|frame|css|onerror/);
+    expect(doc).toContain(`content="${PREVIEW_CSP_WITH_IMAGES}"`);
+    expect(PREVIEW_CSP_WITH_IMAGES).toBe(
+      PREVIEW_CSP.replace("img-src data:", "img-src https: data:"),
+    );
+    expect(buildPreviewDocument(html)).not.toContain("cdn.example");
   });
 });

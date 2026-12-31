@@ -4,7 +4,7 @@ What is true today, and the only document that says so. Update it at the end of 
 changes it; other documents link here instead of repeating it. `ROADMAP.md` says where the project
 is headed and `context.md` why it is built this way.
 
-**Last updated:** 2026-12-30
+**Last updated:** 2026-12-31
 
 ## In one paragraph
 
@@ -26,7 +26,9 @@ the manual workflow or `pnpm deploy:api`.
 
 ## Waiting for the owner
 
-1. Delivery and bounce events: [`docs/deployment.md`](docs/deployment.md#delivery-and-bounce-events).
+1. Migrate and deploy the API ([`docs/deployment.md`](docs/deployment.md)): migration 0010 turns on
+   delivery and bounce events (the queue and its subscription are ready), and 0011 templates made of
+   blocks. Until then the dashboard cannot create or save those templates.
 2. First publication of the SDK: [`docs/sdk-release.md`](docs/sdk-release.md).
 3. After 2, the portfolio: [`docs/first-consumer-rollout.md`](docs/first-consumer-rollout.md).
 4. Review the `RETENTION_MODE=report` counts and set `enforce`.
@@ -59,6 +61,9 @@ Second audit, one pull request per phase, live since the API deployment of 2026-
   [deployment.md](docs/deployment.md#delivery-and-bounce-events): each email says what every
   recipient's server did with it (`delivery` in the API, the SDK and the dashboard). A real email on
   2026-12-30 confirmed that Cloudflare's events carry the identifier Andersend stores.
+- Built, and working once the API is deployed: templates made of blocks, with an editor in the
+  dashboard, a phone and a desktop preview, and a test email. They have not been looked at in Gmail,
+  Outlook or Apple Mail yet.
 
 Proposed and not built: archiving a used template instead of refusing to delete it.
 
