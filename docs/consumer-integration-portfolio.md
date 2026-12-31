@@ -10,7 +10,7 @@ Analog.js on a Cloudflare Worker, `wrangler.jsonc` name `andriipap-dev`). Route
 | Item                                     | State                                                                            |
 | ---------------------------------------- | -------------------------------------------------------------------------------- |
 | Migration code written and unit tested   | **yes** (patch below; 16 unit tests, typecheck pass, against the packed tarball) |
-| SDK `@andersseen/andersend@0.1.0` on npm | **yes**, 2026-12-31                                                              |
+| SDK `@andersseen/andersend@0.1.1` on npm | **yes**, 2026-12-31                                                              |
 | Portfolio branch/PR                      | **not created, on purpose** (see "Release gates")                                |
 | Production API with limits deployed      | **yes**, 2026-12-31                                                              |
 | Inbox-confirmed delivery                 | **yes**, 2026-12-24                                                              |
@@ -27,7 +27,7 @@ is deployed and one email was confirmed in an inbox, so the next step is:
 ```bash
 cd new-portfolio && git switch -c feat/andersend-contact main
 git apply /path/to/andersend/docs/portfolio-migration/portfolio-contact-andersend.patch
-pnpm add @andersseen/andersend@0.1.0       # registry version only; commit package.json + lockfile
+pnpm add @andersseen/andersend@0.1.1       # registry version only; commit package.json + lockfile
 pnpm check && pnpm test && pnpm build && pnpm test:e2e
 ```
 

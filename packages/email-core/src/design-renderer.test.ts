@@ -79,7 +79,8 @@ describe("renderDesign", () => {
     expect(render([{ ...button, color: "#000080" }]).html).toContain('bgcolor="#000080"');
   });
 
-  // Not a limit for a slow machine: text that is read more than once takes far longer than this.
+  // Text that is read more than once takes far longer than this, every time. The fastest of three runs
+  // counts, so a pause of a busy machine during one of them is not taken for a slow renderer.
   it.each([
     ["**a", "**a ".repeat(4_900)],
     ["*a", "*a".repeat(9_900)],
@@ -92,9 +93,12 @@ describe("renderDesign", () => {
     ["a* ", "a* ".repeat(6_600)],
   ])("reads hostile text once: %s", (_name, hostile) => {
     text("warm-up **a** [a](https://a.test)");
-    const started = performance.now();
-    text(`x${hostile}`);
-    expect(performance.now() - started).toBeLessThan(100);
+    const runs = [1, 2, 3].map(() => {
+      const started = performance.now();
+      text(`x${hostile}`);
+      return performance.now() - started;
+    });
+    expect(Math.min(...runs)).toBeLessThan(100);
   });
 
   it("reads bold that opens twice, and never joins two of them", () => {

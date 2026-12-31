@@ -9,7 +9,7 @@
 <br />
 
 [![CI](https://img.shields.io/github/actions/workflow/status/Andersseen/andersend/ci.yml?branch=main&label=CI&style=flat-square&logo=githubactions&logoColor=white)](https://github.com/Andersseen/andersend/actions/workflows/ci.yml)
-[![SDK](https://img.shields.io/badge/%40andersseen%2Fandersend-0.1.0%20unpublished-6366F1?style=flat-square&logo=npm&logoColor=white)](packages/sdk)
+[![SDK](https://img.shields.io/badge/%40andersseen%2Fandersend-0.1.1-6366F1?style=flat-square&logo=npm&logoColor=white)](packages/sdk)
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers%20%C2%B7%20D1%20%C2%B7%20Queues-F38020?style=flat-square&logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/workers/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node](https://img.shields.io/badge/Node-%E2%89%A5%2022-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)

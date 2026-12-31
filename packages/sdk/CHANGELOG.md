@@ -6,6 +6,11 @@ All notable changes to `@andersseen/andersend` are documented here. The format f
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-31
+
+No code changes. First release published from GitHub Actions with npm Trusted Publishing, so the
+package carries provenance: npm shows the commit and the workflow that built it.
+
 ## [0.1.0] - 2026-12-31
 
 First public package version. The SDK previously existed only inside the Andersend monorepo as the
