@@ -1,0 +1,10 @@
+{
+  "targets": [
+    {
+      "name": "current",
+      "authoring": "src/authoring/docs",
+      "out": "src/content/docs",
+      "sourceRoots": ["src/docs-snippets"]
+    }
+  ]
+}

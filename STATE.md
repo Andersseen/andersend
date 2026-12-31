@@ -53,8 +53,10 @@ Second audit, one pull request per phase, live since the API deployment of 2026-
 - The landing page shows the dashboard, and its quick start ends with an email you can see locally.
 - Browsers keep the landing page's hashed files for a year, `favicon.ico` exists, and its public
   address is written once (`apps/web/site.ts`).
+- The website has documentation at `/docs` (quick start, SDK, HTTP API), rendered by Doqs. Its code
+  samples come from files that are type-checked (`apps/web/src/docs-snippets`).
 
-Proposed and not built: documentation pages on the landing site, delivery and bounce status, and
+Proposed and not built: delivery and bounce status, and
 archiving a used template instead of refusing to delete it.
 
 ## Known gaps

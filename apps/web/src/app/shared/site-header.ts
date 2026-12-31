@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, input } from "@angular/core";
 import { buttonVariants } from "@voltui/components";
 import { LmnGithubIcon } from "lumen-icons/github";
 import { REPO_URL } from "./links";
@@ -15,6 +15,7 @@ const NAV_LINKS: readonly NavLink[] = [
   { href: "#guarantees", label: "Guarantees" },
   { href: "#limits", label: "Limits" },
   { href: "#status", label: "Status" },
+  { href: "/docs", label: "Docs" },
 ];
 
 @Component({
@@ -35,7 +36,7 @@ const NAV_LINKS: readonly NavLink[] = [
         class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8"
       >
         <a
-          href="#top"
+          [href]="home() + '#top'"
           class="flex items-center gap-2 rounded-md text-base font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
           <span
@@ -48,7 +49,7 @@ const NAV_LINKS: readonly NavLink[] = [
 
         <nav aria-label="Primary" class="hidden md:block">
           <ul class="flex items-center gap-6 text-sm font-medium text-muted-foreground">
-            @for (link of links; track link.href) {
+            @for (link of links(); track link.href) {
               <li>
                 <a [href]="link.href" [class]="navLinkClass">{{ link.label }}</a>
               </li>
@@ -76,7 +77,7 @@ const NAV_LINKS: readonly NavLink[] = [
         <ul
           class="mx-auto flex max-w-7xl gap-5 overflow-x-auto px-4 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground sm:px-6"
         >
-          @for (link of links; track link.href) {
+          @for (link of links(); track link.href) {
             <li>
               <a [href]="link.href" [class]="navLinkClass">{{ link.label }}</a>
             </li>
@@ -87,7 +88,15 @@ const NAV_LINKS: readonly NavLink[] = [
   `,
 })
 export class AppSiteHeader {
-  protected readonly links = NAV_LINKS;
+  /** Where the landing page's sections are: "" on the page itself, "/" from any other. */
+  readonly home = input("");
+
+  protected readonly links = computed(() =>
+    NAV_LINKS.map(({ href, label }) => ({
+      label,
+      href: href.startsWith("#") ? this.home() + href : href,
+    })),
+  );
   protected readonly repoUrl = REPO_URL;
   protected readonly sourceButtonClass = buttonVariants({ variant: "outline", size: "sm" });
   protected readonly navLinkClass =

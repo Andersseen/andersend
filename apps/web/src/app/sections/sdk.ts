@@ -9,7 +9,7 @@ import {
 import { MoveInViewDirective, MoveStaggerDirective } from "angular-movement";
 import { LmnArrowTopRightOnSquareIcon } from "lumen-icons/arrow-top-right-on-square";
 import { AppCodePanel } from "../shared/code-panel";
-import { SDK_README_URL } from "../shared/links";
+import { SDK_GUIDE_URL } from "../shared/links";
 import { AppSectionHeading } from "../shared/section-heading";
 
 interface Example {
@@ -187,6 +187,6 @@ const FACTS: readonly { readonly title: string; readonly body: string }[] = [
 export class AppSdk {
   protected readonly examples = EXAMPLES;
   protected readonly facts = FACTS;
-  protected readonly sdkUrl = SDK_README_URL;
+  protected readonly sdkUrl = SDK_GUIDE_URL;
   protected readonly docsButtonClass = buttonVariants({ variant: "outline" }) + " mt-10";
 }
