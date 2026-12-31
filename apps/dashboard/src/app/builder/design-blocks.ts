@@ -85,7 +85,7 @@ export function summaryOf(block: DesignBlock): string {
   }
   if (block.type === "spacer") return `${block.height} px`;
   return wordsOf(block)
-    .replace(/\[([^\]\n]+)\]\([^\s()]*\)|\*+|^- /gm, "$1")
+    .replace(/\[([^[\]\n]+)\]\([^\s()]*\)|\*+|^- /gm, "$1")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 80);

@@ -47,7 +47,7 @@ test("changing project loads the other one's data only", async ({ page }) => {
 
 test("unsaved template changes can stop the change of project", async ({ page }) => {
   await page.goto(`${SEVERAL}/p/personal/templates`);
-  await page.locator('a[href*="/p/personal/templates/"]').first().click();
+  await page.locator('a[href*="/p/personal/templates/tmpl_"]').first().click();
   await page.getByRole("textbox", { name: "Subject" }).fill("Unsaved");
   // Dismissing the browser's "leave site?" question means staying.
   const asked = page.waitForEvent("dialog").then((dialog) => dialog.dismiss());
