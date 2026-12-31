@@ -31,15 +31,22 @@ test("the Worker enforces the allow-list and CSRF rules", async ({ request }) =>
   expect(crossOrigin.status()).toBe(403);
 });
 
+test("a page file that no longer exists is missing, and is not kept", async ({ request }) => {
+  const response = await request.get(`${LOCAL}/assets/index.page-old.js`);
+  expect(response.status()).toBe(404);
+  expect(response.headers()["cache-control"]).toBe("private, no-store");
+});
+
 test("a tab left open during a deployment still opens the next page", async ({ page }) => {
   await page.goto(`${LOCAL}/`);
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
-  // A deployment replaces the files: this tab asks for names that no longer exist.
+  // A deployment replaces the files: this tab asks the server for names that no longer exist.
   let documents = 0;
   await page.route("**/*", (route) => {
     if (route.request().resourceType() === "document") documents += 1;
-    const gone = documents === 0 && route.request().url().includes("/assets/");
-    return gone ? route.fulfill({ status: 404 }) : route.continue();
+    const url = route.request().url();
+    const old = documents === 0 && url.includes("/assets/");
+    return route.continue(old ? { url: url.replace(/\.(js|css)$/, "-old.$1") } : {});
   });
   await page.getByRole("link", { name: "API Keys" }).click();
   await expect(page).toHaveURL(`${LOCAL}/api-keys`);

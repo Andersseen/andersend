@@ -108,6 +108,11 @@ export function createDashboardWorker(deps: DashboardDeps = {}) {
       if (!env.ASSETS) return refuse(503, "assets_unavailable", "Assets are not available.");
       const asset = await env.ASSETS.fetch(request);
       const immutable = asset.ok && url.pathname.startsWith("/assets/");
+      // The assets binding answers unknown paths with the app's page. For a build artifact that means
+      // the file is gone: as a page it could not run, and a browser would keep it for a year.
+      if (immutable && asset.headers.get("Content-Type")?.startsWith("text/html")) {
+        return secured(new Response(null, { status: 404 }));
+      }
       // Build artifacts have hashed names and no data; documents must always be revalidated.
       return secured(asset, immutable ? "private, max-age=31536000, immutable" : undefined);
     }
