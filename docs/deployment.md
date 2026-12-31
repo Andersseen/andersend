@@ -41,6 +41,23 @@ lint/typecheck/test/build still run and pass independently on every PR.
 The API (`apps/api`) is deployed manually, not from CI yet — see "Production deployment (API)"
 below.
 
+### The landing page's domain
+
+The page lives at `https://andersend.andersseen.dev`, connected on 2026-12-30 under Workers & Pages →
+`andersend-web` → Custom domains. Its DNS record wins over the wildcard `*.andersseen.dev`, which
+goes to a tunnel; leave the wildcard alone, other names use it.
+
+The address is written once, in `SITE_URL` (`apps/web/site.ts`): the canonical address and the share
+tags follow it, and a browser test fails while README.md or STATE.md link elsewhere. To move the page
+again, connect the new domain first and change `SITE_URL` only when it opens: a canonical address that
+does not answer hides the page from search engines.
+
+`andersend-web.pages.dev` still answers with the same page, whose canonical address is the new one. To
+redirect it: Account → Bulk Redirects, a list with `andersend-web.pages.dev` →
+`https://andersend.andersseen.dev`, status 301, with "Preserve query string", "Subpath matching" and
+"Preserve path suffix", and a rule that uses the list. Leave "Include subdomains" off so preview
+deployments keep working.
+
 ## Production deployment (API)
 
 `apps/api` has a `production` Wrangler environment (`env.production` in

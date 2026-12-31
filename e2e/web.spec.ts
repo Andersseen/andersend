@@ -1,6 +1,11 @@
 /** The built landing page, served by Cloudflare Pages' local server as it is in production. */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+
+import { SITE_URL } from "../apps/web/site";
 
 const WEB = "http://localhost:4310";
 
@@ -10,7 +15,8 @@ test("the page's HTML has its content before any script runs", async ({ request 
   const html = await response.text();
   expect(html).toContain("Know what happened.");
   expect(html).toContain("Run the whole stack");
-  expect(html).toMatch(/<link rel="canonical" href="https:\/\/[^"]+"/);
+  expect(html).toContain(`<link rel="canonical" href="${SITE_URL}/"`);
+  expect(html).toContain(`<meta property="og:url" content="${SITE_URL}/"`);
 
   const image = /property="og:image" content="https:\/\/[^/]+(\/[^"]+)"/.exec(html)?.[1];
   const picture = await request.get(`${WEB}${image}`);
@@ -25,6 +31,36 @@ test("an unknown address answers 404 and robots.txt exists", async ({ request })
   const robots = await request.get(`${WEB}/robots.txt`);
   expect(robots.status()).toBe(200);
   expect(await robots.text()).toContain("User-agent: *");
+});
+
+test("the documents link to the address the page declares", () => {
+  for (const file of ["README.md", "STATE.md"]) {
+    const text = readFileSync(join(__dirname, "..", file), "utf8");
+    expect(text, file).toContain(SITE_URL);
+  }
+});
+
+test("browsers keep hashed files for a year and always ask for the page", async ({ request }) => {
+  const page = await request.get(WEB);
+  expect(page.headers()["cache-control"]).not.toMatch(/immutable|max-age=[1-9]/);
+
+  const assets = [...(await page.text()).matchAll(/(?:href|src)="(\/assets\/[^"]+)"/g)];
+  expect(assets.length).toBeGreaterThanOrEqual(2);
+  for (const [, path] of assets) {
+    const asset = await request.get(`${WEB}${path}`);
+    expect(asset.headers()["cache-control"], path).toBe("public, max-age=31536000, immutable");
+  }
+
+  // Not hashed: a new picture must not wait a year.
+  const picture = await request.get(`${WEB}/og.png`);
+  expect(picture.headers()["cache-control"]).not.toContain("immutable");
+});
+
+test("readers that only look for favicon.ico find one", async ({ request }) => {
+  const icon = await request.get(`${WEB}/favicon.ico`);
+  expect(icon.status()).toBe(200);
+  // ICO signature: reserved 0, type 1.
+  expect([...(await icon.body()).subarray(0, 4)]).toEqual([0, 0, 1, 0]);
 });
 
 test("the main button leads to the commands a visitor can run", async ({ page }) => {

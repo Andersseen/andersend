@@ -14,7 +14,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node](https://img.shields.io/badge/Node-%E2%89%A5%2022-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 
-**[Website](https://andersend-web.pages.dev)** · **[SDK guide](packages/sdk/README.md)** · **[API guide](docs/api-guide.md)** · **[Consumer onboarding](docs/consumer-onboarding.md)** · **[Architecture](ARCHITECTURE.md)** · **[Status](STATE.md)** · **[Roadmap](ROADMAP.md)**
+**[Website](https://andersend.andersseen.dev)** · **[SDK guide](packages/sdk/README.md)** · **[API guide](docs/api-guide.md)** · **[Consumer onboarding](docs/consumer-onboarding.md)** · **[Architecture](ARCHITECTURE.md)** · **[Status](STATE.md)** · **[Roadmap](ROADMAP.md)**
 
 </div>
 
@@ -24,8 +24,8 @@
 > **Status.** The API, the SDK and the dashboard are built and tested in CI.
 >
 > - `@andersseen/andersend` 0.1.0 is **not on npm yet**; install it from a packed tarball.
-> - Which build the production Worker runs is not verified, and **production delivery has not been
->   verified** end to end.
+> - The production API sends real email: one message reached a Gmail inbox with SPF, DKIM and DMARC
+>   passing on 2026-12-24. The API is deployed by hand, so it can be behind `main`.
 > - The dashboard is closed until the owner configures Cloudflare Access ([guide](docs/dashboard-access.md)).
 >
 > What is deployed, merged and pending is tracked in [STATE.md](STATE.md).
