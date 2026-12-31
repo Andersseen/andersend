@@ -128,7 +128,8 @@ body {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* Not a tiny duration: that makes every element animate its inherited colours, one level at a time. */
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }
