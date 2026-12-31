@@ -67,6 +67,11 @@ contain braces. If CSS opens a block right before a variable, leave a space: `.a
   1 500 000 UTF-8 bytes in total after rendering.
 - **Fields:** unknown ones, such as `attachments` or `headers`, are an error. They used to be ignored.
 
+A template may be saved with a `design` (blocks and a theme) instead of `html` and `text`; the API
+generates both from it. The shape is `templateDesignSchema` in `packages/contracts`. After that, sending
+`html` or `text` answers `409`; send `design: null` first, or in the same request, to turn it into HTML.
+There is no way back.
+
 Creating a template with a slug that already exists, or deleting a template that stored emails use,
 answers `409 conflict`.
 

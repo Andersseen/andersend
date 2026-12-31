@@ -29,6 +29,9 @@ private `@andersseen/sdk` (`0.0.0`); this is the same code, packaged for indepen
 - `delivery` (optional) in `emails.getStatus()`, `emails.get()` and `emails.list()`: what each
   recipient's server did with the message, with the types `EmailDelivery`, `RecipientDelivery`,
   `DeliveryResult` and `DeliverySummary`. Absent when the server predates it.
+- Templates made of blocks: `templates.create()` and `templates.update()` accept a `design` instead of
+  `html` and `text`, which the API generates. `Template.design` (optional) returns it, with the types
+  `TemplateDesign`, `DesignBlock`, `ContentBlock` and `DesignTheme`. It needs an API with migration 0011.
 - `ApiKey.sendLimits` (optional) and the `ApiKeySendLimits` type: the effective per-key sending
   limits reported by `apiKeys.list()`. Absent when the server predates it.
 - MIT license.
@@ -53,4 +56,5 @@ private `@andersseen/sdk` (`0.0.0`); this is the same code, packaged for indepen
 
 - A missing `Retry-After` header on a 429 was reported as `retryAfterSeconds: 0`; it is now
   `undefined`. HTTP-date values are parsed.
+- `templates.update()` without `variables` erased the stored example values.
 - A detached global `fetch` could throw `Illegal invocation` on Cloudflare Workers.

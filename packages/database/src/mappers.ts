@@ -15,6 +15,7 @@ import {
   parseStoredScopes,
   recipientDeliverySchema,
   summarizeDelivery,
+  templateDesignSchema,
 } from "@andersseen/contracts";
 import type { ApiKeyRow, EmailContentRow, EmailEventRow, EmailRow, TemplateRow } from "./rows";
 
@@ -48,6 +49,7 @@ export function mapTemplateRow(row: TemplateRow): Template {
     html: row.html,
     text: row.text,
     variables: (parseJsonRecord(row.variables) ?? {}) as TemplateVariables,
+    design: templateDesignSchema.safeParse(parseJsonRecord(row.design ?? null)).data ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

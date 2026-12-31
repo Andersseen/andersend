@@ -4,6 +4,8 @@ export * from "./email-status";
 export * from "./pagination";
 export * from "./errors";
 export * from "./emails";
+export * from "./placeholders";
+export * from "./template-design";
 export * from "./templates";
 export * from "./events";
 export * from "./stats";

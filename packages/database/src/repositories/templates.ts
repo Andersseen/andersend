@@ -1,4 +1,3 @@
-import type { CreateTemplateInput, UpdateTemplateInput } from "@andersseen/contracts";
 import { createId } from "../ids";
 import { mapTemplateRow } from "../mappers";
 import type { Template } from "@andersseen/contracts";
@@ -36,18 +35,24 @@ export async function getTemplateBySlug(
   return row ? mapTemplateRow(row) : null;
 }
 
+/** What is stored: whoever calls has already generated the bodies of a design. */
+export type TemplateContent = Pick<
+  Template,
+  "name" | "subject" | "html" | "text" | "variables" | "design"
+>;
+
 /** Returns `null` when the project already has a template with this slug. */
 export async function createTemplate(
   db: D1Database,
   projectId: string,
-  input: CreateTemplateInput,
+  input: TemplateContent & { slug: string },
 ): Promise<Template | null> {
   const id = createId("tmpl");
   const now = new Date().toISOString();
   const result = await db
     .prepare(
-      `INSERT INTO templates (id, project_id, name, slug, subject, html, text, variables, created_at, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
+      `INSERT INTO templates (id, project_id, name, slug, subject, html, text, variables, design, created_at, updated_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10)
        ON CONFLICT (project_id, slug) DO NOTHING`,
     )
     .bind(
@@ -59,6 +64,7 @@ export async function createTemplate(
       input.html,
       input.text,
       JSON.stringify(input.variables),
+      input.design ? JSON.stringify(input.design) : null,
       now,
     )
     .run();
@@ -73,6 +79,7 @@ export async function createTemplate(
     html: input.html,
     text: input.text,
     variables: input.variables,
+    design: input.design ?? null,
     createdAt: now,
     updatedAt: now,
   };
@@ -82,7 +89,7 @@ export async function updateTemplate(
   db: D1Database,
   projectId: string,
   id: string,
-  input: UpdateTemplateInput,
+  input: Partial<TemplateContent>,
 ): Promise<Template | null> {
   const existing = await getTemplateById(db, projectId, id);
   if (!existing) return null;
@@ -97,8 +104,8 @@ export async function updateTemplate(
   await db
     .prepare(
       `UPDATE templates
-       SET name = ?1, subject = ?2, html = ?3, text = ?4, variables = ?5, updated_at = ?6
-       WHERE project_id = ?7 AND id = ?8`,
+       SET name = ?1, subject = ?2, html = ?3, text = ?4, variables = ?5, design = ?6, updated_at = ?7
+       WHERE project_id = ?8 AND id = ?9`,
     )
     .bind(
       next.name,
@@ -106,6 +113,7 @@ export async function updateTemplate(
       next.html,
       next.text,
       JSON.stringify(next.variables),
+      next.design ? JSON.stringify(next.design) : null,
       next.updatedAt,
       projectId,
       id,

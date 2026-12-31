@@ -90,6 +90,11 @@ no mock fallback in production — and rejects any `from` not listed in `ALLOWED
 Listing a sender there does not verify it with Cloudflare; the domain must be onboarded for Email
 Sending separately.
 
+### Templates made of blocks
+
+Migration 0011 adds `templates.design`. Apply it **before** deploying the API that uses it
+(`pnpm db:migrate:remote`, then `pnpm deploy:api`): that version writes the column on every save.
+
 ### Delivery and bounce events
 
 Cloudflare publishes what each recipient's server did with an email. Andersend reads it from the

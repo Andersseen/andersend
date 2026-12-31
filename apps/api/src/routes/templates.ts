@@ -10,7 +10,7 @@ import {
   listTemplates,
   updateTemplate,
 } from "@andersseen/database";
-import { renderTemplate } from "@andersseen/email-core";
+import { renderDesign, renderTemplate } from "@andersseen/email-core";
 import { Hono } from "hono";
 import { assertContentSize } from "../lib/content-size";
 import { AppError } from "../lib/errors";
@@ -31,8 +31,11 @@ templatesRoute.post(
   validate("json", createTemplateInputSchema),
   async (c) => {
     const input = c.req.valid("json");
-    assertContentSize(input.subject, input.html, input.text, input.variables);
-    const template = await createTemplate(c.env.DB, c.get("projectId"), input);
+    const { html, text } = input.design
+      ? renderDesign(input.design)
+      : { html: input.html ?? "", text: input.text ?? "" };
+    assertContentSize(input.subject, html, text, input.variables, input.design ?? null);
+    const template = await createTemplate(c.env.DB, c.get("projectId"), { ...input, html, text });
     if (!template) throw new AppError("conflict", "A template with this slug already exists");
     return c.json(template, 201);
   },
@@ -52,9 +55,17 @@ templatesRoute.put(
     const input = c.req.valid("json");
     const existing = await getTemplateById(c.env.DB, c.get("projectId"), c.req.param("id"));
     if (!existing) throw new AppError("not_found", "Template not found");
-    const next = { ...existing, ...input };
-    assertContentSize(next.subject, next.html, next.text, next.variables);
-    const template = await updateTemplate(c.env.DB, c.get("projectId"), c.req.param("id"), input);
+    const editsBodies = input.html !== undefined || input.text !== undefined;
+    if (existing.design && editsBodies && input.design === undefined) {
+      throw new AppError(
+        "conflict",
+        "This template is made of blocks. Send its design, or design: null to turn it into HTML",
+      );
+    }
+    const changes = input.design ? { ...input, ...renderDesign(input.design) } : input;
+    const next = { ...existing, ...changes };
+    assertContentSize(next.subject, next.html, next.text, next.variables, next.design ?? null);
+    const template = await updateTemplate(c.env.DB, c.get("projectId"), c.req.param("id"), changes);
     if (!template) throw new AppError("not_found", "Template not found");
     return c.json(template);
   },

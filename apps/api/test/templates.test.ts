@@ -173,3 +173,69 @@ describe("DELETE /v1/templates/:id", () => {
     expect(getResponse.status).toBe(404);
   });
 });
+
+describe("templates made of blocks", () => {
+  const send = (path: string, method: string, body: unknown) =>
+    request(path, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const design = (text: string) => ({ version: 1, theme: {}, blocks: [{ type: "text", text }] });
+  const create = async () => {
+    const response = await send("/v1/templates", "POST", {
+      name: "Blocks",
+      slug: `blocks-${crypto.randomUUID().slice(0, 8)}`,
+      subject: "Hi {{name}}",
+      variables: { name: "Ana" },
+      design: design("Hello **{{name}}**"),
+    });
+    expect(response.status).toBe(201);
+    return readJson(response);
+  };
+
+  it("generates both bodies and keeps the blocks", async () => {
+    const created = await create();
+    expect(created.html).toContain("Hello <strong>{{name}}</strong>");
+    expect(created.text).toBe("Hello {{name}}");
+    const stored = await readJson(await request(`/v1/templates/${created.id}`));
+    expect(stored).toEqual(created);
+    expect(stored.design.blocks).toEqual([
+      { type: "text", text: "Hello **{{name}}**", align: "left" },
+    ]);
+
+    const preview = await send(`/v1/templates/${created.id}/preview`, "POST", {});
+    expect((await readJson(preview)).text).toBe("Hello Ana");
+  });
+
+  it("generates them again when the blocks change, and only then", async () => {
+    const { id, html, variables } = await create();
+    const renamed = await readJson(await send(`/v1/templates/${id}`, "PUT", { name: "New name" }));
+    expect(renamed).toMatchObject({ name: "New name", html, variables });
+    expect(renamed.design).not.toBeNull();
+
+    const edited = await send(`/v1/templates/${id}`, "PUT", { design: design("Bye {{name}}") });
+    expect(await readJson(edited)).toMatchObject({ text: "Bye {{name}}", variables });
+  });
+
+  it("does not let its HTML drift from its blocks", async () => {
+    const { id, html } = await create();
+    const mixed = await send(`/v1/templates/${id}`, "PUT", { design: design("x"), html: "<p>" });
+    expect(mixed.status).toBe(422);
+    const lost = await send(`/v1/templates/${id}`, "PUT", { html: "<p>Mine</p>" });
+    expect(lost.status).toBe(409);
+    expect((await readJson(await request(`/v1/templates/${id}`))).html).toBe(html);
+  });
+
+  it("turns into HTML for good, keeping what it had", async () => {
+    const { id, html, text } = await create();
+    const detached = await send(`/v1/templates/${id}`, "PUT", { design: null });
+    expect(await readJson(detached)).toMatchObject({ design: null, html, text });
+    const edited = await send(`/v1/templates/${id}`, "PUT", { html: "<p>Mine</p>" });
+    expect(await readJson(edited)).toMatchObject({ design: null, html: "<p>Mine</p>", text });
+  });
+
+  it("answers design: null for a template written by hand", async () => {
+    expect((await findTemplateBySlug("welcome")).design).toBeNull();
+  });
+});
