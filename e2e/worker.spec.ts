@@ -42,6 +42,11 @@ test("a tab left open during a deployment still opens the next page", async ({ p
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   // A deployment replaces the files: this tab asks the server for names that no longer exist.
   let documents = 0;
+  const log: string[] = [];
+  page.on("console", (message) => log.push(`console ${message.type()}: ${message.text()}`));
+  page.on("pageerror", (error) => log.push(`error: ${error.message}`));
+  page.on("requestfailed", (request) => log.push(`failed: ${request.url()}`));
+  page.on("response", (response) => log.push(`${response.status()} ${response.url()}`));
   await page.route("**/*", (route) => {
     if (route.request().resourceType() === "document") documents += 1;
     const url = route.request().url();
@@ -50,7 +55,14 @@ test("a tab left open during a deployment still opens the next page", async ({ p
   });
   await page.getByRole("link", { name: "API Keys" }).click();
   await expect(page).toHaveURL(`${LOCAL}/api-keys`);
-  await expect(page.getByRole("heading", { name: "API keys" })).toBeVisible();
+  const opened = await page
+    .getByRole("heading", { name: "API keys" })
+    .waitFor({ timeout: 5000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  expect(opened, log.join("\n")).toBe(true);
   expect(documents).toBe(1);
 });
 
