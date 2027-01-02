@@ -17,9 +17,11 @@ and is what the release publishes.
 1. **License.** Done: MIT (`packages/sdk/LICENSE`). `verify:package --release`
    refuses a tarball without it.
 2. **GitHub environment.** Done: `npm-release`, with the owner as required reviewer.
-3. **Trusted Publisher.** Done on 2026-12-31 (npmjs.com → package Settings: repo `Andersseen/andersend`,
+3. **Trusted Publisher.** To do again (npmjs.com → package Settings: repo `Andersseen/andersend`,
    workflow `release-sdk.yml`, environment `npm-release`, `npm publish` allowed). npm deletes a new
-   connection that is not used within two days. `0.1.0` was published by hand, without provenance.
+   connection that is not used within two days: the one of 2026-12-31 expired on 2027-01-02 because
+   `0.1.1` was not approved in time. Connect it only when a release can be approved the same
+   day. `0.1.0` was published by hand, without provenance.
 4. Requirements of OIDC publishing (npm docs): npm CLI ≥ 11.5.1, Node ≥ 22.14, GitHub-hosted runner,
    `id-token: write`, workflow file name matching exactly. No `NPM_TOKEN` is used or needed.
 

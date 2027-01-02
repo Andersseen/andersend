@@ -6,7 +6,7 @@ All notable changes to `@andersseen/andersend` are documented here. The format f
 
 ## [Unreleased]
 
-## [0.1.1] - 2026-12-31
+## [0.1.1] - not published yet
 
 No code changes. First release published from GitHub Actions with npm Trusted Publishing, so the
 package carries provenance: npm shows the commit and the workflow that built it.
